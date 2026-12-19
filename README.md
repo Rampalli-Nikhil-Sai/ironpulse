@@ -1,5 +1,7 @@
 # IronPulse
 
+**Live app:** https://rampalli-nikhil-sai.github.io/ironpulse/
+
 IronPulse is a marathon-training companion for beginner runners who want to build endurance, get stronger in the gym, look after their tendons, and stay injury-free on the road to a marathon.
 
 It combines running with the work that makes running sustainable: strength training, mobility, plyometrics, isometrics, tendon strengthening, and short, controlled speed work. Every day it suggests a session, explains why it is there, and adapts what comes next based on how the athlete actually felt.
@@ -41,7 +43,7 @@ Any static file server works; opening `index.html` directly in a browser also wo
 
 ### Deploy to GitHub Pages
 
-Because there is no build step, the repository root can be published as-is: in the repository settings, enable **Pages** with the source set to the `main` branch (root folder). The app will be served from the Pages URL, still storing each visitor's data in their own browser.
+Because there is no build step, the repository root is published as-is via GitHub Pages from the `main` branch (root folder), live at https://rampalli-nikhil-sai.github.io/ironpulse/ — still storing each visitor's data in their own browser.
 
 ### Documentation
 
