@@ -1,0 +1,7 @@
+# Local tooling and OS noise
+.DS_Store
+node_modules/
+*.log
+
+# Personal data exports should never be committed
+ironpulse-export-*.json

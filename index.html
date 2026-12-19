@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="IronPulse — a marathon-training companion for beginner runners: adaptive daily sessions, set-by-set logging, tendon-first strength work, XP and levels, and BMI tracking.">
+<title>IronPulse — Marathon Training Companion</title>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header class="bib" aria-label="IronPulse summary">
+  <div class="bib-top">
+    <span class="bib-brand">IRONPULSE</span>
+    <span class="bib-date" id="bib-date"></span>
+  </div>
+  <div class="bib-main">
+    <div>
+      <p class="bib-kicker">Marathon training companion</p>
+      <h1 id="bib-level">Level 1 · First Steps</h1>
+      <p class="bib-sub" id="bib-sub">Log your first session to start earning XP.</p>
+    </div>
+    <div class="bib-number" aria-hidden="true">
+      <span id="bib-streak">0</span>
+      <small>day streak</small>
+    </div>
+  </div>
+  <div class="xp-track" role="progressbar" aria-label="Progress to next level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="xp-track">
+    <div class="xp-fill" id="xp-fill"></div>
+  </div>
+  <p class="xp-label" id="xp-label"></p>
+</header>
+
+<main id="main">
+  <!-- TODAY -->
+  <section class="view" id="view-today" aria-labelledby="today-heading">
+    <h2 id="today-heading" class="view-title">Today</h2>
+    <div id="today-session"></div>
+
+    <article class="card" aria-labelledby="profile-heading">
+      <h3 id="profile-heading">Athlete profile</h3>
+      <p class="muted">Your height powers the BMI graph; your current weekly kilometres scale the suggested sessions. Until you save this, sessions stay deliberately gentle.</p>
+      <form id="profile-form">
+        <div class="grid-2">
+          <label>Height (cm)
+            <input type="number" id="profile-height" min="100" max="250" step="0.1" inputmode="decimal" placeholder="e.g. 172">
+          </label>
+          <label>Current weekly km
+            <input type="number" id="profile-weekly-km" min="0" max="300" step="0.5" inputmode="decimal" placeholder="e.g. 12">
+          </label>
+        </div>
+        <div class="grid-2">
+          <label>Goal
+            <input type="text" id="profile-goal" maxlength="80" placeholder="e.g. First marathon, injury-free">
+          </label>
+          <label>Race date (optional)
+            <input type="date" id="profile-race-date">
+          </label>
+        </div>
+        <button type="submit" class="btn btn-primary">Save profile</button>
+      </form>
+    </article>
+  </section>
+
+  <!-- WEEK -->
+  <section class="view hidden" id="view-week" aria-labelledby="week-heading">
+    <h2 id="week-heading" class="view-title">Next 7 days</h2>
+    <p class="muted">The week bends around your feedback: hard sessions and high soreness trim or swap what follows, easy sessions earn a small progression, and every fourth week is a deload.</p>
+    <div id="week-list"></div>
+  </section>
+
+  <!-- LOG -->
+  <section class="view hidden" id="view-log" aria-labelledby="log-heading">
+    <h2 id="log-heading" class="view-title">Log a workout</h2>
+    <article class="card">
+      <form id="log-form">
+        <div class="grid-2">
+          <label>Date
+            <input type="date" id="log-date" required>
+          </label>
+          <label>Session category
+            <select id="log-category"></select>
+          </label>
+        </div>
+        <label>Session title
+          <input type="text" id="log-title" maxlength="90" placeholder="e.g. Strength A — Runner's Legs">
+        </label>
+        <div class="grid-2">
+          <label>Duration (minutes)
+            <input type="number" id="log-duration" min="0" max="600" step="1" inputmode="numeric" placeholder="e.g. 45">
+          </label>
+          <label>Distance (km, runs)
+            <input type="number" id="log-distance" min="0" max="200" step="0.01" inputmode="decimal" placeholder="e.g. 5.2">
+          </label>
+        </div>
+
+        <h3>Exercises</h3>
+        <p class="muted">Pick from the library, then log each set as reps × kg, or seconds for holds. Example: incline bench press, 12 reps × 10 kg, then 13 × 7.5 kg.</p>
+        <div id="log-exercises"></div>
+        <button type="button" class="btn btn-ghost" id="add-exercise">+ Add exercise</button>
+
+        <fieldset class="felt">
+          <legend>How did it feel?</legend>
+          <div class="felt-options" id="felt-options">
+            <label><input type="radio" name="felt" value="easy"> Easy</label>
+            <label><input type="radio" name="felt" value="just_right" checked> Just right</label>
+            <label><input type="radio" name="felt" value="hard"> Hard</label>
+          </div>
+        </fieldset>
+        <label>Soreness afterwards
+          <select id="log-soreness">
+            <option value="0">None</option>
+            <option value="1">Mild</option>
+            <option value="2">Moderate</option>
+            <option value="3">High — moving carefully</option>
+          </select>
+        </label>
+        <button type="submit" class="btn btn-primary btn-wide">Save workout &amp; earn XP</button>
+      </form>
+    </article>
+
+    <article class="card" aria-labelledby="custom-heading">
+      <h3 id="custom-heading">Add a custom exercise</h3>
+      <p class="muted">Not in the library? Add it once and it will appear in every dropdown.</p>
+      <form id="custom-form">
+        <div class="grid-2">
+          <label>Exercise name
+            <input type="text" id="custom-name" maxlength="70" required placeholder="e.g. Sled push">
+          </label>
+          <label>Category
+            <select id="custom-category"></select>
+          </label>
+        </div>
+        <label>Form cue (optional)
+          <input type="text" id="custom-cue" maxlength="110" placeholder="e.g. Drive through the whole foot">
+        </label>
+        <button type="submit" class="btn btn-ghost">Add to library</button>
+      </form>
+    </article>
+
+    <h3 class="section-title">History</h3>
+    <div id="history-list"></div>
+  </section>
+
+  <!-- STATS -->
+  <section class="view hidden" id="view-stats" aria-labelledby="stats-heading">
+    <h2 id="stats-heading" class="view-title">Stats</h2>
+    <div class="stat-grid" id="stat-totals"></div>
+
+    <article class="card" aria-labelledby="bmi-heading">
+      <h3 id="bmi-heading">Body mass index</h3>
+      <div id="bmi-chart"></div>
+      <form id="weigh-form">
+        <div class="grid-2">
+          <label>Date
+            <input type="date" id="weigh-date" required>
+          </label>
+          <label>Body weight (kg)
+            <input type="number" id="weigh-kg" min="25" max="350" step="0.1" inputmode="decimal" required placeholder="e.g. 74.5">
+          </label>
+        </div>
+        <button type="submit" class="btn btn-primary">Log weigh-in</button>
+        <p class="muted" id="weigh-hint">Log daily or weekly — the trend matters more than any single reading. BMI needs your height from the profile on the Today tab.</p>
+      </form>
+      <div id="weigh-list"></div>
+    </article>
+
+    <article class="card" aria-labelledby="weekly-heading">
+      <h3 id="weekly-heading">Weekly distance</h3>
+      <div id="weekly-chart"></div>
+    </article>
+
+    <article class="card" aria-labelledby="mix-heading">
+      <h3 id="mix-heading">Training mix</h3>
+      <div id="mix-chart"></div>
+    </article>
+
+    <article class="card" aria-labelledby="data-heading">
+      <h3 id="data-heading">Your data</h3>
+      <p class="muted">Everything is stored only in this browser (localStorage), separately from any other IronPulse prototype. Export regularly so your logs are never trapped.</p>
+      <div class="button-row">
+        <button type="button" class="btn btn-ghost" id="export-btn">Export JSON</button>
+        <label class="btn btn-ghost file-label">Import JSON
+          <input type="file" id="import-file" accept="application/json,.json" class="visually-hidden">
+        </label>
+      </div>
+    </article>
+  </section>
+
+  <!-- REWARDS -->
+  <section class="view hidden" id="view-rewards" aria-labelledby="rewards-heading">
+    <h2 id="rewards-heading" class="view-title">Rewards</h2>
+    <div id="rewards-summary"></div>
+    <h3 class="section-title">Weekly quests</h3>
+    <div id="quest-list"></div>
+    <h3 class="section-title">Badges</h3>
+    <div id="badge-list" class="badge-grid"></div>
+    <h3 class="section-title">Levels</h3>
+    <div id="level-list"></div>
+  </section>
+
+  <footer class="footer">
+    <p>IronPulse is a training aid, not medical advice. Persistent, sharp, or form-changing pain deserves a clinician or physiotherapist.</p>
+  </footer>
+</main>
+
+<nav class="bottom-nav" aria-label="Main">
+  <button type="button" data-view="today" class="nav-btn active" aria-current="page"><span aria-hidden="true">◎</span>Today</button>
+  <button type="button" data-view="week" class="nav-btn"><span aria-hidden="true">▦</span>Week</button>
+  <button type="button" data-view="log" class="nav-btn"><span aria-hidden="true">＋</span>Log</button>
+  <button type="button" data-view="stats" class="nav-btn"><span aria-hidden="true">↗</span>Stats</button>
+  <button type="button" data-view="rewards" class="nav-btn"><span aria-hidden="true">★</span>Rewards</button>
+</nav>
+
+<div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/library.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

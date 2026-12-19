@@ -5,16 +5,15 @@
 - Working app inside Muse: daily adaptive sessions, set-by-set logging with exercise dropdowns and custom exercises, easy / just right / hard feedback, XP, levels, quests, streaks, badges, and BMI graphing.
 - Training system and product requirements documented in this repository.
 
-## Phase 1 — Standalone codebase in this repo
+## Phase 1 — Standalone codebase in this repo (done)
 
-- Recreate the app as a standalone web codebase here in `ironpulse`, following the [product requirements](product-requirements.md) and [data model](data-model.md).
-- Start with browser-local storage so it runs anywhere with no backend; keep the data shape identical to the prototype so records can be imported later.
-- Match the prototype's behaviour: weekly structure, adaptation rules, rewards, and stats.
+- Recreated the app as a standalone, dependency-free static web app here in `ironpulse` (`index.html`, `css/`, `js/`), following the [product requirements](product-requirements.md) and [data model](data-model.md). No build step; hostable on GitHub Pages as-is.
+- Browser-local storage (`localStorage`) so it runs anywhere with no backend; the data shape matches the prototype, and JSON export/import is built in.
+- Matches the prototype's behaviour: weekly structure with deload weeks, adaptation from effort/soreness feedback, XP, levels, quests, streaks, badges, and BMI/weekly-distance/training-mix stats.
 
 ## Phase 2 — Make it a daily habit
 
 - Morning session summaries and gentle reminders.
-- Import/export of workout history (so data is never trapped).
 - Richer stats: strength progression per exercise, tendon-session consistency, effort trends.
 
 ## Phase 3 — Marathon build-up

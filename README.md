@@ -25,14 +25,30 @@ IronPulse is built around that gap:
 
 ## Project status
 
-IronPulse currently exists as a working prototype inside Muse, where it stores the athlete's profile, workout logs, body metrics, and rewards. This repository is the project's home on GitHub.
+The standalone app now lives in this repository: a dependency-free static web app (`index.html`, `css/styles.css`, `js/library.js`, `js/app.js`) with no build step and no external assets. It implements the daily adaptive schedule, set-by-set logging with a 50+ exercise library and custom exercises, easy / just right / hard feedback with soreness, XP, 12 levels, weekly quests, streaks, badges, and BMI graphing.
 
-The next step is a standalone codebase version of the app in this repository. Until that lands, this repo holds the product and training documentation that the standalone build will follow:
+Data is stored in the browser's `localStorage`, shaped like the [data model](docs/data-model.md), with JSON export/import on the Stats tab so logs are never trapped. Browser-local data is separate from the earlier Muse prototype — the two do not sync.
+
+### Run it locally
+
+```bash
+cd ironpulse
+python3 -m http.server 8000
+# then open http://localhost:8000
+```
+
+Any static file server works; opening `index.html` directly in a browser also works in most cases.
+
+### Deploy to GitHub Pages
+
+Because there is no build step, the repository root can be published as-is: in the repository settings, enable **Pages** with the source set to the `main` branch (root folder). The app will be served from the Pages URL, still storing each visitor's data in their own browser.
+
+### Documentation
 
 - [Product requirements](docs/product-requirements.md) — who it is for, what it must do, and what success looks like.
 - [Training system](docs/training-system.md) — the weekly structure, adaptation rules, and tendon-first principles.
 - [Data model](docs/data-model.md) — the entities the app stores and how they relate.
-- [Roadmap](docs/roadmap.md) — the path from prototype to standalone app.
+- [Roadmap](docs/roadmap.md) — the path from prototype to standalone app and beyond.
 
 ## Training philosophy in one line
 
