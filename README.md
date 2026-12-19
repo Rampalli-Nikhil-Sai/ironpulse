@@ -43,7 +43,7 @@ Any static file server works; opening `index.html` directly in a browser also wo
 
 ### Deploy to GitHub Pages
 
-Because there is no build step, the repository root is published as-is via GitHub Pages from the `main` branch (root folder), live at https://rampalli-nikhil-sai.github.io/ironpulse/ — still storing each visitor's data in their own browser.
+Because there is no build step, the repository root is published as-is via GitHub Pages from the `main` branch (root folder), live at https://rampalli-nikhil-sai.github.io/ironpulse/ — still storing each visitor's data in their own browser. It is installable as a progressive web app: add it to your phone's home screen and a service worker caches the app shell so it opens offline at the gym or on a run.
 
 ### Documentation
 
