@@ -1,0 +1,69 @@
+# IronPulse — Data Model
+
+The prototype stores five kinds of records. The standalone build should keep the same shape so data can move across.
+
+## Profile
+
+One record per athlete.
+
+| Field | Notes |
+| --- | --- |
+| `height_cm` | Used to calculate BMI. |
+| `goal` | Free text, e.g. "first marathon". |
+| `race_date` | Optional; anchors phase timing when set. |
+| `current_weekly_km` | Baseline used to scale suggested sessions. |
+
+## Workout
+
+One logged session.
+
+| Field | Notes |
+| --- | --- |
+| `date` | The day the session was done. |
+| `title` | e.g. "Long Slow Run", "Strength A — Runner's Legs". |
+| `category` | run, strength, tendon, isometrics, plyometrics, mobility, sprints, or recovery. |
+| `felt` | `easy`, `just_right`, or `hard`. |
+| `soreness` | Athlete-reported soreness note/score. |
+| `distance_km` | For runs; nullable otherwise. |
+| `duration_min` | Session length. |
+| `xp_awarded` | XP granted for this log. |
+
+## Workout exercise (set log)
+
+The set-by-set detail inside a workout.
+
+| Field | Notes |
+| --- | --- |
+| `workout_id` | Parent workout. |
+| `exercise_name` | From the library or a custom exercise. |
+| `category` | Category of the exercise. |
+| `sets` | Ordered list of sets. Each set is either reps × weight in kg, or a duration in seconds for holds. Example: incline bench press — 12 × 10 kg, 13 × 7.5 kg. |
+
+## Custom exercise
+
+Movements the athlete adds when the library does not have them.
+
+| Field | Notes |
+| --- | --- |
+| `name` | Display name; appears in log dropdowns. |
+| `category` | Chosen at creation. |
+| `cue` | Optional short form cue. |
+
+## Body metric
+
+One weigh-in.
+
+| Field | Notes |
+| --- | --- |
+| `date` | Day of measurement. |
+| `weight_kg` | Body weight. |
+| `bmi` | Calculated from weight and profile height at record time. |
+
+## Derived state (computed, not stored)
+
+- **XP and level** — summed from workout logs and badge unlocks; 12 levels from *First Steps* (0 XP) to *Marathoner*.
+- **Streak** — consecutive days with a logged session.
+- **Weekly quests** — progress within the current week (sessions completed, tendon/isometric session, long/easy run, weigh-in).
+- **Badges** — milestone checks over history (session counts by category, total distance, streaks, weigh-ins, variety).
+- **Stats** — weekly distance, sessions per week, training mix by category, BMI series for the graph.
+- **Schedule** — the next seven days of suggested sessions, generated from the weekly structure, profile baseline, training week (including deload weeks), and recent feedback.

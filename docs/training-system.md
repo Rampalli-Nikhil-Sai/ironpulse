@@ -1,0 +1,56 @@
+# IronPulse — Training System
+
+## First principles
+
+1. **Tendons adapt slower than fitness.** Cardiovascular fitness improves in weeks; tendon stiffness and capacity take months. Load must be earned gradually.
+2. **Easy days easy, hard days hard.** Most running is conversational (full sentences). Speed is a small, controlled dose.
+3. **Strength is injury insurance.** Heavy, slow resistance — especially for calves, soleus, quads, hamstrings, and hips — is the best-supported way to build tendon capacity.
+4. **Consistency beats heroics.** A week of completed moderate sessions builds more marathon fitness than one huge day followed by a week of soreness.
+5. **Feedback closes the loop.** Effort ratings and soreness adjust the plan before small problems become injuries.
+
+## The weekly structure
+
+A base-building week rotates through seven session types:
+
+| Day type | Purpose |
+| --- | --- |
+| Long slow run | The marathon builder: slow, steady time on feet, run–walk as needed. |
+| Recovery + tendon top-up | Easy bike/swim/walk, calf and shin strength, mobility. |
+| Strength A — runner's legs | Squat pattern, hinge, single-leg work, heavy slow calf raises (straight and bent knee), trunk. |
+| Easy run + strides | Conversational aerobic work, then 20-second relaxed pickups with full walk-back recovery. |
+| Mobility, isometrics & spring | Joint range, Spanish squat and split-squat holds, a small plyometric dose (low pogo hops, quiet landings). |
+| Strength B — upper & posterior | Press, pull, hip thrust, single-leg hinge, carries — posture that holds up late in a marathon. |
+| Rest & mobility snack | Full rest, or 15 minutes of easy mobility. |
+
+Every fourth week is a **deload**: reduced volume so adaptation can catch up with load.
+
+## Session ingredients
+
+- **Running:** easy conversational runs, run–walk intervals, long slow runs, tempo (later phases), strides, hill repeats and short hill sprints.
+- **Strength:** goblet squat, Romanian deadlift, Bulgarian split squat, step-ups, hip thrust, leg press, walking lunges, single-leg Romanian deadlift, incline bench press, bench press, overhead press, lat pulldown, seated cable row, pull-ups, push-ups, dead bugs, Pallof press, farmer's carries, Copenhagen plank.
+- **Tendon:** heavy slow calf raises (straight knee for gastrocnemius/Achilles, bent knee for soleus), single-leg calf raises, tibialis raises, Spanish squat holds, isometric calf holds, assisted Nordic lowers, single-leg balance reaches.
+- **Isometrics:** wall sits, split-squat holds, glute bridge holds, side planks, planks.
+- **Plyometrics:** pogo hops, countermovement jumps, low box jumps, bounding, lateral hops, skipping — always low volume, quiet landings, stopped while still springy.
+- **Mobility:** 90/90 hip switches, world's greatest stretch, couch stretch, ankle rocks, thoracic openers, deep squat holds, cat–cow, leg swings.
+- **Recovery:** easy walks, Zone 1 bike/swim, foam rolling, breathing and stretching.
+
+Tendon work is deliberately slow: roughly 3 seconds up, 3 seconds down, full range, no bouncing. Isometric holds (30–45 seconds) are used as a pain-calming primer and on days when heavier loading is not appropriate.
+
+## Adaptation rules
+
+After each logged session the athlete rates it **easy**, **just right**, or **hard**, and notes soreness. The schedule responds:
+
+- **Easy** → small progression next time that session type appears: a few more minutes, one more set, or a small weight increase.
+- **Just right** → hold the load and repeat; adaptation is happening.
+- **Hard** → trim upcoming load, protect the next easy day, and delay progression.
+- **High soreness** → swap the next demanding session for recovery, mobility, or isometrics.
+- **Missed days** → reschedule without stacking hard days back to back. The week bends; it does not break.
+
+Progression is capped: weekly running volume and long-run duration grow in small steps, and the fourth-week deload happens regardless of how good the athlete feels.
+
+## Safety rails
+
+- Walk breaks are part of the plan, not a failure.
+- Plyometrics and sprints are skipped entirely if anything hurts.
+- Sharp pain, pain that worsens during a session, or pain that changes running form means stop and reassess — the app suggests recovery and, if it persists, seeing a clinician.
+- Strength sets stop with about two reps in reserve; form failure is not the goal for a marathon runner.
