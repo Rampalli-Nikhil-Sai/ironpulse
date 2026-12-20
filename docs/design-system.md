@@ -162,24 +162,34 @@ System stack only (offline-first):
 `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica
 Neue", Arial, sans-serif`.
 
+Spacing/typography foundation pass (2026-12-20, lesson from studying
+the NoiseFit app): whitespace does the decluttering and hierarchy is
+contrast — large tabular numerals against small muted labels, modest
+headings. Tokens live in `:root` (`--space-section`, `--space-card-gap`,
+`--card-pad`, `--page-pad`, `--text-*`); colours are unchanged.
+
 | Role | Size | Weight | Tracking | Case |
 |---|---|---|---|---|
-| View title | 1.72rem | 900 | -0.015em | Uppercase |
-| Athlete name (hero) | clamp 1.5–2.1rem | 900 | -0.015em | Uppercase |
-| Session title | clamp 1.45–1.8rem | 900 | -0.015em | Uppercase |
-| Card heading | 1.02rem | 850 | 0.07em | Uppercase |
-| Section label | 0.86rem | 850 | 0.16em | Uppercase |
-| Body | 1rem / 1.55 | 400 | normal | Sentence |
-| Secondary | 0.92rem | 400 | normal | Sentence |
-| Stat number | 1.55rem | 900 | -0.02em | Tabular |
-| Chip / nav label | 0.74–0.8rem | 750–800 | 0.03–0.04em | Uppercase |
+| View title | 1.25rem (20px) | 900 | -0.015em | Uppercase |
+| Athlete name (hero) | clamp 1.375–1.875rem | 900 | -0.015em | Uppercase |
+| Session title | clamp 1.25–1.5rem | 900 | -0.015em | Uppercase |
+| Card heading | 1.0625rem (17px) | 850 | 0.07em | Uppercase |
+| Section / field label | 0.75rem (12px) | 800–850 | 0.06–0.16em | Uppercase, muted |
+| Body | 0.875rem (14px) / 1.6 | 400 | normal | Sentence |
+| Secondary / caption | 0.75–0.8125rem | 400 | normal | Sentence |
+| Stat number | 1.75rem | 900 | -0.02em | Tabular |
+| Chip / nav label | 0.6875–0.75rem | 750–800 | 0.03–0.04em | Uppercase |
 | Inputs | 16px minimum | 400 | normal | — (prevents iOS focus zoom) |
 
 ## Shape, spacing, elevation
 
 - Radius: cards 20px, panels 16px, inputs 12px, actions/chips pill.
-- Spacing: 4px base; card padding 20px; section rhythm 16–26px;
-  content column max 760px.
+- Spacing: 4px base; page side padding 20px (16px under 380px so a
+  320px phone keeps usable card width); card padding 20px (18px under
+  380px); stacked-card gap 18px; section rhythm 32px before a section
+  heading, 14px after; content column max 760px. Density is
+  deliberately low: list rows 14px vertical padding, goal/stat tiles
+  18px, welcome/onboarding cards 22px on a 36px top inset.
 - Elevation: one soft shadow token, one lift token for hover/primary
   actions. Borders do most of the separation work.
 - Touch targets ≥44px; bottom nav respects safe-area insets; focus
