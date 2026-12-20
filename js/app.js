@@ -2539,14 +2539,14 @@
       lockedHtml =
         '<div class="level-locked-block">' +
         '<p class="visually-hidden">' + rangeLabel +
-        " locked. Reach Level " + reveal.lockedFrom + " to reveal.</p>" +
+        " locked. Finish Level " + reveal.visibleThrough + " to unlock.</p>" +
         '<div class="level-locked-rows" aria-hidden="true">' + placeholders +
         "</div>" +
         '<div class="level-lock-overlay" aria-hidden="true">' +
         '<span class="level-lock-icon">⚠</span>' +
         '<span class="level-lock-title">Level not enough</span>' +
-        '<span class="level-lock-sub">Reach Level ' + reveal.lockedFrom +
-        " to reveal " + rangeLabel.toLowerCase() + "</span></div></div>";
+        '<span class="level-lock-sub">Finish Level ' + reveal.visibleThrough +
+        " to unlock</span></div></div>";
     }
 
     $("level-list").innerHTML =

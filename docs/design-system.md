@@ -247,11 +247,11 @@ contrast or better.
 Levels reveal in blocks of five. The athlete's current block is fully
 visible (cleared / current / next / ahead, with XP thresholds); the
 next block renders as blurred placeholder rows behind a centred
-"⚠ LEVEL NOT ENOUGH — reach Level N to reveal" overlay; blocks beyond
+"⚠ LEVEL NOT ENOUGH — Finish Level N to unlock" overlay (N = last visible level); blocks beyond
 that are not rendered at all. Locked titles and thresholds never enter
 the DOM, so they cannot be read, selected or announced — screen
-readers get one line ("Levels 6 to 10 locked. Reach Level 6 to
-reveal."). Finishing a block (e.g. reaching Level 6) reveals it with a
+readers get one line ("Levels 6 to 10 locked. Finish Level 5 to
+unlock."). Finishing a block (e.g. reaching Level 6) reveals it with a
 brief glow/blur-settle animation (disabled under reduced motion) and
 blurs the following block. The hero XP label preserves the mystery:
 when the next level is in the blurred block it reads "… XP to Level 6
