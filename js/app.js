@@ -3613,15 +3613,21 @@
       if (justUnlocked && entry.level > previousVisibleThrough) {
         cls += " just-unlocked";
       }
+      var isAchieved = !isCurrent &&
+        (entry.level < level.level || level.prestige > 0);
       var status = isCurrent ? "Current"
-        : entry.level < level.level || level.prestige ? "Cleared"
+        : isAchieved ? "✓ Achieved"
         : entry.level === level.nextLevel ? "Next" : "Ahead";
+      /* Current and achieved rows show the status alone; the XP
+       * threshold only matters for levels still to come. */
+      var xpHtml = isCurrent || isAchieved ? ""
+        : '<span class="level-xp">' + entry.xp + " XP</span>";
       return '<div class="level-row' + cls + '">' +
         '<span class="level-row-main"><span class="level-row-no">Level ' +
         entry.level + '</span><span class="level-row-title">' +
         escapeHtml(entry.title) + '</span></span>' +
         '<span class="level-row-meta"><span class="level-status">' + status +
-        '</span><span class="level-xp">' + entry.xp + " XP</span></span></div>";
+        "</span>" + xpHtml + "</span></div>";
     });
 
     if (level.prestige > 0) {
@@ -3631,8 +3637,7 @@
         top.level + '</span><span class="level-row-title">' +
         escapeHtml(level.title) + " (prestige)</span></span>" +
         '<span class="level-row-meta"><span class="level-status">Current</span>' +
-        '<span class="level-xp">' +
-        (top.xp + level.prestige * PRESTIGE_XP_STEP) + " XP</span></span></div>");
+        "</span></div>");
     }
 
     var lockedHtml = "";
