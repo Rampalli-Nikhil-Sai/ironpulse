@@ -8,11 +8,11 @@
 4. **Consistency beats heroics.** A week of completed moderate sessions builds more marathon fitness than one huge day followed by a week of soreness.
 5. **Feedback closes the loop.** Effort ratings and soreness adjust the plan before small problems become injuries.
 
-## The weekly structure
+## The session cycle (completion-based)
 
-A base-building week rotates through seven session types:
+The plan is a sequence, not a calendar. Session 1 is pending from account creation until it is completed via "Log this session"; only then does Session 2 become pending. Skipping days never skips sessions, extra/manual workouts never advance the plan, and deleting a completing log moves the pending session back. A cycle is seven completed sessions rotating through:
 
-| Day type | Purpose |
+| Session type | Purpose |
 | --- | --- |
 | Long slow run | The marathon builder: slow, steady time on feet, run–walk as needed. |
 | Recovery + tendon top-up | Easy bike/swim/walk, calf and shin strength, mobility. |
@@ -22,20 +22,20 @@ A base-building week rotates through seven session types:
 | Strength B — upper & posterior | Press, pull, hip thrust, single-leg hinge, carries — posture that holds up late in a marathon. |
 | Rest & mobility snack | Full rest, or 15 minutes of easy mobility. |
 
-Every fourth week is a **deload**: reduced volume so adaptation can catch up with load.
+Every fourth cycle (Sessions 22–28, 50–56, …) is a **deload**: reduced volume so adaptation can catch up with load.
 
 ## Test Days and benchmarks
 
-Week 1 (baseline) and every deload week after that (weeks 4, 8, 12, …), the **Easy Run + Strides** slot becomes **Test Day — Benchmarks**, so improvement is measured on a fixed cadence, fresh from the deload, in the same slot under the same conditions:
+In cycle 1 (baseline, Session 4 — only reached after Sessions 1–3 are completed) and every deload cycle after that (cycles 4, 8, 12, …), the **Easy Run + Strides** slot becomes **Test Day — Benchmarks**, so improvement is measured in the same sequence slot, fresh from the deload, under the same conditions. A test is never done just because time passed — the sessions before it must be completed first:
 
 1. 5-minute warm-up walk.
 2. **12-minute benchmark run** — brisk, controlled run–walk (short phrases only, never maximal); log the kilometres covered.
 3. **Single-leg calf raise** — max controlled reps per side (set 1 left, set 2 right), stopping when form breaks.
 4. **Wall sit** — one max hold in seconds, stopping when form slips.
 
-Stop-if-it-hurts guidance is part of the session. Benchmarks are never deload- or adaptation-scaled (comparability is the point); hard + high soreness the day before still swaps Test Day to Recovery, and a trim rating only softens the effort guidance. Result fields prefill blank so nothing is recorded that was not done. A logged test is an ordinary workout with `session_key: "test-day"` and earns full suggested-session XP.
+Stop-if-it-hurts guidance is part of the session. Benchmarks are never deload- or adaptation-scaled (comparability is the point); hard + high soreness never swaps Test Day away — it stays pending (rest first, test fresh), and trim/progress ratings only soften the effort guidance. Result fields prefill blank so nothing is recorded that was not done. A logged test is an ordinary workout with `session_key: "test-day"` and earns full suggested-session XP.
 
-Results feed the next block's recommendations, derived from the latest comparison only (adjustments never stack), explained by a "Benchmark update" note on Today/Week for 28 days and on the Stats Benchmarks card:
+Results feed the next block's recommendations, derived from the latest comparison only (adjustments never stack), explained by a "Benchmark update" note on Your next session / Next sessions and on the Stats Benchmarks card:
 
 | Result vs previous test | Adjustment |
 | --- | --- |
@@ -60,9 +60,9 @@ Tendon work is deliberately slow: roughly 3 seconds up, 3 seconds down, full ran
 
 ## Adaptation rules
 
-After each logged session the athlete rates it **easy**, **just right**, or **hard**, and notes soreness (none / low / moderate / high). The **next session day** actually changes — exercise prescriptions, set numbers and the log prefill all show the adapted figures, with the original shown as "was …" and an "Adapted" chip on the session. It applies once, not to the whole week, and the Week preview matches what Today shows when that day arrives:
+After each completed session the athlete rates it **easy**, **just right**, or **hard**, and notes soreness (none / low / moderate / high). The **next pending session** actually changes — exercise prescriptions, set numbers and the log prefill all show the adapted figures, with the original shown as "was …" and an "Adapted" chip. It applies to the pending session only (later previews stay unadapted, since their feedback does not exist yet). A gap of more than 3 days since the last completion makes soreness reports stale, so the pending session is trimmed ~25% as a gentle return instead, whatever the old feedback said:
 
-| Feedback | Next session day |
+| Feedback | Next pending session |
 | --- | --- |
 | **High soreness**, or **hard + moderate soreness** | Recovery: a demanding session swaps to Recovery Swap (walk, isometric calf holds, wall sit, breathing); an already-easy day is lightened ~40% (fewer sets/reps, shorter holds/runs, simpler substitutions — e.g. strides become an easy walk, single-leg calf raises become isometric holds). |
 | **Hard** alone, or **moderate soreness** | Trim ~25%: reps and holds drop (e.g. 3 × 8 → 3 × 6, 4 × 40s → 4 × 30s), runs shorten by a few minutes, plyometrics swap to isometrics (pogo hops → isometric calf hold), Bulgarian split squats become step-ups, tempo becomes easy running. |
@@ -71,12 +71,13 @@ After each logged session the athlete rates it **easy**, **just right**, or **ha
 
 Rounding always guarantees a visible difference (at least 1 rep, 5 seconds, or 2 minutes) — an adaptation the athlete cannot see is a bug. Substituted exercises are always library movements with a tap-to-learn guide.
 
-Progression is capped: weekly running volume and long-run duration grow in small steps, and the fourth-week deload happens regardless of how good the athlete feels — an "easy" rating during deload week does not cancel the deload (trim/recovery feedback still stacks on top). Deload prescriptions themselves are visibly lighter (fewer reps, shorter holds/runs), not just labelled.
+Progression is capped: running volume and long-run duration grow in small steps per completed cycle, and the fourth-cycle deload happens regardless of how good the athlete feels — an "easy" rating during a deload cycle does not cancel the deload (trim/recovery feedback still stacks on top). Deload prescriptions themselves are visibly lighter (fewer reps, shorter holds/runs), not just labelled.
 
-Once today's suggested session is logged, Today replaces the log
-button with a disabled "Session logged ✓" (plus a quiet "Log
-another workout" link); deleting that log re-enables it, and a
-different workout logged today does not disable it.
+Completing the pending session advances the plan: "Your next
+session" shows a "Session N logged ✓" banner and Session N+1
+waiting, with a quiet "Log another workout" link for extras
+(which never advance the plan). Deleting the completing log
+moves the pending session back.
 ## Rewards: XP, levels, prestige
 
 XP per session does not shrink as levels rise — the thresholds grow
@@ -86,14 +87,13 @@ road lengthens later. The hero and Rewards always read
 Rewards shows the arithmetic: Session XP + Badge XP (each unlocked
 badge named, +50 XP) = total XP gained.
 
-- **Extra-workout cap.** Only the day's suggested session earns full
-  XP — matched by `session_key` against that date's
-  suggested/adapted session, or by exact suggested title for legacy
-  logs saved before `session_key` existed. Every other workout that
-  day is an extra earning 25% XP, capped at +30 XP of extras per
-  day, even if it is logged first or is the only workout that day;
-  logging the suggested session later upgrades it to full XP while
-  extras stay capped. Double-session athletes still gain; farming
+- **Extra-workout cap.** Only completing a suggested sequence
+  session earns full XP — matched by `session_index` (stamped by
+  the "Log this session" prefill), or by `session_key` / exact
+  title claiming that slot for legacy logs. Every other workout
+  is an extra earning 25% XP, capped at +30 XP of extras per
+  calendar day; re-logging an already-completed session is an
+  extra, never a second full award. Double-session athletes still gain; farming
   ten logs in a day does not. Awards are derived from current logs,
   so deleting and re-adding a session keeps totals exact. An
   untouched default session category also follows the dominant

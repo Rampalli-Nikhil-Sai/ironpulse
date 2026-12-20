@@ -62,7 +62,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 .ip-splash-bar i{width:100%}
 }
 </style>
-<link rel="stylesheet" href="css/styles.css?v=36">
+<link rel="stylesheet" href="css/styles.css?v=37">
 </head>
 <body>
 <div id="ip-splash" role="status" aria-label="IronPulse is loading" title="Tap to skip">
@@ -373,7 +373,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 <main id="main">
   <!-- TODAY -->
   <section class="view" id="view-today" aria-labelledby="today-heading">
-    <h2 id="today-heading" class="view-title">Today</h2>
+    <h2 id="today-heading" class="view-title">Your next session</h2>
     <div id="today-session"></div>
 
     <article class="card" aria-labelledby="account-heading">
@@ -386,8 +386,8 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 
   <!-- WEEK -->
   <section class="view hidden" id="view-week" aria-labelledby="week-heading">
-    <h2 id="week-heading" class="view-title">Next 7 days</h2>
-    <p class="muted">The week bends around your feedback: hard sessions and high soreness trim or swap what follows, easy sessions earn a small progression, and every fourth week is a deload.</p>
+    <h2 id="week-heading" class="view-title">Next sessions</h2>
+    <p class="muted">Your plan moves when you do: each session waits until you complete the one before it, so skipping days never skips sessions. Feedback trims, swaps, or progresses what follows, and every fourth cycle is a deload.</p>
     <div id="week-list"></div>
   </section>
 
@@ -571,10 +571,10 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/library.js?v=36"></script>
-<script src="js/guides.js?v=36"></script>
-<script src="js/app.js?v=36"></script>
-<script type="module" src="js/firebase-sync.js?v=36"></script>
+<script src="js/library.js?v=37"></script>
+<script src="js/guides.js?v=37"></script>
+<script src="js/app.js?v=37"></script>
+<script type="module" src="js/firebase-sync.js?v=37"></script>
 <script>
 if ('serviceWorker' in navigator) {
   /* Cache-skew guard (Android Chrome / installed PWA): when a new

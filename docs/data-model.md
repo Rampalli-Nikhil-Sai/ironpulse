@@ -6,7 +6,9 @@ the athlete signs in, the same state object syncs to Cloud Firestore as
 one private document per user (see "Cloud sync document" below). The
 state also carries `updated_at`, an ISO timestamp bumped on every
 change, which decides sync conflicts (newest wins, with a local backup
-taken before cloud data overwrites a device).
+taken before cloud data overwrites a device). `plan_start` is retained
+as historical data only — scheduling is completion-based (see Derived
+state) and no longer reads it; new accounts leave it unset.
 
 Device-only flags live outside the synced state in localStorage:
 `ironpulse.signedOutGate` (explicit sign-out returns to the welcome
@@ -50,8 +52,9 @@ One logged session.
 | `distance_km` | For runs; nullable otherwise. If left blank, it is derived from the run exercises' kilometres; a typed value always wins and run kilometres are never added on top (no double counting). |
 | `duration_min` | Session length. Same rule: blank inherits the run exercises' minutes; a typed value wins. |
 | `id` | `w<epoch-ms>-<random>`; also orders same-day XP awards. |
-| `xp_awarded` | Base XP stored at save (sanity-capped at 150 when read). The XP actually granted is derived: full for the day's suggested session, 25% capped for extras — see Derived state. |
-| `session_key` | Optional. Which suggested session this log came from (e.g. `long`, `strength-a`, `recovery-swap`, `test-day`), stamped when saved from the Today prefill. Today uses it to show that session as logged and disable re-logging it; deleting the log re-enables it. Older logs without it match by exact title. Invalid values are dropped on load/import/sync. Lives inside `workouts`, so no Firestore rules change. |
+| `xp_awarded` | Base XP stored at save (sanity-capped at 150 when read). The XP actually granted is derived: full for completing a suggested sequence session, 25% capped for extras — see Derived state. |
+| `session_key` | Optional. Which suggested session this log came from (e.g. `long`, `strength-a`, `recovery-swap`, `test-day`), stamped when saved from the "Log this session" prefill. Invalid values are dropped on load/import/sync. Lives inside `workouts`, so no Firestore rules change. |
+| `session_index` | Plan sequence position this log completes (1-based), stamped with `session_key` by the prefill; completing it is the only thing that advances the plan. `0` marks a manual/extra workout, which never advances the plan whatever its title. Absent on legacy logs, which claim the earliest unclaimed slot matching their `session_key` / exact title in chronological order. Sanitised on load/import/sync; inside `workouts`, so no Firestore rules change. |
 
 ## Workout exercise (set log)
 
@@ -94,12 +97,12 @@ One weigh-in.
 
 ## Derived state (computed, not stored)
 
-- **XP and level** — derived from workout logs and badge unlocks (never stored as a counter, so deleting/re-adding a log stays exact); only the day's suggested session (matched by `session_key`, or legacy exact title) earns full XP; every other workout that day is an extra at 25% capped at +30 XP/day, even if logged first or alone; 16 levels from *First Steps* (0 XP) to *Marathoner* (17,200 XP), then hidden prestige tiers.
+- **XP and level** — derived from workout logs and badge unlocks (never stored as a counter, so deleting/re-adding a log stays exact); only completing a suggested sequence session (matched by `session_index`, or legacy `session_key` / exact title claiming that slot) earns full XP; every other workout is an extra at 25% capped at +30 XP/day, and duplicate completions of one session are extras; 16 levels from *First Steps* (0 XP) to *Marathoner* (17,200 XP), then hidden prestige tiers.
 - **Streak** — consecutive days with a logged session.
 - **Weekly quests** — progress within the current week (sessions completed, tendon/isometric session, long/easy run, weigh-in).
 - **Badges** — milestone checks over history (session counts by category, total distance, streaks, weigh-ins, variety).
 - **Stats** — distance series bucketed by week (Monday-start) or calendar month for the Weekly/Monthly/6M/1Y graph, derived only from `workout.distance_km` (itself derived from run entries when blank, so set kilometres are never double-counted; future-dated workouts excluded), sessions per week, training mix by category, BMI series for the graph. The selected graph range is a device-local preference (`ironpulse.distanceRange`), not synced state.
-- **Schedule** — the next seven days of suggested sessions, generated from the weekly structure, profile baseline, training week (including deload weeks), and recent feedback.
+- **Schedule / pending session** — completion-based, never calendar-based: the pending session is the smallest uncompleted sequence index (Session 1 until first completed; account age, `plan_start`, and skipped days are irrelevant — `plan_start` is retained as historical data only). A cycle is 7 completed sessions; every 4th cycle is deload; Test Day sits in the Easy Run + Strides slot of cycle 1 (Session 4) and deload cycles, reached only after prior sessions complete. Adaptation derives from the feedback on the session completed immediately before the pending one (gap > 3 days trims as a gentle return). Extra/manual workouts (`session_index: 0`) never advance the plan; deleting a completing log moves the pending session back. Weekly quests and streaks remain calendar-based.
 - **Benchmarks** — Test Day results are read back from logged `test-day` workouts' exercise sets (12-minute benchmark run kilometres, single-leg calf-raise reps per side, wall-sit seconds; manual logs match by "Test Day" title). Latest-vs-previous comparison derives capped recommendation adjustments (long/easy run minutes, tendon rep and isometric hold targets) and the Stats Benchmarks card. No new stored fields or top-level state keys — Firestore rules unchanged.
 - **Personal records** — derived from logs on every render: longest run, fastest average pace (run sets ≥ 1 km only), best 12-minute test, most distance in a Monday-start week, max calf-raise reps, longest wall sit, most bodyweight reps in a set, longest workout, biggest XP day (derived awards summed per date), and heaviest weight per exercise. Each carries the date achieved; ties keep the earliest date.
 

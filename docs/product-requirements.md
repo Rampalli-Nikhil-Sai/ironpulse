@@ -9,17 +9,17 @@ The first user is a beginner runner with gym access who wants to:
 - improve tendon health;
 - run injury-free.
 
-The product should feel like a knowledgeable senior athlete in their corner: direct, encouraging, and always able to explain *why* today's session looks the way it does.
+The product should feel like a knowledgeable senior athlete in their corner: direct, encouraging, and always able to explain *why* the next session looks the way it does.
 
 ## Core requirements
 
-### 1. Daily suggested workouts
+### 1. Completion-based suggested workouts
 
-- Suggest one session per day across these categories: running, strength, mobility, plyometrics, isometrics, tendon strengthening, sprints/strides, and recovery.
+- Suggest one pending session at a time from a 7-session cycle (running, strength, mobility, plyometrics, isometrics, tendon strengthening, sprints/strides, recovery). The plan advances only when the pending session is completed via "Log this session" — account age and skipped days change nothing, and extra/manual workouts never advance it. Deleting a completing log moves the pending session back.
 - Scale sessions to the athlete's profile (current weekly kilometres, goal, optional race date).
-- Explain each session in plain English: its focus, intensity, and why it is scheduled today.
+- Explain each session in plain English: its focus, intensity, and why it is next. Label sessions by sequence (Session N · Cycle C), never by calendar date; every fourth cycle is deload.
 - Revise the future schedule based on logged workouts and feedback (see the [training system](training-system.md)).
-- Periodic **Test Days** (week 1 baseline, then every deload week in the Easy Run + Strides slot): 12-minute benchmark run–walk (kilometres), single-leg calf-raise max reps per side, wall-sit max hold — beginner-safe, controlled effort, stop-if-it-hurts. Results compare with the previous test and tune the next block's long/easy run minutes and tendon/isometric targets within conservative caps; felt/soreness adaptation still overrides.
+- Periodic **Test Days** (cycle 1 baseline at Session 4, then every deload cycle in the Easy Run + Strides slot — only reached after the sessions before it are completed): 12-minute benchmark run–walk (kilometres), single-leg calf-raise max reps per side, wall-sit max hold — beginner-safe, controlled effort, stop-if-it-hurts. Results compare with the previous test and tune the next block's long/easy run minutes and tendon/isometric targets within conservative caps; felt/soreness adaptation still overrides.
 
 ### 2. Workout logging
 
@@ -29,7 +29,7 @@ The product should feel like a knowledgeable senior athlete in their corner: dir
 - Gym days can be typed as Quick Entry shorthand (one exercise per line, live preview, exercise-name autocomplete) and edited as compact set chips; a Sets stepper clones identical sets; Repeat last workout clones the previous session.
 - If an exercise is not in the library, the athlete can add it manually; typing a custom name suggests existing library/custom exercises and exact/near duplicates are blocked, while genuine variations are allowed. Custom exercises then appear in the dropdowns.
 - A set is reps × weight (e.g. incline bench press, 12 reps × 10 kg), a timed hold (e.g. wall sit, 45 s), or a continuous run as minutes + kilometres with pace; optional failure / each-side / hold flags cover gym shorthand. Blank overall duration/distance inherit run totals; typed totals win (no double counting).
-- Once today's suggested session is logged, Today shows a disabled "Session logged ✓" instead of inviting a duplicate log.
+- Completing the pending session advances the plan and shows a "Session N logged ✓" banner with the next session waiting; a quiet "Log another workout" path logs extras without advancing.
 - Logs feed the adaptive schedule: completed load and effort change what is suggested next, visibly (adapted prescriptions show "was …").
 
 ### 3. Effort feedback
@@ -39,7 +39,7 @@ The product should feel like a knowledgeable senior athlete in their corner: dir
 
 ### 4. Game-style rewards
 
-- Award XP for logging sessions, with larger rewards for key sessions (long run, strength). Only the day's suggested session earns full XP; every other workout that day is an extra at 25%, capped at +30 XP/day. Hero/Rewards read "<total> XP gained · <remaining> XP to next level" with a Session XP + Badge XP breakdown.
+- Award XP for logging sessions, with larger rewards for key sessions (long run, strength). Only completing the suggested sequence session earns full XP; every other workout is an extra at 25%, capped at +30 XP/day, and re-logging a completed session never earns full XP twice. Hero/Rewards read "<total> XP gained · <remaining> XP to next level" with a Session XP + Badge XP breakdown.
 - 16 levels revealed in blocks of five (next block blurred, "Level not enough — Finish Level N to unlock"; current row CURRENT, finished rows ✓ ACHIEVED), from *First Steps* through race-distance milestones (*5K Finisher*, *10K Finisher*, *Half Marathoner*, *30K Finisher*) to *Marathoner*, so early progress feels fast and later levels feel earned; hidden prestige tiers continue beyond Marathoner.
 - Weekly quests (e.g. complete four sessions, one tendon/isometric session, one long or easy run, log body weight once).
 - Streaks for consecutive logging days.
@@ -51,7 +51,7 @@ The product should feel like a knowledgeable senior athlete in their corner: dir
 - Record body weight daily or weekly, at the athlete's choice.
 - Calculate BMI from the profile height.
 - Show a BMI graph over time on the stats page, with the healthy-range reference band.
-- The stats page also shows a Benchmarks card (latest Test Day results, change vs previous test with %, history, next Test Day date, and the recommendation adjustment it caused) and Personal records derived from logs (longest run, fastest average pace on sets ≥ 1 km, best 12-minute test, biggest week, calf/wall/bodyweight bests, longest workout, biggest XP day, heaviest weight per exercise — each with date achieved, ties keep earliest).
+- The stats page also shows a Benchmarks card (latest Test Day results, change vs previous test with %, history, next Test Day by session number, and the recommendation adjustment it caused) and Personal records derived from logs (longest run, fastest average pace on sets ≥ 1 km, best 12-minute test, biggest week, calf/wall/bodyweight bests, longest workout, biggest XP day, heaviest weight per exercise — each with date achieved, ties keep earliest).
 - The stats page also shows a distance graph with a Weekly (last 8 weeks) / Monthly (last 6 months) / 6M (last 26 weeks) / 1Y (last 12 months) toggle, per-range metrics (total, average per period, best period, runs, longest run, average pace), the current period highlighted, and the training mix by category. The chosen range is remembered on the device.
 
 ### 6. Account, onboarding, and sync
@@ -66,7 +66,7 @@ The product should feel like a knowledgeable senior athlete in their corner: dir
 - **Explain, don't just prescribe.** Every session carries its reasoning.
 - **Feedback is the coach.** The plan is a hypothesis; the athlete's effort ratings are the evidence.
 - **One-thumb logging.** Recording a session in the gym should take seconds per set.
-- **No guilt mechanics.** Missed days reschedule; they do not break the athlete's spirit or erase progress.
+- **No guilt mechanics.** The plan waits: missed days change nothing, sessions are never skipped by the calendar, and a return after 3+ days trims the pending session gently.
 
 - **One classic theme.** A single timeless design system across every screen (see design-system.md); no per-screen trend themes.
 

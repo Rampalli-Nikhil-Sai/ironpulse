@@ -435,11 +435,17 @@
     return workout;
   }
 
-  /* Suggested-session keys (templates + recovery swap). A workout saved
-   * from the Today prefill records which suggested session it was, so
-   * Today can show that session as logged instead of offering to log it
-   * again. Lives inside state.workouts, so sync/export carry it and the
-   * Firestore rules (top-level state keys only) need no change. */
+  /* Suggested-session keys (templates + recovery swap) and the
+   * completion-based sequence index. A workout saved from the
+   * "Log this session" prefill records session_key + session_index
+   * (1-based position in the plan sequence); completing it is the
+   * ONLY thing that advances the plan. Manual/extra workouts saved
+   * after this change carry session_index 0 so they can never be
+   * mistaken for a plan completion, whatever their title. Legacy
+   * logs (no session_index) are matched by session_key / exact
+   * title in chronological order — see completedSessions(). All of
+   * this lives inside state.workouts, so sync/export carry it and
+   * the Firestore rules (top-level state keys only) need no change. */
   var SESSION_KEYS = ["long", "recovery-tendon", "strength-a",
     "easy-strides", "mobility-spring", "strength-b", "rest",
     "recovery-swap", "test-day"];
@@ -448,24 +454,36 @@
     return SESSION_KEYS.indexOf(key) !== -1 ? key : null;
   }
 
+  /* 0 = explicitly an extra/manual workout; >= 1 = plan sequence
+   * position; null = legacy log saved before session_index existed. */
+  function cleanSessionIndex(value) {
+    if (value == null || value === "") return null;
+    var n = Math.round(Number(value));
+    if (!isFinite(n) || n < 0 || n > 100000) return null;
+    return n;
+  }
+
   /*
-   * Does this workout log the given suggested session? Date must match
-   * the session's date. New logs match by session_key. Legacy logs
-   * (saved before session_key existed) match by exact title, which the
-   * prefill always set — so a session logged before this update still
-   * counts. A different workout on the same day does not match.
+   * Does this workout complete the given sequence session? New logs
+   * match by session_index (session_index 0 = extra, never matches).
+   * Legacy logs match by session_key / exact title. The calendar
+   * date is irrelevant: sessions wait until they are completed.
    */
   function workoutMatchesSession(workout, session) {
-    if (!workout || !session || workout.date !== session.date) return false;
+    if (!workout || !session) return false;
+    var index = cleanSessionIndex(workout.session_index);
+    if (index != null) {
+      return index > 0 && session.sessionIndex != null &&
+        index === session.sessionIndex;
+    }
     var key = cleanSessionKey(workout.session_key);
     if (key) return key === session.key;
     return !!session.title && workout.title === session.title;
   }
 
   function sessionLogged(state, session) {
-    return (state.workouts || []).some(function (w) {
-      return workoutMatchesSession(w, session);
-    });
+    if (!session || session.sessionIndex == null) return false;
+    return !!completedSessions(state).claimed[session.sessionIndex];
   }
 
   function sanitiseWorkout(workout) {
@@ -474,6 +492,9 @@
     var sessionKey = cleanSessionKey(workout.session_key);
     if (sessionKey) out.session_key = sessionKey;
     else delete out.session_key;
+    var sessionIndex = cleanSessionIndex(workout.session_index);
+    if (sessionIndex != null) out.session_index = sessionIndex;
+    else delete out.session_index;
     out.duration_min = cleanSetNumber(workout.duration_min, 1440, 1);
     out.distance_km = cleanSetNumber(workout.distance_km, 500, 2);
     out.exercises = (Array.isArray(workout.exercises) ? workout.exercises : [])
@@ -1189,9 +1210,9 @@
       category: "recovery",
       demanding: false,
       intensity: "Very easy",
-      focus: "Your feedback asked for recovery, so the demanding session moves aside today.",
+      focus: "Your feedback asked for recovery, so this demanding session becomes gentle recovery instead.",
       why: "High soreness or a hard rating means tissues need another day. Gentle isometrics keep tendons happy without adding load.",
-      coachTip: "Blood flow, breathing, and patience. Tomorrow's plan will reassess from how you feel.",
+      coachTip: "Blood flow, breathing, and patience. The next session will reassess from how you feel.",
       durationMin: 25, distanceKm: null, xp: 60,
       exercises: [
         { name: "Easy walk", prescription: "15 min relaxed", sets: [{ duration_sec: 900 }] },
@@ -1203,9 +1224,10 @@
   }
 
   /*
-   * Test Day — Benchmarks. Replaces Easy Run + Strides in week 1
-   * (baseline) and every deload week after that (weeks 4, 8, 12, ...),
-   * so improvement is measured on a fixed cadence in the same slot.
+   * Test Day — Benchmarks. Replaces Easy Run + Strides in cycle 1
+   * (baseline, Session 4 — only reached after Sessions 1-3 are
+   * completed) and every deload cycle after that (cycles 4, 8, 12,
+   * ...), so improvement is measured in the same sequence slot.
    * Beginner-safe and deliberately NOT a max-effort race: a brisk,
    * controlled 12-minute run–walk (log the kilometres), single-leg
    * calf raises to form failure per side, and a wall-sit hold.
@@ -1229,7 +1251,7 @@
       baseline: baseline,
       intensity: "Controlled effort",
       focus: baseline
-        ? "Set your baseline: three simple benchmarks we re-test every four weeks."
+        ? "Set your baseline: three simple benchmarks we re-test every fourth cycle."
         : "Re-test day: same three benchmarks, same conditions — see what improved.",
       why: "What gets measured gets trained. These results tune your long run, easy runs, and tendon work for the next block.",
       coachTip: "Brisk, not maximal — short phrases only on the run. Stop any test if something hurts; a skipped number beats an injury. Use the same flat route each time.",
@@ -1243,15 +1265,118 @@
     };
   }
 
-  function planAnchor(state, todayIso) {
-    if (state.plan_start) return state.plan_start;
-    if (state.workouts.length) {
-      var dates = state.workouts.map(function (w) { return w.date; }).sort();
-      return dates[0];
-    }
-    return todayIso;
+  /* ---------------- completion-based sequence ----------------
+   *
+   * The plan is a sequence, not a calendar. Session 1 is pending
+   * from account creation until it is completed via "Log this
+   * session"; only then does Session 2 become pending, and so on.
+   * Skipping days never skips sessions, extra/manual workouts never
+   * advance the plan, and deleting a completing log moves the
+   * pending session back. A cycle is 7 completed sessions; every
+   * 4th cycle (Sessions 22-28, 50-56, ...) is deload, and the
+   * Test Day slot (4th in cycle 1 and every deload cycle) is only
+   * reached after the sessions before it are completed.
+   * plan_start is retained as historical data only — nothing in
+   * scheduling reads it any more.
+   */
+  function scheduledSessionInfo(sessionIndex) {
+    var index = Math.max(1, Math.round(Number(sessionIndex) || 1));
+    var cycle = Math.floor((index - 1) / 7) + 1;
+    var slot = (index - 1) % 7;
+    var template = TEMPLATES[slot];
+    var testDay = template.key === "easy-strides" && isTestWeek(cycle);
+    return {
+      sessionIndex: index,
+      cycle: cycle,
+      slot: slot,
+      template: template,
+      key: testDay ? "test-day" : template.key,
+      title: testDay ? "Test Day — Benchmarks" : template.title,
+      demanding: testDay ? true : template.demanding,
+      testDay: testDay,
+      baseline: testDay && cycle === 1,
+      deload: cycle % 4 === 0
+    };
   }
 
+  var SESSION_TITLE_TO_KEY = null;
+  function sessionKeyForTitle(title) {
+    if (!SESSION_TITLE_TO_KEY) {
+      SESSION_TITLE_TO_KEY = { "Recovery Swap — Mobility & Isometrics": "recovery-swap" };
+      TEMPLATES.forEach(function (t) { SESSION_TITLE_TO_KEY[t.title] = t.key; });
+      SESSION_TITLE_TO_KEY["Test Day — Benchmarks"] = "test-day";
+    }
+    if (/^Test Day\b/.test(String(title || ""))) return "test-day";
+    return SESSION_TITLE_TO_KEY[title] || null;
+  }
+
+  /* Which sequence sessions are completed, derived from the logs.
+   * Returns { claimed: {sessionIndex: {workout, index}},
+   *           assignments: [sessionIndex|null per workout],
+   *           completedCount, pendingIndex }.
+   * Explicit session_index claims that exact slot (first log wins;
+   * duplicates are extras). Legacy logs without an index claim the
+   * earliest unclaimed slot matching their session_key / exact
+   * title, in chronological order, so pre-sequence history keeps
+   * its completions and full XP. session_index 0 (manual/extra)
+   * and unmatched workouts claim nothing. */
+  function completedSessions(state) {
+    var workouts = (state && state.workouts) || [];
+    var claimed = {};
+    var assignments = workouts.map(function () { return null; });
+    var entries = workouts.map(function (w, index) {
+      return { workout: w, index: index };
+    }).sort(function (a, b) {
+      var da = a.workout.date || "", db = b.workout.date || "";
+      if (da !== db) return da < db ? -1 : 1;
+      return workoutOrderKey(a.workout, a.index) -
+        workoutOrderKey(b.workout, b.index) || a.index - b.index;
+    });
+    entries.forEach(function (entry) {
+      var w = entry.workout;
+      var explicit = cleanSessionIndex(w.session_index);
+      var claim = null;
+      if (explicit != null) {
+        if (explicit > 0 && !claimed[explicit]) {
+          var info = scheduledSessionInfo(explicit);
+          var key = cleanSessionKey(w.session_key);
+          var compatible = !key || key === info.key ||
+            (key === "recovery-swap" && info.demanding);
+          if (compatible) claim = explicit;
+        }
+      } else {
+        var desired = cleanSessionKey(w.session_key) ||
+          sessionKeyForTitle(w.title);
+        if (desired) {
+          for (var i = 1; i <= 100000 && claim == null; i++) {
+            if (claimed[i]) continue;
+            var slotInfo = scheduledSessionInfo(i);
+            if (desired === "recovery-swap"
+              ? slotInfo.demanding
+              : slotInfo.key === desired) claim = i;
+          }
+        }
+      }
+      if (claim != null) {
+        claimed[claim] = entry;
+        assignments[entry.index] = claim;
+      }
+    });
+    var pendingIndex = 1;
+    while (claimed[pendingIndex]) pendingIndex++;
+    return {
+      claimed: claimed,
+      assignments: assignments,
+      completedCount: Object.keys(claimed).length,
+      pendingIndex: pendingIndex
+    };
+  }
+
+  function pendingSessionIndex(state) {
+    return completedSessions(state).pendingIndex;
+  }
+
+  /* Most recent workout by date/order (any kind), for banners. */
   function latestWorkoutBefore(state, isoDate) {
     var latest = null;
     (state.workouts || []).forEach(function (w, index) {
@@ -1267,59 +1392,78 @@
   }
 
   /*
-   * Adaptation from the most recent feedback. The next session day
-   * ACTUALLY changes — prescriptions, sets and prefill numbers, not
-   * just a warning note:
-   *  - high soreness (3), or hard + moderate soreness -> "recover":
-   *    demanding sessions swap to Recovery Swap; easy/recovery days
-   *    are lightened ~40% with simpler substitutions;
-   *  - hard alone, or moderate soreness (2) -> "trim": ~25% less
-   *    volume, plyometrics/sprints substituted or cut;
-   *  - easy with soreness <= 1 -> "progress": +1-2 reps, +5s holds,
-   *    +2-3 run minutes, capped;
-   *  - just right with low soreness -> unchanged, no note.
-   * Rounding always guarantees a visible difference (at least
-   * 1 rep / 5s / 2 min). `adaptationState.used` in schedule() makes
-   * it apply to the next session day only, not the whole week.
+   * Adaptation for the pending session, from the feedback on the
+   * session completed immediately before it in the sequence
+   * (pendingIndex - 1). The next session ACTUALLY changes —
+   * prescriptions, sets and prefill numbers, not just a warning:
+   *  - high soreness (3), or hard + moderate soreness -> "recover"
+   *  - hard alone, or moderate soreness (2) -> "trim" (~25% less)
+   *  - easy with soreness <= 1 -> "progress" (small, capped)
+   *  - just right with low soreness -> unchanged, no note
+   * A gap of more than 3 days since that completion makes the
+   * soreness report stale and detraining real, so the pending
+   * session is trimmed as a gentle return instead — whatever the
+   * old feedback said. No previous completed session (Session 1
+   * pending, however old the account) means no adaptation: the
+   * beginner-safe starting session simply waits.
    */
-  function adaptationFor(state, isoDate) {
-    var latest = latestWorkoutBefore(state, isoDate);
-    if (!latest) return { type: "none" };
-    var gap = diffDays(latest.date, isoDate);
-    if (gap < 1 || gap > 2) return { type: "none" };
+  function adaptationForPending(state, pendingIndex, todayIso) {
+    var prev = completedSessions(state).claimed[pendingIndex - 1];
+    if (!prev) return { type: "none" };
+    var latest = prev.workout;
+    var gap = latest.date && todayIso
+      ? diffDays(latest.date, todayIso) : 0;
     var soreness = Number(latest.soreness || 0);
     var when = formatDate(latest.date) + ", rated " +
       feltLabel(latest.felt).toLowerCase() +
       (soreness >= 3 ? ", high soreness" :
         soreness === 2 ? ", moderate soreness" : "");
+    if (gap > 3) {
+      return {
+        type: "trim",
+        returning: true,
+        gapDays: gap,
+        label: "Adapted ↓ returning gently",
+        note: "Welcome back — your last completed session was " +
+          gap + " days ago (" + when + "). This session is trimmed " +
+          "about 25% so the return is gentle; full volume resumes " +
+          "from the next session."
+      };
+    }
     if (soreness >= 3 || (latest.felt === "hard" && soreness >= 2)) {
       return {
         type: "recover",
         label: "Adapted ↓ recovery",
-        note: "Adapted from your last session (" + when + "): " +
-          "today is recovery-focused so you recover properly. " +
-          "Prescriptions below already show the lighter numbers."
+        note: "Adapted from your last completed session (" + when +
+          "): this session is recovery-focused so you recover " +
+          "properly. Prescriptions below already show the lighter numbers."
       };
     }
     if (latest.felt === "hard" || soreness === 2) {
       return {
         type: "trim",
         label: "Adapted ↓ trimmed",
-        note: "Adapted from your last session (" + when + "): " +
-          "today's volume is trimmed by about 25% — fewer reps, " +
-          "shorter holds, simpler swaps where shown."
+        note: "Adapted from your last completed session (" + when +
+          "): this session's volume is trimmed by about 25% — fewer " +
+          "reps, shorter holds, simpler swaps where shown."
       };
     }
     if (latest.felt === "easy" && soreness <= 1) {
       return {
         type: "progress",
         label: "Adapted ↑ progressed",
-        note: "Your last session felt easy (" + when + "), so today " +
-          "earns a small progression: a rep or two more, slightly " +
-          "longer holds/runs. Keep the same relaxed effort."
+        note: "Your last completed session felt easy (" + when +
+          "), so this session earns a small progression: a rep or " +
+          "two more, slightly longer holds/runs. Keep the same relaxed effort."
       };
     }
     return { type: "none" };
+  }
+
+  /* Back-compat name: adaptation for whatever session is pending. */
+  function adaptationFor(state, todayIso) {
+    return adaptationForPending(state, pendingSessionIndex(state),
+      todayIso);
   }
 
   /* Simpler alternatives when trimming/recovering. Every substitute
@@ -1720,39 +1864,55 @@
     return session;
   }
 
-  /* Next scheduled Test Day on/after fromIso (for Stats). */
-  function nextTestDate(state, fromIso) {
-    for (var i = 0; i < 70; i++) {
-      var iso = addDays(fromIso, i);
-      var anchor = planAnchor(state, fromIso);
-      var dayIndex = diffDays(anchor, iso);
-      var week = dayIndex >= 0 ? Math.floor(dayIndex / 7) + 1 : 1;
-      if (((dayIndex % 7) + 7) % 7 === 3 && isTestWeek(week)) return iso;
+  /* Next uncompleted Test Day in the sequence (for Stats). It has
+   * no calendar date: it arrives when the sessions before it are
+   * completed. sessionsAway counts completions still needed,
+   * including the Test Day itself as the last one. */
+  function nextTestSession(state) {
+    var progress = completedSessions(state);
+    for (var i = progress.pendingIndex; i < progress.pendingIndex + 200; i++) {
+      if (progress.claimed[i]) continue;
+      var info = scheduledSessionInfo(i);
+      if (info.testDay) {
+        return {
+          sessionIndex: i,
+          cycle: info.cycle,
+          baseline: info.baseline,
+          sessionsAway: i - progress.pendingIndex + 1,
+          isNext: i === progress.pendingIndex
+        };
+      }
     }
     return null;
   }
 
-  function sessionForDate(state, isoDate, todayIso, adaptationState) {
-    var anchor = planAnchor(state, todayIso);
-    var dayIndex = diffDays(anchor, isoDate);
-    var week = dayIndex >= 0 ? Math.floor(dayIndex / 7) + 1 : 1;
-    var templateIndex = ((dayIndex % 7) + 7) % 7;
-    var template = TEMPLATES[templateIndex];
-    var deload = week % 4 === 0;
-    /* Test Day takes the Easy Run + Strides slot in week 1
-     * (baseline) and every deload week (4, 8, 12, ...). */
-    var isTest = template.key === "easy-strides" && isTestWeek(week);
+  /* Back-compat: Test Days no longer have a calendar date. */
+  function nextTestDate() { return null; }
+
+  /*
+   * Build one sequence session by index. Adaptation applies only
+   * to the pending session (options.adapt); upcoming sessions are
+   * previews, since their feedback does not exist yet.
+   */
+  function sessionForIndex(state, sessionIndex, todayIso, options) {
+    options = options || {};
+    var info = scheduledSessionInfo(sessionIndex);
+    var template = info.template;
+    var cycle = info.cycle;
+    var deload = info.deload;
+    var isTest = info.testDay;
 
     var weeklyKm = state.profile && state.profile.current_weekly_km
       ? Number(state.profile.current_weekly_km) : 0;
     /* Beginner-safe defaults when the profile is missing: suggest less. */
     var baseLong = weeklyKm > 0 ? clamp(Math.round(weeklyKm * 2.2), 25, 120) : 30;
     var baseEasy = weeklyKm > 0 ? clamp(Math.round(weeklyKm * 1.4), 20, 60) : 20;
-    var progression = 1 + Math.min(0.4, (week - 1) * 0.05);
-    /* Benchmark adjustments from tests logged before this date.
-     * Capped so a great test cannot spike volume: long run stays
-     * within 25-125 min, easy runs within 15-62 min. */
-    var benchmark = benchmarkAdjustment(state, isoDate, isoDate);
+    var progression = 1 + Math.min(0.4, (cycle - 1) * 0.05);
+    /* Benchmark adjustments from tests already completed. Capped so
+     * a great test cannot spike volume: long run stays within
+     * 25-125 min, easy runs within 15-62 min. */
+    var benchmark = benchmarkAdjustment(state,
+      todayIso ? addDays(todayIso, 1) : null, todayIso);
     var ctx = {
       longRunMin: clamp(Math.round(baseLong * progression) +
         (benchmark ? benchmark.longRunDeltaMin : 0), 25, 125),
@@ -1760,17 +1920,21 @@
         (benchmark ? benchmark.easyRunDeltaMin : 0), 15, 62)
     };
 
-    var built = isTest ? testDaySession(week) : template.build(ctx);
+    var built = isTest ? testDaySession(cycle) : template.build(ctx);
     var session = {
-      date: isoDate,
-      week: week,
+      sessionIndex: info.sessionIndex,
+      cycle: cycle,
+      week: cycle,
+      slot: info.slot,
+      date: options.adapt ? todayIso : null,
       deload: deload,
-      key: isTest ? built.key : template.key,
+      key: info.key,
+      scheduledKey: info.key,
       title: isTest ? built.title : template.title,
       category: isTest ? built.category : template.category,
-      demanding: isTest ? built.demanding : template.demanding,
+      demanding: info.demanding,
       testDay: isTest,
-      baseline: isTest ? !!built.baseline : false,
+      baseline: info.baseline,
       intensity: isTest ? built.intensity : template.intensity,
       focus: isTest ? built.focus : template.focus,
       why: isTest ? built.why : template.why,
@@ -1791,60 +1955,92 @@
 
     if (deload && !isTest) {
       scaleSession(session, 0.7);
-      session.why += " This is a deload week (every fourth week), so volume is reduced while adaptation catches up.";
+      session.why += " This is a deload cycle (every fourth cycle), so volume is reduced while adaptation catches up.";
     } else if (deload && isTest) {
       /* Benchmarks are never deload-scaled: same test every time,
        * or the numbers stop being comparable. */
-      session.why += " It sits in deload week on purpose — you test fresh, and the rest of the week stays light.";
+      session.why += " It sits in deload cycle on purpose — you test fresh, and the rest of the cycle stays light.";
     }
 
-    var adaptation = adaptationFor(state, isoDate);
-    var alreadyUsed = adaptationState && adaptationState.used;
-    if (!alreadyUsed && adaptation.type !== "none") {
-      if (adaptationState) adaptationState.used = true;
-      session.adaptationNote = adaptation.note;
-      session.adaptationLabel = adaptation.label;
-      session.adaptationType = adaptation.type;
-      if (adaptation.type === "recover" && session.demanding) {
-        var swap = recoverySwapSession();
-        swap.date = isoDate;
-        swap.week = week;
-        swap.deload = deload;
-        swap.adaptationNote = adaptation.note;
-        swap.adaptationLabel = adaptation.label;
-        swap.adaptationType = adaptation.type;
-        swap.swappedFrom = session.title;
-        swap.benchmarkNote = session.benchmarkNote;
-        swap.benchmarkLabel = session.benchmarkLabel;
-        return swap;
-      }
-      if (isTest && adaptation.type !== "recover") {
-        /* Never scale the benchmarks themselves — comparability is
-         * the point. Effort guidance replaces volume changes. */
-        session.adaptationNote = adaptation.type === "trim"
-          ? "Your last session was demanding, so keep today's test effort controlled — brisk, not maximal — or log it and re-test next block if you feel flat."
-          : "You are feeling good — perfect test conditions. Keep the effort controlled and repeatable, not maximal.";
+    if (options.adapt) {
+      var adaptation = adaptationForPending(state, sessionIndex, todayIso);
+      if (adaptation.type !== "none") {
+        session.adaptationNote = adaptation.note;
         session.adaptationLabel = adaptation.label;
-      } else if (adaptation.type === "progress" && deload) {
-        /* Deload wins: feeling great does not cancel recovery week. */
-        session.adaptationNote = "Your last session felt easy, but " +
-          "this is a deload week, so the lighter plan holds. " +
-          "Progression resumes next week.";
-        session.adaptationLabel = "Deload holds";
-      } else {
-        adaptSession(session, adaptation.type, true);
+        session.adaptationType = adaptation.type;
+        if (isTest) {
+          /* The test is never swapped away or scaled: it stays
+           * pending until completed, so rest first if needed and
+           * test fresh. Comparability is the point. */
+          session.adaptationNote = adaptation.type === "recover"
+            ? "Your last completed session asked for recovery, so " +
+              "rest until you feel fresh — this Test Day stays " +
+              "pending and waits for you. Test controlled, not maximal."
+            : adaptation.returning
+              ? "Welcome back. This Test Day stayed pending while " +
+                "you were away; warm up well and keep the effort " +
+                "controlled and repeatable, not maximal."
+              : adaptation.type === "trim"
+                ? "Your last completed session was demanding, so " +
+                  "keep this test effort controlled — brisk, not maximal."
+                : "You are feeling good — perfect test conditions. " +
+                  "Keep the effort controlled and repeatable, not maximal.";
+        } else if (adaptation.type === "recover" && session.demanding) {
+          var swap = recoverySwapSession();
+          swap.sessionIndex = info.sessionIndex;
+          swap.cycle = cycle;
+          swap.week = cycle;
+          swap.slot = info.slot;
+          swap.date = todayIso;
+          swap.deload = deload;
+          swap.scheduledKey = info.key;
+          swap.testDay = false;
+          swap.baseline = false;
+          swap.adaptationNote = adaptation.note;
+          swap.adaptationLabel = adaptation.label;
+          swap.adaptationType = adaptation.type;
+          swap.swappedFrom = session.title;
+          swap.benchmarkNote = session.benchmarkNote;
+          swap.benchmarkLabel = session.benchmarkLabel;
+          return swap;
+        } else if (adaptation.type === "progress" && deload) {
+          /* Deload wins: feeling great does not cancel recovery. */
+          session.adaptationNote = "Your last completed session " +
+            "felt easy, but this is a deload cycle, so the lighter " +
+            "plan holds. Progression resumes next cycle.";
+          session.adaptationLabel = "Deload holds";
+        } else {
+          adaptSession(session, adaptation.type, true);
+        }
       }
     }
     return session;
   }
 
-  function schedule(state, todayIso, days) {
-    var adaptationState = { used: false };
+  /* The pending session: the smallest uncompleted sequence index.
+   * It waits indefinitely — account age and skipped days change
+   * nothing. */
+  function pendingSession(state, todayIso) {
+    return sessionForIndex(state, pendingSessionIndex(state),
+      todayIso, { adapt: true });
+  }
+
+  /* Upcoming sequence: pending session first (adapted), then the
+   * following sessions as previews. No calendar dates. */
+  function schedule(state, todayIso, count) {
+    var pending = pendingSessionIndex(state);
     var out = [];
-    for (var i = 0; i < days; i++) {
-      out.push(sessionForDate(state, addDays(todayIso, i), todayIso, adaptationState));
+    for (var i = 0; i < (count || 7); i++) {
+      out.push(sessionForIndex(state, pending + i, todayIso,
+        { adapt: i === 0 }));
     }
     return out;
+  }
+
+  /* Back-compat name: there is no session "for a date" any more;
+   * the pending session is the only suggested session. */
+  function sessionForDate(state, isoDate, todayIso) {
+    return pendingSession(state, todayIso || isoDate);
   }
 
   /* ---------------- rewards ---------------- */
@@ -1965,19 +2161,19 @@
     });
   }
 
-  /* Extra-workout XP cap: only the day's suggested session earns
-   * full XP. It is identified by session_key matching that date's
-   * suggested/adapted session (legacy logs without a key match by
-   * exact suggested title). Every other workout that day — even if
-   * it is logged first or is the only workout — is an extra earning
-   * 25% of its base XP, capped at +30 XP of extras per day, so
-   * genuine double sessions still count but logging ten sessions in
-   * a day cannot farm levels. Awards are derived from the current
-   * logs every render — delete a workout and its XP goes with it,
-   * re-add it and it returns exactly once; logging the suggested
-   * session later the same day upgrades it to full XP while extras
-   * stay capped. Stored xp_awarded is the base; it is sanity-capped
-   * so an edited import cannot inflate it. */
+  /* Extra-workout XP cap: only completing a suggested sequence
+   * session earns full XP (matched by session_index, or legacy
+   * session_key / exact title claiming that slot — see
+   * completedSessions). Every other workout is an extra earning
+   * 25% of its base XP, capped at +30 XP of extras per calendar
+   * day, so genuine double sessions still count but logging ten
+   * extra sessions in a day cannot farm levels. Re-logging an
+   * already-completed session_index is an extra, never a second
+   * full award. Awards are derived from the current logs every
+   * render — delete a completing log and its XP goes with it (and
+   * the pending session moves back); re-add it and both return
+   * exactly once. Stored xp_awarded is the base; it is
+   * sanity-capped so an edited import cannot inflate it. */
   var EXTRA_XP_RATE = 0.25;
   var EXTRA_XP_DAILY_CAP = 30;
   var MAX_BASE_XP = 150;
@@ -1995,58 +2191,50 @@
     return match ? Number(match[1]) : index;
   }
 
-  /* The suggested session for a date, including adaptation (a
-   * recovery swap changes the key/title). Computed standalone for
-   * that date — the same session Today showed that morning. */
+  /* The pending suggested session (back-compat name). */
   function suggestedSessionForDate(state, isoDate) {
     var safeState = Object.assign({}, state, {
       workouts: (state && state.workouts) || [],
       profile: (state && state.profile) || {}
     });
-    return sessionForDate(safeState, isoDate, isoDate, null);
+    return pendingSession(safeState, isoDate);
   }
 
   function xpBreakdown(state) {
     var workouts = (state && state.workouts) || [];
-    var byDate = {};
-    workouts.forEach(function (w, index) {
-      (byDate[w.date] = byDate[w.date] || []).push({ workout: w, index: index });
-    });
+    var assignments = completedSessions(state).assignments;
     var awards = workouts.map(function () { return null; });
     var sessionXp = 0;
-    Object.keys(byDate).forEach(function (date) {
-      var entries = byDate[date].slice().sort(function (a, b) {
-        return workoutOrderKey(a.workout, a.index) -
-          workoutOrderKey(b.workout, b.index) || a.index - b.index;
-      });
-      /* Full XP only for the first workout matching that date's
-       * suggested session. No match means no full-XP workout that
-       * day — everything logged is an extra. */
-      var suggested = suggestedSessionForDate(state, date);
-      var fullIndex = -1;
-      for (var i = 0; i < entries.length; i++) {
-        if (workoutMatchesSession(entries[i].workout, suggested)) {
-          fullIndex = i;
-          break;
-        }
+    var extraUsedByDate = {};
+    /* Extras consume the daily cap in chronological order. */
+    var order = workouts.map(function (w, index) {
+      return { workout: w, index: index };
+    }).sort(function (a, b) {
+      var da = a.workout.date || "", db = b.workout.date || "";
+      if (da !== db) return da < db ? -1 : 1;
+      return workoutOrderKey(a.workout, a.index) -
+        workoutOrderKey(b.workout, b.index) || a.index - b.index;
+    });
+    order.forEach(function (entry) {
+      var base = baseXpForWorkout(entry.workout);
+      var sessionIndex = assignments[entry.index];
+      var award;
+      if (sessionIndex != null) {
+        award = { xp: base, baseXp: base, extra: false,
+          suggested: true, sessionIndex: sessionIndex, capped: false };
+      } else {
+        var date = entry.workout.date || "";
+        var used = extraUsedByDate[date] || 0;
+        var reduced = Math.round(base * EXTRA_XP_RATE);
+        var granted = Math.max(0,
+          Math.min(reduced, EXTRA_XP_DAILY_CAP - used));
+        extraUsedByDate[date] = used + granted;
+        award = { xp: granted, baseXp: base, extra: true,
+          suggested: false, sessionIndex: null,
+          capped: granted < reduced };
       }
-      var extraUsed = 0;
-      entries.forEach(function (entry, position) {
-        var base = baseXpForWorkout(entry.workout);
-        var award;
-        if (position === fullIndex) {
-          award = { xp: base, baseXp: base, extra: false,
-            suggested: true, capped: false };
-        } else {
-          var reduced = Math.round(base * EXTRA_XP_RATE);
-          var granted = Math.max(0, Math.min(reduced, EXTRA_XP_DAILY_CAP - extraUsed));
-          extraUsed += granted;
-          award = { xp: granted, baseXp: base, extra: true,
-            suggested: false, capped: granted < reduced };
-        }
-        awards[entry.index] = award;
-        sessionXp += award.xp;
-      });
+      awards[entry.index] = award;
+      sessionXp += award.xp;
     });
     var unlocked = badges(state).filter(function (b) { return b.unlocked; });
     var badgeXp = unlocked.length * BADGE_XP;
@@ -2348,9 +2536,13 @@
   /* Exercise guide accordion on Today: name of the open guide, kept
    * across re-renders (e.g. sync updates) so it never slams shut. */
   var openGuideName = null;
-  /* Suggested-session key the log form was prefilled from, if any.
-   * Stamped onto the workout at save time; cleared by a blank form. */
+  /* Suggested session the log form was prefilled from, if any.
+   * Key + sequence index are stamped onto the workout at save time
+   * — that stamp is what completes the session and advances the
+   * plan. A blank/manual form stamps session_index 0 (extra), so
+   * it can never advance the plan. */
   var pendingLogSessionKey = null;
+  var pendingLogSessionIndex = 0;
   /* True once the athlete manually picks a session category. While
    * untouched, Quick Entry / save may correct the default (Run) to
    * the dominant exercise category; an explicit choice always wins. */
@@ -2591,7 +2783,7 @@
       chips.push('<span class="chip chip-test">Test Day' +
         (session.baseline ? " · Baseline" : "") + "</span>");
     }
-    if (session.deload) chips.push('<span class="chip chip-deload">Deload week</span>');
+    if (session.deload) chips.push('<span class="chip chip-deload">Deload cycle</span>');
     if (session.adaptationLabel) {
       chips.push('<span class="chip chip-adapted">' +
         escapeHtml(session.adaptationLabel) + "</span>");
@@ -2903,11 +3095,23 @@
   }
 
   function renderToday() {
-    var session = schedule(state, todayIso, 1)[0];
+    var session = pendingSession(state, todayIso);
+    var progress = completedSessions(state);
     var loggedToday = state.workouts.some(function (w) { return w.date === todayIso; });
-    var thisSessionLogged = sessionLogged(state, session);
+    /* Just-completed banner: the highest completed session logged
+     * today, so finishing a session visibly advances the plan. */
+    var justCompleted = null;
+    Object.keys(progress.claimed).forEach(function (idx) {
+      var entry = progress.claimed[idx];
+      if (entry.workout.date === todayIso &&
+          (!justCompleted || Number(idx) > justCompleted)) {
+        justCompleted = Number(idx);
+      }
+    });
     var html = '<article class="card session-card">' +
-      '<p class="day-date">Week ' + session.week + " · " + formatDate(session.date) + "</p>" +
+      '<p class="day-date">Session ' + session.sessionIndex +
+      " · Cycle " + session.cycle +
+      (session.deload ? " · Deload cycle" : "") + "</p>" +
       '<h3 class="session-title">' + escapeHtml(session.title) + "</h3>" +
       '<p class="session-focus">' + escapeHtml(session.focus) + "</p>" +
       sessionMetaHtml(session);
@@ -2919,48 +3123,47 @@
       html += '<p class="benchmark-note">' +
         escapeHtml(session.benchmarkNote) + "</p>";
     }
-    html += "<p><strong>Why today:</strong> " + escapeHtml(session.why) + "</p>" +
+    html += "<p><strong>Why this session:</strong> " + escapeHtml(session.why) + "</p>" +
       sessionExercisesHtml(session, true) +
       '<p class="coach-tip"><strong>Coach tip:</strong> ' + escapeHtml(session.coachTip) + "</p>";
-    if (thisSessionLogged) {
-      html += '<p class="logged-banner">Session logged — nicely done. Tomorrow adapts to how it felt.</p>';
+    if (justCompleted != null) {
+      html += '<p class="logged-banner">Session ' + justCompleted +
+        " logged ✓ — Session " + session.sessionIndex +
+        " is next, whenever you are ready. It waits for you; " +
+        "skipping days never skips sessions.</p>";
     } else if (loggedToday) {
-      html += '<p class="logged-banner">A workout is logged today — today\'s suggested session is still open below.</p>';
+      html += '<p class="logged-banner">An extra workout is logged ' +
+        "today — Session " + session.sessionIndex +
+        " is still your next session below.</p>";
     }
-    if (thisSessionLogged) {
-      /* Done is done: no second prefill of the same session. A quiet
-       * escape hatch remains for genuine double-session days. */
-      html += '<button type="button" class="btn btn-session-logged btn-wide" id="log-today-btn" disabled aria-disabled="true">Session logged ✓</button>' +
-        '<button type="button" class="log-another-btn" id="log-another-btn">Log another workout</button>';
-    } else {
-      html += '<button type="button" class="btn btn-primary btn-wide" id="log-today-btn">Log this session</button>';
-    }
+    html += '<button type="button" class="btn btn-primary btn-wide" id="log-today-btn">Log this session</button>' +
+      '<button type="button" class="log-another-btn" id="log-another-btn">Log another workout</button>';
     html += "</article>";
     $("today-session").innerHTML = html;
-    if (!thisSessionLogged) {
-      $("log-today-btn").addEventListener("click", function () {
-        buildLogForm(session);
-        switchView("log");
-        toast("Prefilled from today's suggestion — adjust the sets to what you actually did.");
-      });
-    } else {
-      $("log-another-btn").addEventListener("click", function () {
-        buildLogForm(null);
-        switchView("log");
-        toast("Blank log — for an extra session beyond today's suggestion.");
-      });
-    }
+    $("log-today-btn").addEventListener("click", function () {
+      buildLogForm(session);
+      switchView("log");
+      toast("Prefilled from Session " + session.sessionIndex +
+        " — adjust the sets to what you actually did. Saving completes it and moves you to Session " +
+        (session.sessionIndex + 1) + ".");
+    });
+    $("log-another-btn").addEventListener("click", function () {
+      buildLogForm(null);
+      switchView("log");
+      toast("Blank log — an extra workout. It earns extra XP and does not advance your plan.");
+    });
 
     wireExerciseGuides();
   }
 
   function renderWeek() {
-    var days = schedule(state, todayIso, 7);
-    $("week-list").innerHTML = days.map(function (session, index) {
-      var logged = state.workouts.some(function (w) { return w.date === session.date; });
+    var sessions = schedule(state, todayIso, 7);
+    $("week-list").innerHTML = sessions.map(function (session, index) {
       return '<article class="card day-card">' +
         '<div class="day-head"><span class="day-date">' +
-        (index === 0 ? "Today · " : "") + formatDate(session.date) + "</span>" +
+        (index === 0 ? "Next up · " : "") +
+        "Session " + session.sessionIndex + " · Cycle " + session.cycle +
+        (session.deload ? " · Deload" : "") + "</span>" +
         '<span class="chip chip-xp">+' + session.xp + " XP</span></div>" +
         "<h3>" + escapeHtml(session.title) + "</h3>" +
         '<p class="session-focus">' + escapeHtml(session.focus) + "</p>" +
@@ -2972,7 +3175,6 @@
         (session.benchmarkNote
           ? '<p class="benchmark-note">' +
             escapeHtml(session.benchmarkNote) + "</p>" : "") +
-        (logged ? '<p class="logged-banner">Logged ✓</p>' : "") +
         "<details><summary>Session details</summary>" +
         "<p><strong>Why:</strong> " + escapeHtml(session.why) + "</p>" +
         sessionExercisesHtml(session, false) +
@@ -3334,8 +3536,10 @@
 
   function buildLogForm(session) {
     pendingLogSessionKey = session ? cleanSessionKey(session.key) : null;
+    pendingLogSessionIndex = session && session.sessionIndex != null
+      ? session.sessionIndex : 0;
     logCategoryTouched = false;
-    $("log-date").value = session ? session.date : todayIso;
+    $("log-date").value = todayIso;
     $("log-title").value = session ? session.title : "";
     $("log-category").innerHTML = categoryOptionsHtml(session ? session.category : "run");
     $("log-duration").value = session ? session.durationMin : "";
@@ -3694,6 +3898,7 @@
     var last = lastWorkout();
     if (!last) return;
     pendingLogSessionKey = null;
+    pendingLogSessionIndex = 0;
     logCategoryTouched = false;
     var createdCustom = false;
     (last.exercises || []).forEach(function (ex) {
@@ -3774,6 +3979,7 @@
      * overall values win and are never added to (no double counting). */
     deriveWorkoutTotals(workout);
     if (pendingLogSessionKey) workout.session_key = pendingLogSessionKey;
+    workout.session_index = pendingLogSessionIndex;
     workout.xp_awarded = xpForWorkout(workout);
     return workout;
   }
@@ -3860,7 +4066,9 @@
       meta.push("+" + award.xp + " XP" + (award.extra
         ? " · extra session (25% XP" +
           (award.capped ? ", daily extra cap reached" : "") + ")"
-        : " · suggested session"));
+        : " · suggested session" +
+          (award.sessionIndex != null
+            ? " " + award.sessionIndex : "")));
       var sets = (w.exercises || []).map(function (ex) {
         return "<li>" + escapeHtml(ex.exercise_name) + ": " +
           ex.sets.map(setSummary).join(", ") + "</li>";
@@ -4051,11 +4259,16 @@
     if (!el) return;
     /* Include a test logged today: bound is tomorrow. */
     var cmp = benchmarkComparison(state, addDays(todayIso, 1));
-    var next = nextTestDate(state, todayIso);
+    var next = nextTestSession(state);
     var nextHtml = next
-      ? '<p class="muted">Next Test Day: <strong>' +
-        escapeHtml(formatDate(next)) +
-        "</strong> — same three benchmarks, same conditions.</p>"
+      ? '<p class="muted">Next Test Day: <strong>Session ' +
+        next.sessionIndex + "</strong> (Cycle " + next.cycle + ") — " +
+        (next.isNext
+          ? "your next session, whenever you are ready."
+          : "after you complete " + (next.sessionsAway - 1) +
+            " more session" + (next.sessionsAway - 1 === 1 ? "" : "s") +
+            ". It only arrives once those are done.") +
+        " Same three benchmarks, same conditions.</p>"
       : "";
     if (!cmp) {
       el.innerHTML = '<div class="empty">No Test Day logged yet. ' +
@@ -4433,8 +4646,8 @@
       "</span><span>" + breakdown.badgeXp + " XP</span></div>" +
       '<div class="xp-row xp-total"><span>' + breakdown.sessionXp + " + " +
       breakdown.badgeXp + '</span><span>= ' + breakdown.totalXp + " XP gained</span></div>" +
-      '<p class="muted">Only the day\'s suggested session earns full XP. ' +
-      "Every other workout that day is an extra earning 25% XP, up to +" +
+      '<p class="muted">Only completing your suggested session earns full XP. ' +
+      "Every other workout is an extra earning 25% XP, up to +" +
       EXTRA_XP_DAILY_CAP +
       " XP of extras per day — consistency beats farming.</p></article>";
 
@@ -4630,7 +4843,7 @@
         race_date: $("profile-race-date").value || null
       });
       nameSuggestion = ""; /* the saved form wins over any suggestion */
-      if (!state.plan_start) state.plan_start = todayIso;
+      /* plan_start is historical only; scheduling is completion-based. */
       /* Recompute BMI for past weigh-ins now height may be known. */
       if (state.profile.height_cm) {
         state.body_metrics.forEach(function (m) {
@@ -4671,7 +4884,6 @@
       var badgeIdsBefore = badges(state).filter(function (b) { return b.unlocked; })
         .map(function (b) { return b.id; });
       state.workouts.push(workout);
-      if (!state.plan_start) state.plan_start = workout.date;
       saveState();
       var newBadges = badges(state).filter(function (b) {
         return b.unlocked && badgeIdsBefore.indexOf(b.id) === -1;
@@ -4680,21 +4892,23 @@
       buildLogForm(null);
       renderAll();
       var message = "Logged: +" + award.xp + " XP" + (award.extra
-        ? " (extra session — only the day's suggested session earns " +
-          "full XP; extras earn 25%, capped at +" +
-          EXTRA_XP_DAILY_CAP + " XP/day)"
-        : " (suggested session — full XP)") + ".";
+        ? " (extra workout — only completing your suggested session " +
+          "earns full XP; extras earn 25%, capped at +" +
+          EXTRA_XP_DAILY_CAP + " XP/day, and do not advance your plan)"
+        : " (Session " + award.sessionIndex +
+          " complete — full XP. Session " +
+          (award.sessionIndex + 1) + " is next whenever you are ready)") + ".";
       newBadges.forEach(function (badge) {
         message += " New badge unlocked: " + badge.name +
           " (+" + BADGE_XP + " XP) — see Rewards.";
       });
       if (workout.soreness >= 3 ||
           (workout.felt === "hard" && workout.soreness >= 2)) {
-        message += " Tomorrow is adapted to recovery — check the Week tab.";
+        message += " Your next session is adapted to recovery — check Next sessions.";
       } else if (workout.felt === "hard" || workout.soreness === 2) {
-        message += " Tomorrow is trimmed by about 25% — check the Week tab.";
+        message += " Your next session is trimmed by about 25% — check Next sessions.";
       } else if (workout.felt === "easy" && workout.soreness <= 1) {
-        message += " Felt easy — tomorrow earns a small progression.";
+        message += " Felt easy — your next session earns a small progression.";
       }
       toast(message);
       switchView("today");
@@ -4859,7 +5073,14 @@
     stateHasData: stateHasData,
     schedule: schedule,
     sessionForDate: sessionForDate,
+    sessionForIndex: sessionForIndex,
+    pendingSession: pendingSession,
+    pendingSessionIndex: pendingSessionIndex,
+    completedSessions: completedSessions,
+    scheduledSessionInfo: scheduledSessionInfo,
+    cleanSessionIndex: cleanSessionIndex,
     adaptationFor: adaptationFor,
+    adaptationForPending: adaptationForPending,
     adaptSession: adaptSession,
     SUBSTITUTIONS: SUBSTITUTIONS,
     xpForWorkout: xpForWorkout,
@@ -4886,6 +5107,7 @@
     benchmarkComparison: benchmarkComparison,
     benchmarkAdjustment: benchmarkAdjustment,
     nextTestDate: nextTestDate,
+    nextTestSession: nextTestSession,
     personalRecords: personalRecords,
     DISTANCE_RANGES: DISTANCE_RANGES,
     trainingMix: trainingMix,

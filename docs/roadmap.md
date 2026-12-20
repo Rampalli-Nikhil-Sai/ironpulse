@@ -9,20 +9,21 @@
 
 - Recreated the app as a standalone, dependency-free static web app here in `ironpulse` (`index.html`, `css/`, `js/`), following the [product requirements](product-requirements.md) and [data model](data-model.md). No build step; hostable on GitHub Pages as-is.
 - Browser-local storage (`localStorage`) so it runs anywhere with no backend; the data shape matches the prototype, and JSON export/import is built in.
-- Matches the prototype's behaviour: weekly structure with deload weeks, adaptation from effort/soreness feedback, XP, levels, quests, streaks, badges, and BMI/weekly-distance/training-mix stats.
+- Matches the prototype's behaviour: session-cycle structure with deload cycles, adaptation from effort/soreness feedback, XP, levels, quests, streaks, badges, and BMI/weekly-distance/training-mix stats.
 
 ## Phase 2 — Make it a daily habit
 
 Shipped since (2026-12-20): welcome gate with Create-account default,
 profile onboarding + pencil edit sheet (no profile card on Today),
-motivational splash, visible next-day adaptation, "Session logged ✓"
-state, Quick Entry shorthand + autocomplete + compact set chips +
+motivational splash, visible next-session adaptation, completion-based
+progression (sessions wait until completed; extras never advance
+the plan), Quick Entry shorthand + autocomplete + compact set chips +
 Sets stepper + Repeat last workout + custom-exercise duplicate guard,
 Log reorder, XP-gained breakdown, extra-workout XP cap
 (suggested-only full XP), 16 levels with hidden blocks and prestige,
 classic unified theme (light deepened, dark unchanged), versioned
 PWA assets, Test Days with benchmark-driven recommendations
-(week 1 baseline, then every deload week), Stats Benchmarks card
+(cycle 1 baseline at Session 4, then every deload cycle), Stats Benchmarks card
 and derived Personal records. Still future:
 
 - Athlete identity: **built** (2026-12-20) — optional athlete name,
