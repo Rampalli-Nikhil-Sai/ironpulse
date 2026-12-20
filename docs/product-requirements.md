@@ -36,7 +36,7 @@ The product should feel like a knowledgeable senior athlete in their corner: dir
 ### 4. Game-style rewards
 
 - Award XP for logging sessions, with larger rewards for key sessions (long run, strength).
-- 12 levels, from *First Steps* to *Marathoner*, so early progress feels fast and later levels feel earned.
+- 16 levels, from *First Steps* through race-distance milestones (*5K Finisher*, *10K Finisher*, *Half Marathoner*, *30K Finisher*) to *Marathoner*, so early progress feels fast and later levels feel earned; hidden prestige tiers continue beyond Marathoner.
 - Weekly quests (e.g. complete four sessions, one tendon/isometric session, one long or easy run, log body weight once).
 - Streaks for consecutive logging days.
 - Badges for milestones across categories: first session, ten sessions, tendon work, strength work, plyometrics/sprints, variety, total distance, streaks, body-weight logging, and mobility/recovery.

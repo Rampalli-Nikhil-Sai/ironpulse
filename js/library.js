@@ -99,6 +99,13 @@
     { name: "Breathing + stretch routine", category: "recovery", timed: true, cue: "Downshift the nervous system." }
   ];
 
+  /* 16 visible levels: race-distance milestones (5K, 10K, Half
+   * Marathoner, 30K) build towards Marathoner at 17,200 XP — roughly
+   * 6-7 months logging daily, 7-8 months at five days a week. Gaps
+   * grow smoothly (250 XP early, 1,900 XP for the final step) while
+   * XP per session stays constant. Beyond Marathoner sits hidden
+   * prestige (Marathoner II, III, ... every +6,000 XP), computed in
+   * app.js and never listed here, so it stays a surprise. */
   var LEVELS = [
     { level: 1, title: "First Steps", xp: 0 },
     { level: 2, title: "Warm-Up Act", xp: 250 },
@@ -106,12 +113,16 @@
     { level: 4, title: "Base Builder", xp: 1100 },
     { level: 5, title: "Tendon Guardian", xp: 1800 },
     { level: 6, title: "Iron Legs", xp: 2700 },
-    { level: 7, title: "Endurance Engine", xp: 3900 },
-    { level: 8, title: "Tempo Tamer", xp: 5400 },
-    { level: 9, title: "Long-Run Local", xp: 7300 },
-    { level: 10, title: "Marathon Material", xp: 9600 },
-    { level: 11, title: "Race Ready", xp: 12400 },
-    { level: 12, title: "Marathoner", xp: 16000 }
+    { level: 7, title: "5K Finisher", xp: 3700 },
+    { level: 8, title: "Endurance Engine", xp: 4800 },
+    { level: 9, title: "10K Finisher", xp: 6000 },
+    { level: 10, title: "Tempo Tamer", xp: 7300 },
+    { level: 11, title: "Half Marathoner", xp: 8700 },
+    { level: 12, title: "Long-Run Local", xp: 10200 },
+    { level: 13, title: "30K Finisher", xp: 11800 },
+    { level: 14, title: "Marathon Material", xp: 13500 },
+    { level: 15, title: "Race Ready", xp: 15300 },
+    { level: 16, title: "Marathoner", xp: 17200 }
   ];
 
   var BADGE_XP = 50;

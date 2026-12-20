@@ -51,6 +51,36 @@ Rounding always guarantees a visible difference (at least 1 rep, 5 seconds, or 2
 
 Progression is capped: weekly running volume and long-run duration grow in small steps, and the fourth-week deload happens regardless of how good the athlete feels — an "easy" rating during deload week does not cancel the deload (trim/recovery feedback still stacks on top). Deload prescriptions themselves are visibly lighter (fewer reps, shorter holds/runs), not just labelled.
 
+## Rewards: XP, levels, prestige
+
+XP per session does not shrink as levels rise — the thresholds grow
+instead, so the same effort carries the athlete further early and the
+road lengthens later. The hero and Rewards always read
+"<total> XP gained · <remaining> XP to Level <n> · <Title>", and
+Rewards shows the arithmetic: Session XP + Badge XP (each unlocked
+badge named, +50 XP) = total XP gained.
+
+- **Extra-workout cap.** The first session each day earns full XP —
+  the suggested session takes that slot even if an extra was logged
+  first. Additional same-day workouts earn 25% XP, capped at +30 XP
+  of extras per day. Double-session athletes still gain; farming ten
+  logs in a day does not. Awards are derived from current logs, so
+  deleting and re-adding a session keeps totals exact.
+- **16 visible levels**, with race-distance identity before the
+  marathon: First Steps (0), Warm-Up Act (250), Habit Builder (600),
+  Base Builder (1,100), Tendon Guardian (1,800), Iron Legs (2,700),
+  5K Finisher (3,700), Endurance Engine (4,800), 10K Finisher
+  (6,000), Tempo Tamer (7,300), Half Marathoner (8,700), Long-Run
+  Local (10,200), 30K Finisher (11,800), Marathon Material (13,500),
+  Race Ready (15,300), Marathoner (17,200). At roughly 600 XP for a
+  full suggested week that is about 6–7 months logging daily, 7–8
+  months at five days a week. Existing athletes keep their XP; their
+  level/title simply remaps onto the new ladder.
+- **Hidden prestige.** Beyond Marathoner, Marathoner II, III, …
+  every +6,000 XP. Prestige is never listed or hinted at before it is
+  earned — Marathoner reads as the top level — then it appears in the
+  hero and Rewards with progress towards the next tier.
+
 ## Safety rails
 
 - Walk breaks are part of the plan, not a failure.

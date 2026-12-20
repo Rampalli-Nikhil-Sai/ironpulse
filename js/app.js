@@ -743,8 +743,11 @@
   }
 
   function latestWorkoutBefore(state, isoDate) {
-    var sorted = state.workouts.slice().sort(function (a, b) {
-      return a.date < b.date ? 1 : -1;
+    var breakdown = xpBreakdown(state);
+    var sorted = state.workouts.map(function (w, index) {
+      return { workout: w, award: breakdown.awards[index] };
+    }).sort(function (a, b) {
+      return a.workout.date < b.workout.date ? 1 : -1;
     });
     for (var i = 0; i < sorted.length; i++) {
       if (sorted[i].date < isoDate) return sorted[i];
@@ -1165,12 +1168,90 @@
     });
   }
 
+  /* Extra-workout XP cap: the first session each day earns full XP
+   * (the suggested session, identified by session_key, wins that slot
+   * even if an extra was logged first). Additional same-day workouts
+   * earn 25% of their base XP, capped at +30 XP of extras per day, so
+   * genuine double sessions still count but logging ten sessions in a
+   * day cannot farm levels. Awards are derived from the current logs
+   * every render — delete a workout and its XP goes with it, re-add
+   * it and it returns exactly once. Stored xp_awarded is the base;
+   * it is sanity-capped so an edited import cannot inflate it. */
+  var EXTRA_XP_RATE = 0.25;
+  var EXTRA_XP_DAILY_CAP = 30;
+  var MAX_BASE_XP = 150;
+  var PRESTIGE_XP_STEP = 6000;
+
+  function baseXpForWorkout(workout) {
+    var stored = Number(workout.xp_awarded);
+    var base = stored > 0 ? stored : xpForWorkout(workout);
+    return Math.min(Math.round(base), MAX_BASE_XP);
+  }
+
+  function workoutOrderKey(workout, index) {
+    /* Ids are "w<epoch-ms>-<random>"; fall back to log order. */
+    var match = /^w(\d+)-/.exec(String(workout.id || ""));
+    return match ? Number(match[1]) : index;
+  }
+
+  function xpBreakdown(state) {
+    var workouts = state.workouts || [];
+    var byDate = {};
+    workouts.forEach(function (w, index) {
+      (byDate[w.date] = byDate[w.date] || []).push({ workout: w, index: index });
+    });
+    var awards = workouts.map(function () { return null; });
+    var sessionXp = 0;
+    Object.keys(byDate).forEach(function (date) {
+      var entries = byDate[date].slice().sort(function (a, b) {
+        return workoutOrderKey(a.workout, a.index) -
+          workoutOrderKey(b.workout, b.index) || a.index - b.index;
+      });
+      /* Suggested session (session_key) takes the full-XP slot. */
+      var fullIndex = 0;
+      for (var i = 0; i < entries.length; i++) {
+        if (cleanSessionKey(entries[i].workout.session_key)) { fullIndex = i; break; }
+      }
+      var extraUsed = 0;
+      entries.forEach(function (entry, position) {
+        var base = baseXpForWorkout(entry.workout);
+        var award;
+        if (position === fullIndex) {
+          award = { xp: base, baseXp: base, extra: false, capped: false };
+        } else {
+          var reduced = Math.round(base * EXTRA_XP_RATE);
+          var granted = Math.max(0, Math.min(reduced, EXTRA_XP_DAILY_CAP - extraUsed));
+          extraUsed += granted;
+          award = { xp: granted, baseXp: base, extra: true, capped: granted < reduced };
+        }
+        awards[entry.index] = award;
+        sessionXp += award.xp;
+      });
+    });
+    var unlocked = badges(state).filter(function (b) { return b.unlocked; });
+    var badgeXp = unlocked.length * BADGE_XP;
+    return {
+      awards: awards,
+      sessionXp: sessionXp,
+      badgeXp: badgeXp,
+      unlockedBadges: unlocked,
+      totalXp: sessionXp + badgeXp
+    };
+  }
+
   function totalXp(state) {
-    var workoutXp = state.workouts.reduce(function (sum, w) {
-      return sum + (Number(w.xp_awarded) || xpForWorkout(w));
-    }, 0);
-    var badgeXp = badges(state).filter(function (b) { return b.unlocked; }).length * BADGE_XP;
-    return workoutXp + badgeXp;
+    return xpBreakdown(state).totalXp;
+  }
+
+  function romanNumeral(n) {
+    var table = [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"],
+      [100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"],
+      [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
+    var out = "";
+    table.forEach(function (pair) {
+      while (n >= pair[0]) { out += pair[1]; n -= pair[0]; }
+    });
+    return out;
   }
 
   function levelForXp(xp) {
@@ -1182,17 +1263,54 @@
         next = LEVELS[i + 1] || null;
       }
     }
+    var top = LEVELS[LEVELS.length - 1];
+    /* Hidden prestige: Marathoner II, III, ... every +6,000 XP past
+     * Marathoner. Until the first prestige tier is earned there is no
+     * visible next target — Marathoner reads as the top level. Once
+     * earned, the next prestige tier becomes the progress target. */
+    var prestige = xp >= top.xp + PRESTIGE_XP_STEP
+      ? Math.floor((xp - top.xp) / PRESTIGE_XP_STEP) : 0;
+    if (prestige > 0) {
+      var tierStart = top.xp + prestige * PRESTIGE_XP_STEP;
+      return {
+        level: top.level,
+        title: top.title + " " + romanNumeral(prestige + 1),
+        prestige: prestige,
+        xp: xp,
+        nextLevel: top.level,
+        nextTitle: top.title + " " + romanNumeral(prestige + 2),
+        xpIntoLevel: xp - tierStart,
+        xpForNextLevel: tierStart + PRESTIGE_XP_STEP - xp,
+        percent: clamp(Math.round((xp - tierStart) / PRESTIGE_XP_STEP * 100), 0, 100)
+      };
+    }
     var into = xp - current.xp;
     var span = next ? next.xp - current.xp : 0;
     return {
       level: current.level,
       title: current.title,
+      prestige: 0,
       xp: xp,
+      nextLevel: next ? next.level : null,
       nextTitle: next ? next.title : null,
       xpIntoLevel: into,
       xpForNextLevel: next ? next.xp - xp : 0,
       percent: next ? clamp(Math.round(into / span * 100), 0, 100) : 100
     };
+  }
+
+  /* "<total> XP gained · <remaining> XP to Level <n> · <Title>" */
+  function xpGainedLabel(level) {
+    if (level.prestige > 0) {
+      return level.xp + " XP gained · " + level.xpForNextLevel +
+        " XP to " + level.nextTitle;
+    }
+    if (level.nextTitle) {
+      return level.xp + " XP gained · " + level.xpForNextLevel +
+        " XP to Level " + level.nextLevel + " · " + level.nextTitle;
+    }
+    return level.xp + " XP gained · " + level.title +
+      " — top level reached";
   }
 
   function weeklyQuests(state, todayIso) {
@@ -1819,9 +1937,7 @@
       : "Log your first session to start earning XP.";
     $("xp-fill").style.width = level.percent + "%";
     $("xp-track").setAttribute("aria-valuenow", level.percent);
-    $("xp-label").textContent = level.nextTitle
-      ? level.xp + " XP · " + level.xpForNextLevel + " XP to " + level.nextTitle
-      : level.xp + " XP · highest level reached. Marathoner.";
+    $("xp-label").textContent = xpGainedLabel(level);
   }
 
   function renderToday() {
@@ -2165,19 +2281,26 @@
   }
 
   function renderHistory() {
-    var sorted = state.workouts.slice().sort(function (a, b) {
-      return a.date < b.date ? 1 : -1;
+    var breakdown = xpBreakdown(state);
+    var sorted = state.workouts.map(function (w, index) {
+      return { workout: w, award: breakdown.awards[index] };
+    }).sort(function (a, b) {
+      return a.workout.date < b.workout.date ? 1 : -1;
     });
     if (!sorted.length) {
       $("history-list").innerHTML =
         '<div class="empty">No workouts logged yet. Your first log earns XP and the First Steps badge.</div>';
       return;
     }
-    $("history-list").innerHTML = sorted.map(function (w) {
+    $("history-list").innerHTML = sorted.map(function (entry) {
+      var w = entry.workout;
+      var award = entry.award || { xp: baseXpForWorkout(w), extra: false, capped: false };
       var meta = [formatDate(w.date), categoryLabel(w.category), feltLabel(w.felt)];
       if (w.duration_min) meta.push(w.duration_min + " min");
       if (w.distance_km) meta.push(w.distance_km + " km");
-      meta.push("+" + (w.xp_awarded || xpForWorkout(w)) + " XP");
+      meta.push("+" + award.xp + " XP" + (award.extra
+        ? " · extra session" + (award.capped ? " (daily extra cap reached)" : "")
+        : ""));
       var sets = (w.exercises || []).map(function (ex) {
         return "<li>" + escapeHtml(ex.exercise_name) + ": " +
           ex.sets.map(setSummary).join(", ") + "</li>";
@@ -2324,16 +2447,31 @@
   /* ---------- rewards ---------- */
 
   function renderRewards() {
-    var level = levelForXp(totalXp(state));
+    var breakdown = xpBreakdown(state);
+    var level = levelForXp(breakdown.totalXp);
+    var badgeNames = breakdown.unlockedBadges.map(function (b) {
+      return escapeHtml(b.name) + " +" + BADGE_XP;
+    }).join(", ");
     $("rewards-summary").innerHTML =
       '<article class="card"><h3>Level ' + level.level + " · " + escapeHtml(level.title) + "</h3>" +
-      '<p class="muted">' + level.xp + " XP total" +
-      (level.nextTitle
-        ? " · " + level.xpForNextLevel + " XP to " + escapeHtml(level.nextTitle)
-        : " · highest level reached") +
+      '<p class="muted">' + escapeHtml(xpGainedLabel(level)) +
       " · " + currentStreak(state, todayIso) + "-day streak. Recovery and mobility days earn XP too — rest is part of training.</p>" +
       '<div class="progress-track"><div class="progress-fill" style="width:' +
-      level.percent + '%"></div></div></article>';
+      level.percent + '%"></div></div></article>' +
+      '<article class="card xp-breakdown"><h3>XP breakdown</h3>' +
+      '<div class="xp-row"><span>Session XP</span><span>' + breakdown.sessionXp + " XP</span></div>" +
+      '<div class="xp-row"><span>Badge XP' +
+      (breakdown.unlockedBadges.length
+        ? " (" + breakdown.unlockedBadges.length +
+          (breakdown.unlockedBadges.length === 1 ? " badge: " : " badges: ") +
+          badgeNames + ")"
+        : " (no badges yet)") +
+      "</span><span>" + breakdown.badgeXp + " XP</span></div>" +
+      '<div class="xp-row xp-total"><span>' + breakdown.sessionXp + " + " +
+      breakdown.badgeXp + '</span><span>= ' + breakdown.totalXp + " XP gained</span></div>" +
+      '<p class="muted">Your first session each day earns full XP. Extra same-day ' +
+      "sessions earn 25% XP, up to +" + EXTRA_XP_DAILY_CAP +
+      " XP of extras per day — consistency beats farming.</p></article>";
 
     $("quest-list").innerHTML = weeklyQuests(state, todayIso).map(function (quest) {
       var percent = Math.round(quest.progress / quest.target * 100);
@@ -2353,12 +2491,20 @@
           : badge.progress + " / " + badge.target) + "</p></article>";
     }).join("");
 
-    $("level-list").innerHTML = LEVELS.map(function (entry) {
-      var cls = entry.level === level.level ? " current"
-        : entry.level < level.level ? " reached" : "";
+    /* Visible levels only — prestige tiers join the list once earned. */
+    var levelRows = LEVELS.map(function (entry) {
+      var cls = entry.level === level.level && !level.prestige ? " current"
+        : entry.level < level.level || level.prestige ? " reached" : "";
       return '<div class="level-row' + cls + '"><span>Level ' + entry.level +
         " · " + escapeHtml(entry.title) + "</span><span>" + entry.xp + " XP</span></div>";
-    }).join("");
+    });
+    if (level.prestige > 0) {
+      var top = LEVELS[LEVELS.length - 1];
+      levelRows.push('<div class="level-row current"><span>Level ' + top.level +
+        " · " + escapeHtml(level.title) + " (prestige)</span><span>" +
+        (top.xp + level.prestige * PRESTIGE_XP_STEP) + " XP</span></div>");
+    }
+    $("level-list").innerHTML = levelRows.join("");
   }
 
   function renderAll() {
@@ -2532,17 +2678,25 @@
         toast("Add at least one exercise set, a duration, or a distance first.");
         return;
       }
-      var badgesBefore = badges(state).filter(function (b) { return b.unlocked; }).length;
+      var badgeIdsBefore = badges(state).filter(function (b) { return b.unlocked; })
+        .map(function (b) { return b.id; });
       state.workouts.push(workout);
       if (!state.plan_start) state.plan_start = workout.date;
       saveState();
-      var badgesAfter = badges(state).filter(function (b) { return b.unlocked; }).length;
+      var newBadges = badges(state).filter(function (b) {
+        return b.unlocked && badgeIdsBefore.indexOf(b.id) === -1;
+      });
+      var award = xpBreakdown(state).awards[state.workouts.length - 1];
       buildLogForm(null);
       renderAll();
-      var message = "Logged: +" + workout.xp_awarded + " XP.";
-      if (badgesAfter > badgesBefore) {
-        message += " New badge unlocked (+" + BADGE_XP + " XP) — see Rewards.";
-      }
+      var message = "Logged: +" + award.xp + " XP" + (award.extra
+        ? " (extra session — extras earn 25%, capped at +" +
+          EXTRA_XP_DAILY_CAP + " XP/day)"
+        : "") + ".";
+      newBadges.forEach(function (badge) {
+        message += " New badge unlocked: " + badge.name +
+          " (+" + BADGE_XP + " XP) — see Rewards.";
+      });
       if (workout.soreness >= 3 ||
           (workout.felt === "hard" && workout.soreness >= 2)) {
         message += " Tomorrow is adapted to recovery — check the Week tab.";
@@ -2667,6 +2821,9 @@
     adaptSession: adaptSession,
     SUBSTITUTIONS: SUBSTITUTIONS,
     xpForWorkout: xpForWorkout,
+    baseXpForWorkout: baseXpForWorkout,
+    xpBreakdown: xpBreakdown,
+    xpGainedLabel: xpGainedLabel,
     totalXp: totalXp,
     levelForXp: levelForXp,
     badges: badges,

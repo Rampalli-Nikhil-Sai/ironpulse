@@ -119,7 +119,7 @@ body {
 /* Tabular numbers wherever an athlete reads a stat. */
 .bib-number span, .xp-label, .stat-tile strong, .prescription,
 .set-pace, .bar-value, .badge-progress, .history-item, .weigh-item,
-.quest-head, .level-row, input[type="number"] {
+.quest-head, .level-row, .xp-row, input[type="number"] {
   font-variant-numeric: tabular-nums;
 }
 
@@ -679,6 +679,14 @@ h3[tabindex="-1"]:focus {
 .level-row > span:first-child { flex: 1 1 200px; min-width: 0; }
 .level-row.current { border-color: var(--pulse); background: var(--pulse-soft); font-weight: 800; }
 .level-row.reached { color: var(--ink-soft); }
+.xp-breakdown .xp-row {
+  display: flex; flex-wrap: wrap; justify-content: space-between;
+  gap: 2px 12px; padding: 7px 0; border-bottom: 1px solid var(--line);
+}
+.xp-row > span:first-child { flex: 1 1 200px; min-width: 0; }
+.xp-row > span:last-child { font-weight: 800; white-space: nowrap; }
+.xp-row.xp-total { border-bottom: none; font-weight: 850; color: var(--navy); }
+.xp-breakdown .muted { margin-bottom: 0; }
 
 /* ---------- Bottom nav & toast ---------- */
 .bottom-nav {
