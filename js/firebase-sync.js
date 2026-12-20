@@ -194,6 +194,7 @@ let gateMode = null;           // last applied decideWelcomeGate result
 let welcomeMode = "signin";    // welcome toggle: "signin" | "signup"
 let gateTimer = null;
 let initInFlight = false;
+let authListenerAttached = false;
 
 function deviceId() {
   try {
@@ -258,6 +259,9 @@ function restoreAuthFields(prefix, saved) {
 
 function renderAccount() {
   if (!inBrowser) return;
+  /* While the welcome gate is up, sign-in errors belong on the welcome
+   * screen, never in the (hidden) account card on Today. */
+  if (gateMode && gateMode !== "inside") return;
   const savedAuth = captureAuthFields("auth");
   const header = document.getElementById("account-status-line");
   if (header) header.textContent = "☁ " + statusLine();
@@ -795,7 +799,7 @@ function renderWelcome() {
       '<button type="button" class="btn btn-primary btn-wide" ' +
       'id="welcome-retry-btn">Retry connection</button>';
     document.getElementById("welcome-retry-btn")
-      .addEventListener("click", () => { window.location.reload(); });
+      .addEventListener("click", () => { retryGateConnection(); });
     return;
   }
   if (gateMode !== "welcome") return;
@@ -878,9 +882,12 @@ function applyGate(decision) {
   const previous = gateMode;
   gateMode = decision;
   const welcome = document.getElementById("welcome");
-  document.documentElement.classList.remove("gate-checking");
+  const rootEl = document.documentElement;
   if (decision === "inside") {
+    rootEl.classList.remove("gate-pending", "gate-checking", "gate-active");
+    rootEl.classList.add("gate-inside");
     document.body.classList.remove("gate-active");
+    renderAccount();
     if (welcome) welcome.setAttribute("aria-hidden", "true");
     if (previous && previous !== "inside") {
       const heading = document.getElementById("today-heading");
@@ -891,6 +898,8 @@ function applyGate(decision) {
       window.scrollTo({ top: 0 });
     }
   } else {
+    rootEl.classList.add("gate-pending", "gate-active");
+    rootEl.classList.remove("gate-inside", "gate-checking");
     document.body.classList.add("gate-active");
     if (welcome) welcome.removeAttribute("aria-hidden");
     renderWelcome();
@@ -921,6 +930,16 @@ function evaluateGate() {
   }));
 }
 
+/* Retry from the welcome screen: actually re-attempt SDK load + auth
+ * instead of reloading the page. A late auth answer still wins. */
+function retryGateConnection() {
+  if (initInFlight || authResolved) { evaluateGate(); return; }
+  authUnavailable = false;
+  authError = "";
+  evaluateGate(); /* back to "checking" behind the gate */
+  void initFirebase();
+}
+
 async function initFirebase() {
   if (initInFlight) return;
   initInFlight = true;
@@ -943,7 +962,9 @@ async function initFirebase() {
       import(CDN + "firebase-auth.js"),
       import(CDN + "firebase-firestore.js")
     ]);
-    const firebaseApp = appMod.initializeApp(firebaseConfig);
+    const firebaseApp = (appMod.getApps && appMod.getApps().length)
+      ? appMod.getApp()
+      : appMod.initializeApp(firebaseConfig);
     const auth = authMod.getAuth(firebaseApp);
     let db;
     try {
@@ -962,12 +983,16 @@ async function initFirebase() {
     } catch (err) {
       authError = friendlyAuthError(err);
     }
-    authMod.onAuthStateChanged(auth, (user) => { void handleUser(user); });
+    if (!authListenerAttached) {
+      authListenerAttached = true;
+      authMod.onAuthStateChanged(auth, (user) => { void handleUser(user); });
+    }
     renderAccount();
   } catch (err) {
     console.warn("IronPulse cloud sync unavailable", err);
     authUnavailable = true;
     evaluateGate();
+    if (gateMode !== "inside") return; /* error lives on welcome */
     const body = document.getElementById("account-body");
     if (body) {
       body.innerHTML =
@@ -985,8 +1010,10 @@ async function initFirebase() {
 
 if (inBrowser) {
   window.IronPulseSync = { onLocalSave };
+  window.__ironpulseRetryGate = retryGateConnection;
   evaluateGate();
   window.addEventListener("online", () => {
+    if (!authResolved && authUnavailable) retryGateConnection();
     if (currentUser && verificationGate(currentUser).canSync) {
       if (pendingUpload) void uploadNow();
       else setStatus("synced", "Synced");

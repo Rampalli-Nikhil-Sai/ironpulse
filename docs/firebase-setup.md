@@ -27,8 +27,12 @@ owner). Remaining: the owner's live end-to-end sign-in/sync test
   their own training. An explicit sign-out returns to the welcome
   screen and is remembered across reloads; data stays on the device
   and signing back in restores it. If Firebase is unreachable for a
-  brand-new visitor, the gate shows a connect-and-retry state rather
-  than a dead end. Unverified email accounts go inside immediately —
+  brand-new visitor, the gate stays on the welcome screen with a
+  connect-and-retry state (retry re-attempts the sign-in service in
+  place) rather than a dead end or a drop into Today. Sequencing is
+  structural — splash, then welcome, then Today — with the app shell
+  hidden from the initial markup until the gate decision is "inside",
+  so a stale cached stylesheet cannot reveal Today under the gate. Unverified email accounts go inside immediately —
   verification gates sync only, never entry.
 - Sign in with Google or email/password, with password-reset emails.
   New email/password accounts get a **verification link** by email;

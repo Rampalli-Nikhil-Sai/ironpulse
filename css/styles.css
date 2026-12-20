@@ -895,10 +895,15 @@ button:focus-visible, summary:focus-visible, .avatar-choice:focus-visible {
  * athletes and signed-in athletes never see it. Navy brand field like
  * the splash/hero in both schemes; the form card uses scheme tokens. */
 .welcome { display: none; }
-html.gate-checking .bib,
-html.gate-checking main,
-html.gate-checking .bottom-nav { visibility: hidden; }
-html.gate-checking .welcome,
+/* Sequencing is structural: the shell is hidden from the markup
+ * (html.gate-pending, critical rules inline in index.html) until the
+ * gate decision is "inside". These rules mirror the inline ones. */
+html.gate-pending .bib,
+html.gate-pending main,
+html.gate-pending .bottom-nav,
+html.gate-pending .toast { display: none !important; }
+html.gate-pending.gate-checking .welcome,
+html.gate-pending.gate-active .welcome,
 body.gate-active .welcome { display: block; }
 body.gate-active { padding-bottom: 0; }
 body.gate-active .bib,
