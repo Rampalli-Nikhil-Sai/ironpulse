@@ -24,6 +24,28 @@ A base-building week rotates through seven session types:
 
 Every fourth week is a **deload**: reduced volume so adaptation can catch up with load.
 
+## Test Days and benchmarks
+
+Week 1 (baseline) and every deload week after that (weeks 4, 8, 12, …), the **Easy Run + Strides** slot becomes **Test Day — Benchmarks**, so improvement is measured on a fixed cadence, fresh from the deload, in the same slot under the same conditions:
+
+1. 5-minute warm-up walk.
+2. **12-minute benchmark run** — brisk, controlled run–walk (short phrases only, never maximal); log the kilometres covered.
+3. **Single-leg calf raise** — max controlled reps per side (set 1 left, set 2 right), stopping when form breaks.
+4. **Wall sit** — one max hold in seconds, stopping when form slips.
+
+Stop-if-it-hurts guidance is part of the session. Benchmarks are never deload- or adaptation-scaled (comparability is the point); hard + high soreness the day before still swaps Test Day to Recovery, and a trim rating only softens the effort guidance. Result fields prefill blank so nothing is recorded that was not done. A logged test is an ordinary workout with `session_key: "test-day"` and earns full suggested-session XP.
+
+Results feed the next block's recommendations, derived from the latest comparison only (adjustments never stack), explained by a "Benchmark update" note on Today/Week for 28 days and on the Stats Benchmarks card:
+
+| Result vs previous test | Adjustment |
+| --- | --- |
+| 12-min run distance up ≥ 3% | Long run +5 min, easy runs +2 min (capped: long ≤ 125, easy ≤ 62). |
+| 12-min run distance down ≥ 5% | Progression held/trimmed: long run −5 min, easy −2 min. |
+| Calf-raise reps (weaker side) | Tendon target ≈ 60% of max, clamped 8–15 reps; heavy slow calf work 2 reps below that (8–12). |
+| Wall-sit seconds | Isometric holds (wall sit, Spanish squat, split-squat) ≈ 50% of max, clamped 20–60s. |
+
+Day-to-day felt/soreness adaptation and deload scaling still override these targets. Stats also derives **personal records** from the logs (longest run, fastest average pace on run sets ≥ 1 km, best 12-minute test, most distance in a Monday-start week, calf/wall/bodyweight bests, longest workout, biggest XP day, heaviest weight per exercise), each with the date achieved; ties keep the earliest date. Nothing extra is stored.
+
 ## Session ingredients
 
 - **Running:** easy conversational runs, run–walk intervals, long slow runs, tempo (later phases), strides, hill repeats and short hill sprints.

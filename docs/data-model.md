@@ -51,7 +51,7 @@ One logged session.
 | `duration_min` | Session length. Same rule: blank inherits the run exercises' minutes; a typed value wins. |
 | `id` | `w<epoch-ms>-<random>`; also orders same-day XP awards. |
 | `xp_awarded` | Base XP stored at save (sanity-capped at 150 when read). The XP actually granted is derived: full for the day's suggested session, 25% capped for extras — see Derived state. |
-| `session_key` | Optional. Which suggested session this log came from (e.g. `long`, `strength-a`, `recovery-swap`), stamped when saved from the Today prefill. Today uses it to show that session as logged and disable re-logging it; deleting the log re-enables it. Older logs without it match by exact title. Invalid values are dropped on load/import/sync. Lives inside `workouts`, so no Firestore rules change. |
+| `session_key` | Optional. Which suggested session this log came from (e.g. `long`, `strength-a`, `recovery-swap`, `test-day`), stamped when saved from the Today prefill. Today uses it to show that session as logged and disable re-logging it; deleting the log re-enables it. Older logs without it match by exact title. Invalid values are dropped on load/import/sync. Lives inside `workouts`, so no Firestore rules change. |
 
 ## Workout exercise (set log)
 
@@ -100,6 +100,8 @@ One weigh-in.
 - **Badges** — milestone checks over history (session counts by category, total distance, streaks, weigh-ins, variety).
 - **Stats** — distance series bucketed by week (Monday-start) or calendar month for the Weekly/Monthly/6M/1Y graph, derived only from `workout.distance_km` (itself derived from run entries when blank, so set kilometres are never double-counted; future-dated workouts excluded), sessions per week, training mix by category, BMI series for the graph. The selected graph range is a device-local preference (`ironpulse.distanceRange`), not synced state.
 - **Schedule** — the next seven days of suggested sessions, generated from the weekly structure, profile baseline, training week (including deload weeks), and recent feedback.
+- **Benchmarks** — Test Day results are read back from logged `test-day` workouts' exercise sets (12-minute benchmark run kilometres, single-leg calf-raise reps per side, wall-sit seconds; manual logs match by "Test Day" title). Latest-vs-previous comparison derives capped recommendation adjustments (long/easy run minutes, tendon rep and isometric hold targets) and the Stats Benchmarks card. No new stored fields or top-level state keys — Firestore rules unchanged.
+- **Personal records** — derived from logs on every render: longest run, fastest average pace (run sets ≥ 1 km only), best 12-minute test, most distance in a Monday-start week, max calf-raise reps, longest wall sit, most bodyweight reps in a set, longest workout, biggest XP day (derived awards summed per date), and heaviest weight per exercise. Each carries the date achieved; ties keep the earliest date.
 
 ## Cloud sync document
 

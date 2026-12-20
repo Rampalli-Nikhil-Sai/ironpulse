@@ -28,6 +28,7 @@
     { name: "Run–walk intervals", category: "run", timed: true, distance: true, cue: "Run easy, walk before form breaks down." },
     { name: "Long slow run", category: "run", timed: true, distance: true, cue: "Slowest run of the week. Time on feet is the point." },
     { name: "Tempo run", category: "run", timed: true, distance: true, cue: "Comfortably hard — short phrases only." },
+    { name: "12-minute benchmark run", category: "run", timed: true, distance: true, cue: "Test Day: brisk but controlled for 12 minutes — log the kilometres you cover." },
     { name: "Strides (20s pickups)", category: "run", timed: true, cue: "Smooth acceleration, full walk-back recovery." },
     { name: "Hill repeats", category: "run", timed: true, cue: "Strong drive up, easy jog or walk down." },
 

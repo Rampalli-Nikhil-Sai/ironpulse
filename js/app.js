@@ -442,7 +442,7 @@
    * Firestore rules (top-level state keys only) need no change. */
   var SESSION_KEYS = ["long", "recovery-tendon", "strength-a",
     "easy-strides", "mobility-spring", "strength-b", "rest",
-    "recovery-swap"];
+    "recovery-swap", "test-day"];
 
   function cleanSessionKey(key) {
     return SESSION_KEYS.indexOf(key) !== -1 ? key : null;
@@ -1202,6 +1202,47 @@
     };
   }
 
+  /*
+   * Test Day — Benchmarks. Replaces Easy Run + Strides in week 1
+   * (baseline) and every deload week after that (weeks 4, 8, 12, ...),
+   * so improvement is measured on a fixed cadence in the same slot.
+   * Beginner-safe and deliberately NOT a max-effort race: a brisk,
+   * controlled 12-minute run–walk (log the kilometres), single-leg
+   * calf raises to form failure per side, and a wall-sit hold.
+   * Result fields prefill blank (expandFirst) so nothing is recorded
+   * that the athlete did not actually do. Results live in the logged
+   * workout's exercise sets under session_key "test-day" — no new
+   * top-level state, so Firestore rules need no change.
+   */
+  function isTestWeek(week) {
+    return week === 1 || week % 4 === 0;
+  }
+
+  function testDaySession(week) {
+    var baseline = week === 1;
+    return {
+      key: "test-day",
+      title: "Test Day — Benchmarks",
+      category: "run",
+      demanding: true,
+      testDay: true,
+      baseline: baseline,
+      intensity: "Controlled effort",
+      focus: baseline
+        ? "Set your baseline: three simple benchmarks we re-test every four weeks."
+        : "Re-test day: same three benchmarks, same conditions — see what improved.",
+      why: "What gets measured gets trained. These results tune your long run, easy runs, and tendon work for the next block.",
+      coachTip: "Brisk, not maximal — short phrases only on the run. Stop any test if something hurts; a skipped number beats an injury. Use the same flat route each time.",
+      durationMin: 35, distanceKm: null, xp: 100,
+      exercises: [
+        { name: "Easy walk", prescription: "5 min warm-up walk + gentle leg swings", sets: [{ duration_sec: 300 }] },
+        { name: "12-minute benchmark run", prescription: "12 min brisk run–walk — log the km you cover", sets: [{ duration_min: 12 }], expandFirst: true },
+        { name: "Single-leg calf raise", prescription: "Max controlled reps / side — set 1 left, set 2 right", sets: [{}, {}], expandFirst: true },
+        { name: "Wall sit", prescription: "1 × max hold — log seconds, stop when form slips", sets: [{}], expandFirst: true }
+      ]
+    };
+  }
+
   function planAnchor(state, todayIso) {
     if (state.plan_start) return state.plan_start;
     if (state.workouts.length) {
@@ -1461,6 +1502,236 @@
     return adaptSession(session, factor >= 1 ? "progress" : "deload", false);
   }
 
+  /* ---------------- benchmarks (Test Day results) ----------------
+   *
+   * A logged Test Day is an ordinary workout with session_key
+   * "test-day" (title match covers manual logs). Results are read
+   * back out of its exercise sets, compared with the previous test,
+   * and turned into conservative recommendation adjustments for the
+   * next block:
+   *  - 12-min run distance up >= 3%  -> long run +5 min, easy +2 min
+   *  - run distance down >= 5%       -> long run -5 min, easy -2 min
+   *    (hold/trim progression while the cause is sorted out)
+   *  - calf-raise reps set the tendon target: ~60% of the weaker
+   *    side's max, clamped 8-15 (heavy slow work 2 reps below that)
+   *  - wall-sit seconds set isometric holds: ~50% of max, 20-60s
+   * Adjustments are derived from the latest comparison only, so
+   * they never stack cycle over cycle, and hard/high-soreness
+   * adaptation still overrides them day to day. Nothing new is
+   * stored: benchmarks live inside state.workouts.
+   */
+  function isTestWorkout(workout) {
+    if (!workout) return false;
+    if (cleanSessionKey(workout.session_key) === "test-day") return true;
+    return /^Test Day\b/.test(String(workout.title || ""));
+  }
+
+  function extractBenchmark(workout) {
+    if (!isTestWorkout(workout)) return null;
+    var runKm = null, calfReps = [], wallSec = null;
+    (workout.exercises || []).forEach(function (ex) {
+      var name = ex.exercise_name || ex.name || "";
+      (ex.sets || []).forEach(function (set) {
+        if (name === "12-minute benchmark run" &&
+            Number(set.distance_km) > 0) {
+          /* Normalise to 12 minutes if the logged time differed. */
+          var mins = Number(set.duration_min) > 0
+            ? Number(set.duration_min) : 12;
+          var km = Number(set.distance_km) * 12 / mins;
+          runKm = Math.round(Math.min(km, 6) * 100) / 100;
+        } else if (name === "Single-leg calf raise" &&
+            Number(set.reps) > 0) {
+          calfReps.push(Math.min(Math.round(Number(set.reps)), 100));
+        } else if (name === "Wall sit" &&
+            Number(set.duration_sec) > 0) {
+          wallSec = Math.max(wallSec || 0,
+            Math.min(Math.round(Number(set.duration_sec)), 600));
+        }
+      });
+    });
+    if (runKm == null && !calfReps.length && wallSec == null) return null;
+    return {
+      date: workout.date,
+      runKm: runKm,
+      calfLeft: calfReps.length > 0 ? calfReps[0] : null,
+      calfRight: calfReps.length > 1 ? calfReps[1] : null,
+      calfMin: calfReps.length ? Math.min.apply(null, calfReps) : null,
+      wallSec: wallSec
+    };
+  }
+
+  /* All benchmark results, oldest first. beforeIso (exclusive)
+   * keeps a session from being adjusted by its own test result. */
+  function benchmarkTests(state, beforeIso) {
+    return ((state && state.workouts) || [])
+      .map(extractBenchmark)
+      .filter(function (b) {
+        return b && b.date && (!beforeIso || b.date < beforeIso);
+      })
+      .sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+  }
+
+  function pctChange(latest, previous) {
+    if (latest == null || previous == null || previous <= 0) return null;
+    return Math.round((latest - previous) / previous * 1000) / 10;
+  }
+
+  function benchmarkComparison(state, beforeIso) {
+    var tests = benchmarkTests(state, beforeIso);
+    if (!tests.length) return null;
+    var latest = tests[tests.length - 1];
+    var previous = tests.length > 1 ? tests[tests.length - 2] : null;
+    return {
+      tests: tests,
+      latest: latest,
+      previous: previous,
+      runDeltaKm: previous && latest.runKm != null &&
+          previous.runKm != null
+        ? Math.round((latest.runKm - previous.runKm) * 100) / 100 : null,
+      runPct: previous ? pctChange(latest.runKm, previous.runKm) : null,
+      calfDelta: previous && latest.calfMin != null &&
+          previous.calfMin != null
+        ? latest.calfMin - previous.calfMin : null,
+      calfPct: previous ? pctChange(latest.calfMin, previous.calfMin) : null,
+      wallDeltaSec: previous && latest.wallSec != null &&
+          previous.wallSec != null
+        ? latest.wallSec - previous.wallSec : null,
+      wallPct: previous ? pctChange(latest.wallSec, previous.wallSec) : null
+    };
+  }
+
+  function signed(n, unit) {
+    return (n > 0 ? "+" : "") + n + (unit || "");
+  }
+
+  /*
+   * Recommendation adjustments from the latest benchmark comparison.
+   * noteForIso controls the explanation window: the note shows for
+   * 28 days after the latest test (one block), while the numeric
+   * adjustments hold until the next test replaces them.
+   */
+  function benchmarkAdjustment(state, beforeIso, noteForIso) {
+    var cmp = benchmarkComparison(state, beforeIso);
+    if (!cmp) return null;
+    var latest = cmp.latest;
+    var adj = {
+      latest: latest,
+      previous: cmp.previous,
+      comparison: cmp,
+      longRunDeltaMin: 0,
+      easyRunDeltaMin: 0,
+      calfRepsTarget: latest.calfMin != null
+        ? clamp(Math.round(latest.calfMin * 0.6), 8, 15) : null,
+      wallHoldTargetSec: latest.wallSec != null
+        ? clamp(round5(latest.wallSec * 0.5), 20, 60) : null,
+      label: "Benchmark update",
+      note: null
+    };
+    var parts = [];
+    if (!cmp.previous) {
+      parts.push("Baseline set on " + formatDate(latest.date) +
+        (latest.runKm != null ? ": " + latest.runKm + " km in 12 minutes" : "") +
+        (latest.calfMin != null ? ", calf " + latest.calfMin + " reps (weaker side)" : "") +
+        (latest.wallSec != null ? ", wall sit " + latest.wallSec + "s" : "") +
+        ". Tendon and hold targets are tuned from it; the next Test Day shows what improved.");
+    } else {
+      if (cmp.runPct != null && cmp.runPct >= 3) {
+        adj.longRunDeltaMin = 5;
+        adj.easyRunDeltaMin = 2;
+        parts.push("12-minute run " + signed(cmp.runDeltaKm, " km") +
+          " (" + signed(cmp.runPct, "%") + ") since " +
+          formatDate(cmp.previous.date) +
+          " — long run +5 min and easy runs +2 min this block.");
+      } else if (cmp.runPct != null && cmp.runPct <= -5) {
+        adj.longRunDeltaMin = -5;
+        adj.easyRunDeltaMin = -2;
+        parts.push("12-minute run " + signed(cmp.runDeltaKm, " km") +
+          " (" + signed(cmp.runPct, "%") + ") since " +
+          formatDate(cmp.previous.date) +
+          " — progression held: long run -5 min and easy runs -2 min while you rebuild. Sleep, fuel, and soreness are the usual suspects.");
+      } else if (cmp.runPct != null) {
+        parts.push("12-minute run " + signed(cmp.runDeltaKm, " km") +
+          " (" + signed(cmp.runPct, "%") + ") — holding run progression steady this block.");
+      }
+      if (cmp.calfDelta != null && cmp.calfDelta !== 0) {
+        parts.push("Calf raises " + signed(cmp.calfDelta, " reps") +
+          " (weaker side) — tendon target now " +
+          adj.calfRepsTarget + " reps.");
+      }
+      if (cmp.wallDeltaSec != null && cmp.wallDeltaSec !== 0) {
+        parts.push("Wall sit " + signed(cmp.wallDeltaSec, "s") +
+          " — isometric holds tuned to " + adj.wallHoldTargetSec + "s.");
+      }
+      if ((cmp.calfPct != null && cmp.calfPct <= -10) ||
+          (cmp.wallPct != null && cmp.wallPct <= -10)) {
+        parts.push("Strength benchmarks dipped, so tendon targets follow the latest test rather than pushing through.");
+      }
+    }
+    var noteDate = noteForIso || beforeIso;
+    if (parts.length && noteDate &&
+        diffDays(latest.date, noteDate) >= 0 &&
+        diffDays(latest.date, noteDate) <= 28) {
+      adj.note = "Benchmark update: " + parts.join(" ");
+    }
+    return adj;
+  }
+
+  /* Tune tendon/isometric prescriptions from benchmark targets.
+   * Runs before deload/adaptation scaling, which still override. */
+  function applyBenchmarkToSession(session, adj) {
+    if (!adj || session.testDay) return session;
+    session.exercises = session.exercises.map(function (ex) {
+      var out = Object.assign({}, ex);
+      out.sets = ex.sets.map(function (set) {
+        return Object.assign({}, set);
+      });
+      if (adj.calfRepsTarget != null &&
+          ex.name === "Single-leg calf raise" &&
+          out.sets[0] && out.sets[0].reps != null) {
+        out.sets = out.sets.map(function (set) {
+          set.reps = adj.calfRepsTarget;
+          return set;
+        });
+        out.prescription = out.sets.length + " × " +
+          adj.calfRepsTarget + " slow (benchmark-tuned)";
+      } else if (adj.calfRepsTarget != null &&
+          /^Heavy slow calf raise/.test(ex.name) &&
+          out.sets[0] && out.sets[0].reps != null) {
+        var reps = clamp(adj.calfRepsTarget - 2, 8, 12);
+        out.sets = out.sets.map(function (set) {
+          set.reps = reps;
+          return set;
+        });
+        out.prescription = out.sets.length + " × " + reps +
+          ", 3s up / 3s down (benchmark-tuned)";
+      } else if (adj.wallHoldTargetSec != null &&
+          (ex.name === "Wall sit" || ex.name === "Spanish squat hold" ||
+           ex.name === "Split-squat isometric hold") &&
+          out.sets[0] && out.sets[0].duration_sec != null) {
+        out.sets = out.sets.map(function (set) {
+          set.duration_sec = adj.wallHoldTargetSec;
+          return set;
+        });
+        out.prescription = out.sets.length + " × " +
+          adj.wallHoldTargetSec + "s (benchmark-tuned)";
+      }
+      return out;
+    });
+    return session;
+  }
+
+  /* Next scheduled Test Day on/after fromIso (for Stats). */
+  function nextTestDate(state, fromIso) {
+    for (var i = 0; i < 70; i++) {
+      var iso = addDays(fromIso, i);
+      var anchor = planAnchor(state, fromIso);
+      var dayIndex = diffDays(anchor, iso);
+      var week = dayIndex >= 0 ? Math.floor(dayIndex / 7) + 1 : 1;
+      if (((dayIndex % 7) + 7) % 7 === 3 && isTestWeek(week)) return iso;
+    }
+    return null;
+  }
+
   function sessionForDate(state, isoDate, todayIso, adaptationState) {
     var anchor = planAnchor(state, todayIso);
     var dayIndex = diffDays(anchor, isoDate);
@@ -1468,6 +1739,9 @@
     var templateIndex = ((dayIndex % 7) + 7) % 7;
     var template = TEMPLATES[templateIndex];
     var deload = week % 4 === 0;
+    /* Test Day takes the Easy Run + Strides slot in week 1
+     * (baseline) and every deload week (4, 8, 12, ...). */
+    var isTest = template.key === "easy-strides" && isTestWeek(week);
 
     var weeklyKm = state.profile && state.profile.current_weekly_km
       ? Number(state.profile.current_weekly_km) : 0;
@@ -1475,36 +1749,53 @@
     var baseLong = weeklyKm > 0 ? clamp(Math.round(weeklyKm * 2.2), 25, 120) : 30;
     var baseEasy = weeklyKm > 0 ? clamp(Math.round(weeklyKm * 1.4), 20, 60) : 20;
     var progression = 1 + Math.min(0.4, (week - 1) * 0.05);
+    /* Benchmark adjustments from tests logged before this date.
+     * Capped so a great test cannot spike volume: long run stays
+     * within 25-125 min, easy runs within 15-62 min. */
+    var benchmark = benchmarkAdjustment(state, isoDate, isoDate);
     var ctx = {
-      longRunMin: Math.round(baseLong * progression),
-      easyRunMin: Math.round(baseEasy * progression)
+      longRunMin: clamp(Math.round(baseLong * progression) +
+        (benchmark ? benchmark.longRunDeltaMin : 0), 25, 125),
+      easyRunMin: clamp(Math.round(baseEasy * progression) +
+        (benchmark ? benchmark.easyRunDeltaMin : 0), 15, 62)
     };
 
-    var built = template.build(ctx);
+    var built = isTest ? testDaySession(week) : template.build(ctx);
     var session = {
       date: isoDate,
       week: week,
       deload: deload,
-      key: template.key,
-      title: template.title,
-      category: template.category,
-      demanding: template.demanding,
-      intensity: template.intensity,
-      focus: template.focus,
-      why: template.why,
-      coachTip: template.coachTip,
+      key: isTest ? built.key : template.key,
+      title: isTest ? built.title : template.title,
+      category: isTest ? built.category : template.category,
+      demanding: isTest ? built.demanding : template.demanding,
+      testDay: isTest,
+      baseline: isTest ? !!built.baseline : false,
+      intensity: isTest ? built.intensity : template.intensity,
+      focus: isTest ? built.focus : template.focus,
+      why: isTest ? built.why : template.why,
+      coachTip: isTest ? built.coachTip : template.coachTip,
       durationMin: built.durationMin,
       distanceKm: built.distanceKm,
       xp: built.xp,
       exercises: built.exercises,
       adaptationNote: null,
       adaptationLabel: null,
-      adaptationType: null
+      adaptationType: null,
+      benchmarkNote: benchmark ? benchmark.note : null,
+      benchmarkLabel: benchmark && benchmark.note
+        ? benchmark.label : null
     };
 
-    if (deload) {
+    if (!isTest) applyBenchmarkToSession(session, benchmark);
+
+    if (deload && !isTest) {
       scaleSession(session, 0.7);
       session.why += " This is a deload week (every fourth week), so volume is reduced while adaptation catches up.";
+    } else if (deload && isTest) {
+      /* Benchmarks are never deload-scaled: same test every time,
+       * or the numbers stop being comparable. */
+      session.why += " It sits in deload week on purpose — you test fresh, and the rest of the week stays light.";
     }
 
     var adaptation = adaptationFor(state, isoDate);
@@ -1523,9 +1814,18 @@
         swap.adaptationLabel = adaptation.label;
         swap.adaptationType = adaptation.type;
         swap.swappedFrom = session.title;
+        swap.benchmarkNote = session.benchmarkNote;
+        swap.benchmarkLabel = session.benchmarkLabel;
         return swap;
       }
-      if (adaptation.type === "progress" && deload) {
+      if (isTest && adaptation.type !== "recover") {
+        /* Never scale the benchmarks themselves — comparability is
+         * the point. Effort guidance replaces volume changes. */
+        session.adaptationNote = adaptation.type === "trim"
+          ? "Your last session was demanding, so keep today's test effort controlled — brisk, not maximal — or log it and re-test next block if you feel flat."
+          : "You are feeling good — perfect test conditions. Keep the effort controlled and repeatable, not maximal.";
+        session.adaptationLabel = adaptation.label;
+      } else if (adaptation.type === "progress" && deload) {
         /* Deload wins: feeling great does not cancel recovery week. */
         session.adaptationNote = "Your last session felt easy, but " +
           "this is a deload week, so the lighter plan holds. " +
@@ -2287,6 +2587,10 @@
     ];
     if (session.distanceKm) chips.push('<span class="chip">≈ ' + session.distanceKm + " km</span>");
     chips.push('<span class="chip chip-xp">+' + session.xp + " XP</span>");
+    if (session.testDay) {
+      chips.push('<span class="chip chip-test">Test Day' +
+        (session.baseline ? " · Baseline" : "") + "</span>");
+    }
     if (session.deload) chips.push('<span class="chip chip-deload">Deload week</span>');
     if (session.adaptationLabel) {
       chips.push('<span class="chip chip-adapted">' +
@@ -2611,6 +2915,10 @@
       html += '<p class="adaptation-note">' + escapeHtml(session.adaptationNote) +
         (session.swappedFrom ? " Swapped from: " + escapeHtml(session.swappedFrom) + "." : "") + "</p>";
     }
+    if (session.benchmarkNote) {
+      html += '<p class="benchmark-note">' +
+        escapeHtml(session.benchmarkNote) + "</p>";
+    }
     html += "<p><strong>Why today:</strong> " + escapeHtml(session.why) + "</p>" +
       sessionExercisesHtml(session, true) +
       '<p class="coach-tip"><strong>Coach tip:</strong> ' + escapeHtml(session.coachTip) + "</p>";
@@ -2661,6 +2969,9 @@
           ? '<p class="adaptation-note">' + escapeHtml(session.adaptationNote) +
             (session.swappedFrom ? " Swapped from: " + escapeHtml(session.swappedFrom) + "." : "") +
             "</p>" : "") +
+        (session.benchmarkNote
+          ? '<p class="benchmark-note">' +
+            escapeHtml(session.benchmarkNote) + "</p>" : "") +
         (logged ? '<p class="logged-banner">Logged ✓</p>' : "") +
         "<details><summary>Session details</summary>" +
         "<p><strong>Why:</strong> " + escapeHtml(session.why) + "</p>" +
@@ -2814,7 +3125,8 @@
          * not hidden behind a lone "Tap to add" chip. Blocks with
          * values (prefill, Quick Entry, repeat) stay compact chips. */
         var expandFirst = i === 0 &&
-          (!exercise.name || !sets.some(setHasValues));
+          (!exercise.name || exercise.expandFirst ||
+           !sets.some(setHasValues));
         return setRowHtml(set, i, isRun, expandFirst);
       }).join("") + "</div>" +
       '<button type="button" class="btn btn-ghost btn-small add-set">+ Add set</button>' +
@@ -3707,6 +4019,249 @@
       " Current " + unit + " highlighted in orange.</p>";
   }
 
+  /* ---------- benchmarks card (Stats) ---------- */
+
+  function benchmarkTilesHtml(cmp) {
+    var latest = cmp.latest;
+    var tiles = [
+      { value: latest.runKm != null ? latest.runKm + " km" : "—",
+        label: "12-min run" + (cmp.runDeltaKm != null
+          ? " · " + signed(cmp.runDeltaKm, " km") +
+            " (" + signed(cmp.runPct, "%") + ")" : "") },
+      { value: latest.calfMin != null ? latest.calfMin + " reps" : "—",
+        label: "Calf raise weaker side" +
+          (latest.calfLeft != null && latest.calfRight != null
+            ? " · L" + latest.calfLeft + "/R" + latest.calfRight : "") +
+          (cmp.calfDelta != null
+            ? " · " + signed(cmp.calfDelta) : "") },
+      { value: latest.wallSec != null ? latest.wallSec + "s" : "—",
+        label: "Wall sit" + (cmp.wallDeltaSec != null
+          ? " · " + signed(cmp.wallDeltaSec, "s") : "") }
+    ];
+    return '<div class="dist-metrics benchmark-metrics">' + tiles.map(
+      function (tile) {
+        return '<div class="dist-metric"><strong>' +
+          escapeHtml(tile.value) + "</strong><span>" +
+          escapeHtml(tile.label) + "</span></div>";
+      }).join("") + "</div>";
+  }
+
+  function renderBenchmarks() {
+    var el = $("benchmark-chart");
+    if (!el) return;
+    /* Include a test logged today: bound is tomorrow. */
+    var cmp = benchmarkComparison(state, addDays(todayIso, 1));
+    var next = nextTestDate(state, todayIso);
+    var nextHtml = next
+      ? '<p class="muted">Next Test Day: <strong>' +
+        escapeHtml(formatDate(next)) +
+        "</strong> — same three benchmarks, same conditions.</p>"
+      : "";
+    if (!cmp) {
+      el.innerHTML = '<div class="empty">No Test Day logged yet. ' +
+        "Your baseline Test Day (12-minute run–walk, calf raises, " +
+        "wall sit) sets the numbers IronPulse tunes your plan from." +
+        "</div>" + nextHtml;
+      return;
+    }
+    var adj = benchmarkAdjustment(state, addDays(todayIso, 1), todayIso);
+    var history = cmp.tests.slice(-6).reverse().map(function (b) {
+      var bits = [];
+      if (b.runKm != null) bits.push(b.runKm + " km");
+      if (b.calfMin != null) bits.push("calf " + b.calfMin);
+      if (b.wallSec != null) bits.push("wall " + b.wallSec + "s");
+      return '<div class="benchmark-row"><span>' +
+        escapeHtml(formatDate(b.date)) + '</span><strong>' +
+        escapeHtml(bits.join(" · ")) + "</strong></div>";
+    }).join("");
+    el.innerHTML =
+      '<p class="muted">Latest test · ' +
+        escapeHtml(formatDate(cmp.latest.date)) +
+        (cmp.previous
+          ? " · change vs " + escapeHtml(formatDate(cmp.previous.date))
+          : " · baseline") + "</p>" +
+      benchmarkTilesHtml(cmp) +
+      (adj && adj.note
+        ? '<p class="benchmark-note">' + escapeHtml(adj.note) + "</p>"
+        : "") +
+      '<div class="benchmark-history">' + history + "</div>" +
+      nextHtml;
+  }
+
+  /* ---------- personal records (Stats) ----------
+   *
+   * Derived from the logs on every render — nothing stored, no new
+   * state keys, Firestore rules untouched. Ties keep the earliest
+   * date the record was achieved. Fastest pace only counts run
+   * sets of at least 1 km so a 200 m dash cannot claim it.
+   */
+  function personalRecords(state) {
+    var workouts = ((state && state.workouts) || []).slice()
+      .sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var records = [];
+    function consider(id, label, value, display, date, detail) {
+      if (value == null || !isFinite(value) || value <= 0) return;
+      var existing = null;
+      records.forEach(function (r) { if (r.id === id) existing = r; });
+      if (!existing) {
+        records.push({ id: id, label: label, value: value,
+          display: display, date: date, detail: detail || "" });
+      } else if (value > existing.value) {
+        existing.value = value;
+        existing.display = display;
+        existing.date = date;
+        existing.detail = detail || "";
+      }
+      /* Equal value: earliest date stands. */
+    }
+
+    var weekKm = {};
+    var heaviest = {}; /* exercise name -> {kg, date} */
+    var bestPace = null; /* {secPerKm, date, exercise, km} */
+
+    workouts.forEach(function (w) {
+      consider("longest-run", "Longest run", Number(w.distance_km) || 0,
+        (Number(w.distance_km) || 0) + " km", w.date, w.title);
+      consider("longest-workout", "Longest workout",
+        Number(w.duration_min) || 0,
+        (Number(w.duration_min) || 0) + " min", w.date, w.title);
+      if (Number(w.distance_km) > 0) {
+        var monday = mondayOf(w.date);
+        weekKm[monday] = (weekKm[monday] || 0) + Number(w.distance_km);
+      }
+      (w.exercises || []).forEach(function (ex) {
+        var name = ex.exercise_name || ex.name || "";
+        (ex.sets || []).forEach(function (set) {
+          if (Number(set.weight_kg) > 0 &&
+              (!heaviest[name] ||
+               Number(set.weight_kg) > heaviest[name].kg)) {
+            heaviest[name] = { kg: Number(set.weight_kg), date: w.date };
+          }
+          if (name === "Single-leg calf raise" &&
+              Number(set.reps) > 0) {
+            consider("calf-reps", "Single-leg calf raise",
+              Number(set.reps), Number(set.reps) + " reps", w.date,
+              "one side, controlled");
+          }
+          if (name === "Wall sit" && Number(set.duration_sec) > 0) {
+            consider("wall-sit", "Longest wall sit",
+              Number(set.duration_sec),
+              Number(set.duration_sec) + "s", w.date, "");
+          }
+          if (Number(set.reps) > 0 && !(Number(set.weight_kg) > 0) &&
+              name !== "Single-leg calf raise") {
+            consider("bodyweight-reps", "Most bodyweight reps",
+              Number(set.reps), Number(set.reps) + " reps", w.date, name);
+          }
+          var km = Number(set.distance_km) || 0;
+          var mins = Number(set.duration_min) > 0
+            ? Number(set.duration_min)
+            : (Number(set.duration_sec) > 0
+              ? Number(set.duration_sec) / 60 : 0);
+          if (km >= 1 && mins > 0 &&
+              isDistanceRun(exerciseByName(state, name) ||
+                { name: name, category: ex.category })) {
+            var pace = mins * 60 / km;
+            if (!bestPace || pace < bestPace.secPerKm) {
+              bestPace = { secPerKm: pace, date: w.date,
+                exercise: name, km: km };
+            }
+          }
+        });
+      });
+    });
+
+    if (bestPace) {
+      var paceSec = Math.round(bestPace.secPerKm);
+      records.push({ id: "fastest-pace", label: "Fastest average pace",
+        value: Math.round(10000 / bestPace.secPerKm) / 10,
+        display: Math.floor(paceSec / 60) + ":" + pad2(paceSec % 60) +
+          "/km",
+        date: bestPace.date,
+        detail: bestPace.exercise + " · " + bestPace.km +
+          " km (sets ≥ 1 km)" });
+    }
+
+    var tests = benchmarkTests(state, null);
+    tests.forEach(function (b) {
+      consider("best-test", "Best 12-minute test", b.runKm || 0,
+        (b.runKm || 0) + " km", b.date, "Test Day benchmark");
+    });
+
+    Object.keys(weekKm).sort().forEach(function (monday) {
+      var km = Math.round(weekKm[monday] * 100) / 100;
+      consider("best-week", "Most distance in a week", km,
+        km + " km", monday, "week of " + formatDate(monday));
+    });
+
+    /* Biggest XP day: derived awards (suggested full, extras
+     * capped), summed per date. */
+    var breakdown = xpBreakdown(state);
+    var xpByDate = {};
+    workouts.forEach(function (w) {
+      var idx = (state.workouts || []).indexOf(w);
+      var award = breakdown.awards[idx];
+      if (award) xpByDate[w.date] = (xpByDate[w.date] || 0) + award.xp;
+    });
+    Object.keys(xpByDate).sort().forEach(function (date) {
+      consider("best-xp-day", "Biggest XP day", xpByDate[date],
+        xpByDate[date] + " XP", date, "");
+    });
+
+    var strength = Object.keys(heaviest).map(function (name) {
+      return { exercise: name, kg: heaviest[name].kg,
+        date: heaviest[name].date };
+    }).sort(function (a, b) { return b.kg - a.kg; });
+
+    var order = ["longest-run", "fastest-pace", "best-test",
+      "best-week", "calf-reps", "wall-sit", "bodyweight-reps",
+      "longest-workout", "best-xp-day"];
+    records.sort(function (a, b) {
+      return order.indexOf(a.id) - order.indexOf(b.id);
+    });
+    return { records: records, strength: strength };
+  }
+
+  function renderPersonalRecords() {
+    var el = $("pr-chart");
+    if (!el) return;
+    var pr = personalRecords(state);
+    if (!pr.records.length && !pr.strength.length) {
+      el.innerHTML = '<div class="empty">No records yet — log a ' +
+        "session and your first personal records appear here.</div>";
+      return;
+    }
+    var tiles = pr.records.map(function (r) {
+      return '<div class="dist-metric pr-tile"><strong>' +
+        escapeHtml(r.display) + "</strong><span>" +
+        escapeHtml(r.label) + "<br>" +
+        escapeHtml(formatDate(r.date)) +
+        (r.detail ? "<br>" + escapeHtml(r.detail) : "") +
+        "</span></div>";
+    }).join("");
+    var strengthHtml = "";
+    if (pr.strength.length) {
+      var row = function (entry) {
+        return '<div class="benchmark-row"><span>' +
+          escapeHtml(entry.exercise) + '</span><strong>' +
+          entry.kg + ' kg</strong><span class="muted">' +
+          escapeHtml(formatDate(entry.date)) + "</span></div>";
+      };
+      strengthHtml = '<h4 class="pr-subhead">Heaviest weight</h4>' +
+        '<div class="benchmark-history">' +
+        pr.strength.slice(0, 5).map(row).join("") + "</div>";
+      if (pr.strength.length > 5) {
+        strengthHtml += "<details><summary>All " +
+          pr.strength.length + " exercises</summary>" +
+          '<div class="benchmark-history">' +
+          pr.strength.slice(5).map(row).join("") +
+          "</div></details>";
+      }
+    }
+    el.innerHTML = '<div class="dist-metrics pr-grid">' + tiles +
+      "</div>" + strengthHtml;
+  }
+
   function renderStats() {
     var level = levelForXp(totalXp(state));
     var tiles = [
@@ -3746,6 +4301,8 @@
     });
 
     renderDistanceChart();
+    renderBenchmarks();
+    renderPersonalRecords();
 
     var mix = trainingMix(state);
     if (!mix.length) {
@@ -4321,6 +4878,15 @@
     currentStreak: currentStreak,
     weeklyDistance: weeklyDistance,
     distanceSeries: distanceSeries,
+    isTestWeek: isTestWeek,
+    testDaySession: testDaySession,
+    isTestWorkout: isTestWorkout,
+    extractBenchmark: extractBenchmark,
+    benchmarkTests: benchmarkTests,
+    benchmarkComparison: benchmarkComparison,
+    benchmarkAdjustment: benchmarkAdjustment,
+    nextTestDate: nextTestDate,
+    personalRecords: personalRecords,
     DISTANCE_RANGES: DISTANCE_RANGES,
     trainingMix: trainingMix,
     totalDistanceKm: totalDistanceKm,

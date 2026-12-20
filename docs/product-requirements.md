@@ -19,12 +19,13 @@ The product should feel like a knowledgeable senior athlete in their corner: dir
 - Scale sessions to the athlete's profile (current weekly kilometres, goal, optional race date).
 - Explain each session in plain English: its focus, intensity, and why it is scheduled today.
 - Revise the future schedule based on logged workouts and feedback (see the [training system](training-system.md)).
+- Periodic **Test Days** (week 1 baseline, then every deload week in the Easy Run + Strides slot): 12-minute benchmark run–walk (kilometres), single-leg calf-raise max reps per side, wall-sit max hold — beginner-safe, controlled effort, stop-if-it-hurts. Results compare with the previous test and tune the next block's long/easy run minutes and tendon/isometric targets within conservative caps; felt/soreness adaptation still overrides.
 
 ### 2. Workout logging
 
 - Log every workout set by set. Log page order: session fields
   (date/category/title/duration/distance) → Quick Entry → exercises.
-- Exercises are chosen from dropdowns backed by a library of 60 movements, grouped by category, each with a tap-to-learn guide on Today.
+- Exercises are chosen from dropdowns backed by a library of 61 movements, grouped by category, each with a tap-to-learn guide on Today.
 - Gym days can be typed as Quick Entry shorthand (one exercise per line, live preview, exercise-name autocomplete) and edited as compact set chips; a Sets stepper clones identical sets; Repeat last workout clones the previous session.
 - If an exercise is not in the library, the athlete can add it manually; typing a custom name suggests existing library/custom exercises and exact/near duplicates are blocked, while genuine variations are allowed. Custom exercises then appear in the dropdowns.
 - A set is reps × weight (e.g. incline bench press, 12 reps × 10 kg), a timed hold (e.g. wall sit, 45 s), or a continuous run as minutes + kilometres with pace; optional failure / each-side / hold flags cover gym shorthand. Blank overall duration/distance inherit run totals; typed totals win (no double counting).
@@ -50,6 +51,7 @@ The product should feel like a knowledgeable senior athlete in their corner: dir
 - Record body weight daily or weekly, at the athlete's choice.
 - Calculate BMI from the profile height.
 - Show a BMI graph over time on the stats page, with the healthy-range reference band.
+- The stats page also shows a Benchmarks card (latest Test Day results, change vs previous test with %, history, next Test Day date, and the recommendation adjustment it caused) and Personal records derived from logs (longest run, fastest average pace on sets ≥ 1 km, best 12-minute test, biggest week, calf/wall/bodyweight bests, longest workout, biggest XP day, heaviest weight per exercise — each with date achieved, ties keep earliest).
 - The stats page also shows a distance graph with a Weekly (last 8 weeks) / Monthly (last 6 months) / 6M (last 26 weeks) / 1Y (last 12 months) toggle, per-range metrics (total, average per period, best period, runs, longest run, average pace), the current period highlighted, and the training mix by category. The chosen range is remembered on the device.
 
 ### 6. Account, onboarding, and sync
