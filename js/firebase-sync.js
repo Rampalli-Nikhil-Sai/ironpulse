@@ -27,7 +27,7 @@
  * With no config (the default), nothing here touches the network and the
  * Account card simply explains that cloud sync is not set up yet.
  */
-import { firebaseConfig } from "./firebase-config.js?v=16";
+import { firebaseConfig } from "./firebase-config.js?v=17";
 
 const SDK_VERSION = "12.18.0";
 const CDN = "https://www.gstatic.com/firebasejs/" + SDK_VERSION + "/";
@@ -581,6 +581,9 @@ async function signOutUser() {
    * during signOut and must already see the explicit-sign-out intent.
    * Data stays on the device; signing back in restores it. */
   try { localStorage.setItem(SIGNED_OUT_GATE_KEY, "1"); } catch (e) {}
+  /* A different athlete may sign in next on this device: clear any
+   * profile-setup skip so a new empty profile gets onboarding. */
+  try { localStorage.removeItem("ironpulse.profileSetupDismissed"); } catch (e) {}
   welcomeMode = "signin"; /* returning athlete: Sign in tab */
   try {
     await fb.authMod.signOut(fb.auth);
@@ -898,7 +901,11 @@ function applyGate(decision) {
     renderAccount();
     if (welcome) welcome.setAttribute("aria-hidden", "true");
     if (previous && previous !== "inside") {
-      const heading = document.getElementById("today-heading");
+      /* New athlete with an empty profile lands on build-your-profile
+       * next (splash -> welcome -> profile -> Today), so focus there. */
+      const heading = rootEl.classList.contains("profile-pending")
+        ? document.getElementById("profile-onboarding-heading")
+        : document.getElementById("today-heading");
       if (heading) {
         heading.setAttribute("tabindex", "-1");
         heading.focus({ preventScroll: true });

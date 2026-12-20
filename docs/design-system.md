@@ -216,6 +216,22 @@ signed-in athletes go straight inside. Focus lands on the welcome
 heading when the gate appears and returns to the Today heading on
 entry; errors are announced via `role="alert"`.
 
+## Profile onboarding & editing
+
+Sequence for a new athlete is splash → welcome → build your athlete
+profile → Today. Onboarding is a full-screen navy step in the welcome
+family (brand, uppercase headline, why-it-matters copy, scheme-token
+form card, subtle skip) shown only while the profile is essentially
+empty and no skip is recorded on the device; a profile arriving via
+cloud sync dismisses it automatically, and existing athletes never
+see it. Sequencing is structural (`html.profile-pending`, decided
+synchronously pre-paint like the welcome gate) so Today never flashes.
+Afterwards the profile leaves Today entirely: a small pulse-orange
+pencil badge overlaps the hero avatar (44px hit area, visible on
+every view because the hero is persistent) and opens the same shared
+form in a bottom sheet (centred panel on larger screens, `role=
+"dialog"`, Esc/backdrop close, focus returns to the pencil).
+
 ## Sources
 
 Brand design analyses (third-party measurements of public surfaces):

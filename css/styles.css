@@ -821,73 +821,113 @@ button:focus-visible, summary:focus-visible, .avatar-choice:focus-visible {
   .bottom-nav { border-top-color: var(--line-strong); }
 }
 
-/* ---------- Athlete profile disclosure (Today) ----------
- * Profile details change rarely, so the card rests as a compact
- * summary row and expands on demand. First-run (empty profile)
- * starts expanded; JS owns the state, CSS owns the motion. */
-.profile-card { padding: 0; overflow: hidden; }
-.profile-summary {
-  display: flex; align-items: center; gap: 14px; width: 100%;
-  min-height: 72px; padding: 14px 20px; margin: 0;
-  background: none; border: 0; cursor: pointer; font: inherit;
-  color: var(--ink); text-align: left;
-  transition: background-color var(--motion-fast) var(--ease-out);
+/* ---------- Profile onboarding, edit sheet & pencil ----------
+ * New athletes build their profile in a full-screen step before Today
+ * (splash -> welcome -> profile -> Today; sequencing rules are inline
+ * in index.html and mirrored here). Afterwards the pencil badge on the
+ * hero avatar — persistent across every view — opens the same form in
+ * a sheet. There is no profile card on Today. */
+.profile-onboarding { display: none; }
+html.profile-pending .bib,
+html.profile-pending main,
+html.profile-pending .bottom-nav { display: none !important; }
+html.profile-pending .profile-onboarding { display: block; }
+.profile-onboarding {
+  position: fixed; inset: 0; z-index: 30; overflow-y: auto;
+  background:
+    radial-gradient(circle at 88% -10%, rgba(242, 98, 46, 0.32), transparent 46%),
+    radial-gradient(circle at 8% 0%, rgba(255, 255, 255, 0.14), transparent 42%),
+    linear-gradient(160deg, var(--ink-navy) 0%, #12294d 58%, #1d3a73 100%);
+  color: #fff;
+  padding: calc(28px + env(safe-area-inset-top)) 20px
+    calc(28px + env(safe-area-inset-bottom));
 }
-.profile-summary:hover { background: var(--card-soft); }
-.profile-summary:active { background: var(--chip-bg); }
-.profile-summary-avatar {
-  flex: 0 0 auto; width: 48px; height: 48px; border-radius: 50%;
-  overflow: hidden; border: 2.5px solid var(--pulse);
-  background: var(--navy-2); box-shadow: var(--shadow);
+.profile-onboarding-inner {
+  max-width: 460px; margin: 0 auto;
+  animation: view-in var(--motion-slow) var(--ease-out) both;
 }
-.profile-summary-text {
-  flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column;
+.profile-onboarding-card {
+  background: var(--card); color: var(--ink);
+  border-radius: var(--radius-card); padding: 20px;
+  box-shadow: var(--shadow-lift);
 }
-.profile-summary-name {
-  font-size: 1.05rem; font-weight: 850; color: var(--navy);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+.profile-onboarding-card .btn { min-height: 48px; }
+.profile-skip { margin-top: 12px; }
+
+/* Pencil badge overlapping the hero avatar. Visual badge is small;
+ * the button hit area is 44px. */
+.bib-avatar-wrap { position: relative; flex: 0 0 auto; }
+.bib-avatar-edit {
+  position: absolute; right: -10px; bottom: -10px;
+  width: 44px; height: 44px; padding: 0;
+  border: 0; background: transparent; cursor: pointer;
+  display: grid; place-items: center;
+  -webkit-tap-highlight-color: transparent;
 }
-.profile-summary-note {
-  font-size: 0.88rem; color: var(--ink-soft);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+.bib-avatar-pencil {
+  width: 28px; height: 28px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--pulse); color: #fff;
+  font-size: 0.95rem; line-height: 1;
+  border: 2.5px solid #fff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  transition: transform var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out);
 }
-.profile-edit {
-  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 7px;
-  min-height: 44px; padding: 8px 14px; border-radius: var(--radius-pill);
-  background: var(--chip-bg); color: var(--chip-fg);
-  font-size: 0.85rem; font-weight: 800;
-  text-transform: uppercase; letter-spacing: 0.08em;
+.bib-avatar-edit:hover .bib-avatar-pencil { background: var(--pulse-deep); }
+.bib-avatar-edit:active .bib-avatar-pencil { transform: scale(0.92); }
+.bib-avatar-edit:focus-visible {
+  outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 50%;
 }
-.profile-chevron {
-  width: 8px; height: 8px; flex: 0 0 auto;
-  border-right: 2.5px solid currentColor;
-  border-bottom: 2.5px solid currentColor;
-  transform: rotate(45deg) translateY(-1px);
-  transition: transform var(--motion-base) var(--ease-out);
+
+/* Edit sheet: bottom sheet on phones, centred panel on larger screens. */
+.profile-sheet-backdrop {
+  position: fixed; inset: 0; z-index: 50;
+  background: rgba(6, 16, 36, 0.62);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  display: flex; align-items: flex-end; justify-content: center;
+  animation: sheet-fade var(--motion-base) var(--ease-out) both;
 }
-.profile-card.is-open .profile-chevron {
-  transform: rotate(225deg) translateY(-1px);
+@keyframes sheet-fade { from { opacity: 0; } to { opacity: 1; } }
+.profile-sheet {
+  background: var(--card); color: var(--ink);
+  width: 100%; max-width: 560px; max-height: 92dvh; overflow-y: auto;
+  border-radius: 24px 24px 0 0;
+  padding: 18px 20px calc(20px + env(safe-area-inset-bottom));
+  box-shadow: var(--shadow-lift);
+  animation: sheet-up var(--motion-slow) var(--ease-out) both;
 }
-/* Height animation via grid rows; visibility keeps collapsed fields
- * out of the tab order. Reduced-motion rules above collapse the
- * transition durations, so this becomes an instant toggle there. */
-.profile-panel {
-  display: grid; grid-template-rows: 0fr;
-  opacity: 0; visibility: hidden;
-  transition: grid-template-rows var(--motion-base) var(--ease-out),
-    opacity var(--motion-base) var(--ease-out),
-    visibility 0s linear var(--motion-base);
+@keyframes sheet-up {
+  from { opacity: 0; transform: translateY(28px); }
+  to { opacity: 1; transform: none; }
 }
-.profile-card.is-open .profile-panel {
-  grid-template-rows: 1fr; opacity: 1; visibility: visible;
-  transition: grid-template-rows var(--motion-base) var(--ease-out),
-    opacity var(--motion-base) var(--ease-out);
+@media (min-width: 640px) {
+  .profile-sheet-backdrop { align-items: center; padding: 24px; }
+  .profile-sheet { border-radius: 24px; }
 }
-.profile-panel-inner {
-  overflow: hidden; min-height: 0; padding: 0 20px;
+.profile-sheet-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; margin-bottom: 4px;
 }
-.profile-card.is-open .profile-panel-inner { padding-bottom: 20px; }
-.profile-panel-inner > .muted:first-child { margin-top: 2px; }
+.profile-sheet-head h2 {
+  margin: 0; font-size: 1.25rem; font-weight: 900;
+  text-transform: uppercase; letter-spacing: 0.02em; outline: none;
+}
+.profile-sheet-close {
+  flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%;
+  border: 1.5px solid var(--line-strong); background: var(--card-soft);
+  color: var(--ink); font: inherit; font-size: 1.35rem; line-height: 1;
+  cursor: pointer; display: grid; place-items: center;
+  transition: transform var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out);
+}
+.profile-sheet-close:hover { background: var(--chip-bg); }
+.profile-sheet-close:active { transform: scale(0.94); }
+body.sheet-open { overflow: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .profile-onboarding-inner, .profile-sheet,
+  .profile-sheet-backdrop { animation: none; }
+}
 
 /* ---------- Welcome gate (first-time sign-in / sign-up) ----------
  * Shown after the splash to first-time visitors (signed out, no local

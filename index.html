@@ -40,6 +40,16 @@ body{background:#0a1e3c}
    styles.css therefore cannot leave Today visible under the gate. */
 .welcome{display:none}
 html.gate-pending .bib,html.gate-pending main,html.gate-pending .bottom-nav,html.gate-pending .toast{display:none!important}
+/* Profile onboarding sequencing, same structural approach: a new athlete
+   with an essentially empty profile (and no skip on record) starts
+   behind html.profile-pending, decided synchronously below, so the
+   sequence is splash -> welcome -> build profile -> Today with no
+   Today flash. Onboarding sits below the welcome gate (z 40). */
+.profile-onboarding{display:none}
+html.profile-pending .bib,html.profile-pending main,html.profile-pending .bottom-nav{display:none!important}
+html.profile-pending .profile-onboarding{display:block;position:fixed;inset:0;z-index:30;overflow-y:auto;background:linear-gradient(160deg,#0a1e3c 0%,#12294d 58%,#1d3a73 100%);color:#fff;padding:calc(28px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom));font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.profile-onboarding-inner{max-width:460px;margin:0 auto}
+.profile-onboarding-card{background:#fff;color:#0d1420;border-radius:20px;padding:20px}
 html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{display:block;position:fixed;inset:0;z-index:40;overflow-y:auto;background:linear-gradient(160deg,#0a1e3c 0%,#12294d 58%,#1d3a73 100%);color:#fff;padding:calc(28px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom));font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
 .welcome-inner{max-width:460px;margin:0 auto}
 .welcome-brand{font-size:clamp(1.9rem,8vw,2.6rem);font-weight:900;letter-spacing:.14em;line-height:1}
@@ -52,7 +62,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 .ip-splash-bar i{width:100%}
 }
 </style>
-<link rel="stylesheet" href="css/styles.css?v=16">
+<link rel="stylesheet" href="css/styles.css?v=17">
 </head>
 <body>
 <div id="ip-splash" role="status" aria-label="IronPulse is loading" title="Tap to skip">
@@ -63,7 +73,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
   <div class="ip-splash-bar" aria-hidden="true"><i></i></div>
   <p class="ip-splash-hint">Loading your training</p>
 </div>
-<noscript><style>#ip-splash{display:none}.welcome{display:none!important}html.gate-pending .bib,html.gate-pending main{display:block!important}html.gate-pending .bottom-nav{display:grid!important}</style></noscript>
+<noscript><style>#ip-splash{display:none}.welcome,.profile-onboarding{display:none!important}html.gate-pending .bib,html.gate-pending main,html.profile-pending .bib,html.profile-pending main{display:block!important}html.gate-pending .bottom-nav,html.profile-pending .bottom-nav{display:grid!important}</style></noscript>
 <script>
 (function () {
   "use strict";
@@ -178,7 +188,25 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
         (Array.isArray(s.custom_exercises) && s.custom_exercises.length));
     }
   } catch (e) { /* storage unavailable: treat as first-time visitor */ }
-  window.__ironpulseGateHint = { hasLocalData: hasData, signedOutGate: signedOutGate };
+  /* Profile onboarding hint, same synchronous pass: essentially empty
+   * profile (mirrors profileIsEmpty in js/app.js) and no earlier skip
+   * means the build-your-profile step comes before Today. */
+  var profileEmpty = true, setupDismissed = false;
+  try {
+    setupDismissed =
+      window.localStorage.getItem("ironpulse.profileSetupDismissed") === "1";
+    var rawProfile = window.localStorage.getItem("ironpulse.v1");
+    var savedState = rawProfile ? JSON.parse(rawProfile) : null;
+    var prof = (savedState && savedState.profile) || {};
+    profileEmpty = !((typeof prof.name === "string" && prof.name.trim()) ||
+      Number(prof.height_cm) > 0 || Number(prof.current_weekly_km) > 0 ||
+      (typeof prof.goal === "string" && prof.goal.trim()));
+  } catch (e) { /* treat as new athlete */ }
+  if (profileEmpty && !setupDismissed) {
+    document.documentElement.classList.add("profile-pending");
+  }
+  window.__ironpulseGateHint = { hasLocalData: hasData, signedOutGate: signedOutGate,
+    profileEmpty: profileEmpty, profileSetupDismissed: setupDismissed };
   if (hasData && !signedOutGate) {
     /* Grandfathered: reveal the app shell immediately, before paint. */
     document.documentElement.classList.remove("gate-pending");
@@ -238,53 +266,34 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
   </div>
 </section>
 
-<header class="bib" aria-label="IronPulse summary">
-  <div class="bib-top">
-    <span class="bib-brand">IRONPULSE</span>
-    <span class="bib-date" id="bib-date"></span>
-  </div>
-  <div class="bib-main">
-    <div class="bib-identity">
-      <div class="bib-avatar" id="bib-avatar" aria-hidden="true"></div>
-      <div class="bib-identity-text">
-        <p class="bib-kicker">Marathon training companion</p>
-        <p class="bib-name" id="bib-name">Athlete</p>
-        <h1 id="bib-level">Level 1 · First Steps</h1>
-        <p class="bib-sub" id="bib-sub">Log your first session to start earning XP.</p>
-      </div>
-    </div>
-    <div class="bib-number" aria-hidden="true">
-      <span id="bib-streak">0</span>
-      <small>day streak</small>
-    </div>
-  </div>
-  <div class="xp-track" role="progressbar" aria-label="Progress to next level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="xp-track">
-    <div class="xp-fill" id="xp-fill"></div>
-  </div>
-  <p class="xp-label" id="xp-label"></p>
-  <p class="account-status-line" id="account-status-line">☁ Local only — data stays in this browser</p>
-</header>
 
-<main id="main">
-  <!-- TODAY -->
-  <section class="view" id="view-today" aria-labelledby="today-heading">
-    <h2 id="today-heading" class="view-title">Today</h2>
-    <div id="today-session"></div>
+<!-- PROFILE ONBOARDING: new athletes build their profile before Today.
+     The shared profile form (below, in the edit sheet) is moved into
+     #profile-onboarding-host by js/app.js while this step is active. -->
+<section id="profile-onboarding" class="profile-onboarding" aria-labelledby="profile-onboarding-heading">
+  <div class="profile-onboarding-inner">
+    <div class="welcome-brand" aria-hidden="true">IRON<span>PULSE</span></div>
+    <h1 id="profile-onboarding-heading" class="welcome-heading" tabindex="-1">Build your athlete profile</h1>
+    <p class="welcome-value">Two minutes now makes every session smarter: your height powers the BMI graph, your current weekly kilometres scale the suggested sessions to you, and your goal keeps the plan honest. Until you save this, sessions stay deliberately gentle.</p>
+    <div class="profile-onboarding-card">
+      <div id="profile-onboarding-host"></div>
+      <button type="button" class="btn btn-ghost btn-wide profile-skip" id="profile-skip-btn">Skip for now — I will add it later</button>
+    </div>
+    <p class="welcome-foot">You can change everything later with the pencil on your profile picture.</p>
+  </div>
+</section>
 
-    <article class="card profile-card" id="profile-card" aria-labelledby="profile-heading">
-      <h3 id="profile-heading" class="visually-hidden">Athlete profile</h3>
-      <button type="button" class="profile-summary" id="profile-toggle"
-              aria-expanded="false" aria-controls="profile-panel">
-        <span class="profile-summary-avatar" id="profile-summary-avatar" aria-hidden="true"></span>
-        <span class="profile-summary-text">
-          <span class="profile-summary-name" id="profile-summary-name">Athlete profile</span>
-          <span class="profile-summary-note" id="profile-summary-note">Set up your athlete profile</span>
-        </span>
-        <span class="profile-edit"><span id="profile-edit-label">Edit</span><span class="profile-chevron" aria-hidden="true"></span></span>
-      </button>
-      <div class="profile-panel" id="profile-panel">
-        <div class="profile-panel-inner">
-      <p class="muted" id="profile-intro">Make it yours: add your name and pick an animated avatar, or use your own photo. Your height powers the BMI graph; your current weekly kilometres scale the suggested sessions. Until you save this, sessions stay deliberately gentle.</p>
+<!-- PROFILE EDIT SHEET: opened by the pencil on the hero avatar, from
+     any page. Hosts the same shared profile form as onboarding. -->
+<div id="profile-sheet-backdrop" class="profile-sheet-backdrop hidden">
+  <section id="profile-sheet" class="profile-sheet" role="dialog" aria-modal="true" aria-labelledby="profile-sheet-heading">
+    <div class="profile-sheet-head">
+      <h2 id="profile-sheet-heading" tabindex="-1">Athlete profile</h2>
+      <button type="button" class="profile-sheet-close" id="profile-sheet-close" aria-label="Close profile editor">&times;</button>
+    </div>
+    <div id="profile-sheet-host">
+      <div id="profile-form-wrap">
+      <p class="muted" id="profile-intro">Make it yours: add your name and pick an animated avatar, or use your own photo. Your height powers the BMI graph; your current weekly kilometres scale the suggested sessions.</p>
       <div class="identity-preview">
         <div class="identity-avatar" id="profile-avatar-preview" aria-hidden="true"></div>
         <div>
@@ -324,11 +333,48 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
             <input type="date" id="profile-race-date">
           </label>
         </div>
-        <button type="submit" class="btn btn-primary">Save profile</button>
+        <button type="submit" class="btn btn-primary btn-wide" id="profile-save-btn">Save profile</button>
       </form>
-        </div>
       </div>
-    </article>
+    </div>
+  </section>
+</div>
+
+<header class="bib" aria-label="IronPulse summary">
+  <div class="bib-top">
+    <span class="bib-brand">IRONPULSE</span>
+    <span class="bib-date" id="bib-date"></span>
+  </div>
+  <div class="bib-main">
+    <div class="bib-identity">
+      <div class="bib-avatar-wrap">
+        <div class="bib-avatar" id="bib-avatar" aria-hidden="true"></div>
+        <button type="button" class="bib-avatar-edit" id="profile-edit-btn" aria-label="Edit athlete profile" aria-haspopup="dialog"><span class="bib-avatar-pencil" aria-hidden="true">&#9998;</span></button>
+      </div>
+      <div class="bib-identity-text">
+        <p class="bib-kicker">Marathon training companion</p>
+        <p class="bib-name" id="bib-name">Athlete</p>
+        <h1 id="bib-level">Level 1 · First Steps</h1>
+        <p class="bib-sub" id="bib-sub">Log your first session to start earning XP.</p>
+      </div>
+    </div>
+    <div class="bib-number" aria-hidden="true">
+      <span id="bib-streak">0</span>
+      <small>day streak</small>
+    </div>
+  </div>
+  <div class="xp-track" role="progressbar" aria-label="Progress to next level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="xp-track">
+    <div class="xp-fill" id="xp-fill"></div>
+  </div>
+  <p class="xp-label" id="xp-label"></p>
+  <p class="account-status-line" id="account-status-line">☁ Local only — data stays in this browser</p>
+</header>
+
+<main id="main">
+  <!-- TODAY -->
+  <section class="view" id="view-today" aria-labelledby="today-heading">
+    <h2 id="today-heading" class="view-title">Today</h2>
+    <div id="today-session"></div>
 
     <article class="card" aria-labelledby="account-heading">
       <h3 id="account-heading">Account &amp; sync</h3>
@@ -436,7 +482,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
           </label>
         </div>
         <button type="submit" class="btn btn-primary">Log weigh-in</button>
-        <p class="muted" id="weigh-hint">Log daily or weekly — the trend matters more than any single reading. BMI needs your height from the profile on the Today tab.</p>
+        <p class="muted" id="weigh-hint">Log daily or weekly — the trend matters more than any single reading. BMI needs your height from your athlete profile — tap the pencil on your profile picture.</p>
       </form>
       <div id="weigh-list"></div>
     </article>
@@ -453,7 +499,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 
     <article class="card" aria-labelledby="data-heading">
       <h3 id="data-heading">Your data</h3>
-      <p class="muted">Your data is stored in this browser (localStorage) so the app works offline. When you sign in on the Today tab, it also syncs privately to your account across devices. Export regularly as an extra backup so your logs are never trapped.</p>
+      <p class="muted">Your data is stored in this browser (localStorage) so the app works offline. When you sign in, it also syncs privately to your account across devices. Export regularly as an extra backup so your logs are never trapped.</p>
       <div class="button-row">
         <button type="button" class="btn btn-ghost" id="export-btn">Export JSON</button>
         <label class="btn btn-ghost file-label">Import JSON
@@ -490,10 +536,10 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/library.js?v=16"></script>
-<script src="js/guides.js?v=16"></script>
-<script src="js/app.js?v=16"></script>
-<script type="module" src="js/firebase-sync.js?v=16"></script>
+<script src="js/library.js?v=17"></script>
+<script src="js/guides.js?v=17"></script>
+<script src="js/app.js?v=17"></script>
+<script type="module" src="js/firebase-sync.js?v=17"></script>
 <script>
 if ('serviceWorker' in navigator) {
   /* Cache-skew guard (Android Chrome / installed PWA): when a new

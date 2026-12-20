@@ -164,7 +164,7 @@
   }
 
   /*
-   * "Essentially empty" for the Today profile disclosure: none of the
+   * "Essentially empty" for profile onboarding: none of the
    * fields an athlete sets once and rarely revisits. A chosen avatar
    * or race date alone does not count — a brand-new athlete should
    * still be greeted with the open setup form.
@@ -1046,12 +1046,14 @@
    * ever fills an empty name field; never saved without the athlete
    * pressing Save profile, and never overwrites a saved name. */
   var nameSuggestion = "";
-  /* Athlete profile disclosure on Today: collapsed by default once a
-   * profile exists (it changes rarely), expanded for first-run setup.
-   * profilePanelTouched records a manual choice for this session so
-   * re-renders and sync updates never fight the athlete. */
-  var profilePanelOpen = false;
-  var profilePanelTouched = false;
+  /* Profile flow: new athletes (essentially empty profile, no skip on
+   * record) build their profile in a full-screen step before Today;
+   * afterwards the pencil on the hero avatar opens the same form in an
+   * edit sheet from any page. One form node, two hosts. */
+  var PROFILE_SETUP_DISMISSED_KEY = "ironpulse.profileSetupDismissed";
+  var profileOnboardingActive = false;
+  var profileSheetOpen = false;
+  var profileSheetReturnFocus = null;
   /* Exercise guide accordion on Today: name of the open guide, kept
    * across re-renders (e.g. sync updates) so it never slams shut. */
   var openGuideName = null;
@@ -1326,36 +1328,147 @@
       : avatarById(id).label + " avatar saved.");
   }
 
-  function setProfilePanel(open, options) {
-    options = options || {};
-    profilePanelOpen = !!open;
-    if (options.manual) profilePanelTouched = true;
-    var card = $("profile-card");
-    var toggle = $("profile-toggle");
-    var panel = $("profile-panel");
-    if (!card || !toggle || !panel) return;
-    card.classList.toggle("is-open", profilePanelOpen);
-    toggle.setAttribute("aria-expanded", profilePanelOpen ? "true" : "false");
-    $("profile-edit-label").textContent = profilePanelOpen ? "Close" : "Edit";
-    /* Keep collapsed fields out of the tab order / accessibility tree.
-     * visibility:hidden in CSS covers older browsers; inert is belt
-     * and braces where supported. */
-    panel.setAttribute("aria-hidden", profilePanelOpen ? "false" : "true");
-    if ("inert" in panel) panel.inert = !profilePanelOpen;
-    if (options.focusToggle) toggle.focus();
+  function profileSetupDismissed() {
+    try {
+      return global.localStorage.getItem(PROFILE_SETUP_DISMISSED_KEY) === "1";
+    } catch (err) { return false; }
+  }
+
+  function setProfileSetupDismissed(dismissed) {
+    try {
+      if (dismissed) {
+        global.localStorage.setItem(PROFILE_SETUP_DISMISSED_KEY, "1");
+      } else {
+        global.localStorage.removeItem(PROFILE_SETUP_DISMISSED_KEY);
+      }
+    } catch (err) { /* storage unavailable; flow still works in-session */ }
+  }
+
+  /* Pure decision, exported for tests: onboarding shows only for an
+   * essentially empty profile with no skip on record. */
+  function shouldShowProfileOnboarding(profile, dismissed) {
+    return profileIsEmpty(profile) && !dismissed;
+  }
+
+  function fillProfileForm() {
+    var profile = state.profile || {};
+    /* Never clobber a name being typed or suggested from sign-in. */
+    if (cleanAthleteName(profile.name)) {
+      $("profile-name").value = profile.name;
+    } else if (!$("profile-name").value.trim() && nameSuggestion) {
+      $("profile-name").value = nameSuggestion;
+    }
+    $("profile-height").value = profile.height_cm || "";
+    $("profile-weekly-km").value = profile.current_weekly_km || "";
+    $("profile-goal").value = profile.goal || "";
+    $("profile-race-date").value = profile.race_date || "";
+  }
+
+  /* Move the one shared form node into the active host. Reparenting
+   * keeps every listener and id intact — no duplicated form. */
+  function hostProfileForm(hostId) {
+    var wrap = $("profile-form-wrap");
+    var host = $(hostId);
+    if (wrap && host && wrap.parentNode !== host) host.appendChild(wrap);
+  }
+
+  function showProfileOnboarding() {
+    if (profileOnboardingActive) return;
+    profileOnboardingActive = true;
+    hostProfileForm("profile-onboarding-host");
+    fillProfileForm();
+    document.documentElement.classList.add("profile-pending");
+    renderIdentity();
+  }
+
+  function hideProfileOnboarding() {
+    profileOnboardingActive = false;
+    document.documentElement.classList.remove("profile-pending");
   }
 
   /*
-   * Default open/closed from profile completeness — but only until the
-   * athlete toggles it themselves, and never while they are editing
-   * inside the panel (a sync-applied render must not slam it shut).
+   * Reconcile onboarding with current state. Called on init and after
+   * every renderAll (so a profile arriving via cloud sync dismisses
+   * the step automatically). Never fights the edit sheet, and never
+   * refills the form while the athlete is typing in onboarding.
    */
-  function syncProfilePanelDefault() {
-    if (profilePanelTouched) return;
-    var panel = $("profile-panel");
-    var active = document.activeElement;
-    if (panel && active && panel.contains(active)) return;
-    setProfilePanel(profileIsEmpty(state.profile));
+  function evaluateProfileFlow() {
+    if (typeof document === "undefined" || profileSheetOpen) return;
+    if (shouldShowProfileOnboarding(state.profile, profileSetupDismissed())) {
+      showProfileOnboarding();
+    } else if (profileOnboardingActive) {
+      hideProfileOnboarding();
+    } else {
+      /* Inline hint may have set profile-pending pre-paint; if state
+       * says otherwise (e.g. profile present), reveal the shell. */
+      document.documentElement.classList.remove("profile-pending");
+    }
+  }
+
+  function finishProfileOnboarding(message) {
+    hideProfileOnboarding();
+    var heading = $("today-heading");
+    if (heading) {
+      heading.setAttribute("tabindex", "-1");
+      heading.focus({ preventScroll: true });
+    }
+    global.scrollTo({ top: 0 });
+    if (message) toast(message);
+  }
+
+  function skipProfileOnboarding() {
+    setProfileSetupDismissed(true);
+    finishProfileOnboarding(
+      "No problem — tap the pencil on your profile picture whenever " +
+      "you are ready. Sessions stay gentle until then.");
+  }
+
+  function openProfileSheet() {
+    if (profileSheetOpen) return;
+    profileSheetOpen = true;
+    profileSheetReturnFocus = document.activeElement;
+    hostProfileForm("profile-sheet-host");
+    fillProfileForm();
+    renderIdentity();
+    $("profile-sheet-backdrop").classList.remove("hidden");
+    document.body.classList.add("sheet-open");
+    var heading = $("profile-sheet-heading");
+    if (heading) heading.focus({ preventScroll: true });
+  }
+
+  function closeProfileSheet() {
+    if (!profileSheetOpen) return;
+    profileSheetOpen = false;
+    $("profile-sheet-backdrop").classList.add("hidden");
+    document.body.classList.remove("sheet-open");
+    var target = (profileSheetReturnFocus &&
+        document.contains(profileSheetReturnFocus))
+      ? profileSheetReturnFocus : $("profile-edit-btn");
+    profileSheetReturnFocus = null;
+    if (target) target.focus({ preventScroll: true });
+    evaluateProfileFlow();
+  }
+
+  /* Keep Tab inside the sheet while it is open (focus trap-lite). */
+  function trapProfileSheetTab(event) {
+    if (!profileSheetOpen || event.key !== "Tab") return;
+    var sheet = $("profile-sheet");
+    var focusable = sheet.querySelectorAll(
+      'button:not([disabled]), input:not([disabled]), select, ' +
+      'textarea, [tabindex]:not([tabindex="-1"])');
+    var visible = Array.prototype.filter.call(focusable, function (el) {
+      return el.offsetParent !== null || el === document.activeElement;
+    });
+    if (!visible.length) return;
+    var first = visible[0];
+    var last = visible[visible.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
   }
 
   function renderIdentity() {
@@ -1374,13 +1487,6 @@
       : avatarById(currentAvatarId()).label + " avatar" +
         (savedName ? "" : " — add your name and save to make it yours.");
     $("remove-photo-btn").classList.toggle("hidden", !profile.avatar_photo);
-
-    /* Collapsed summary row mirrors the saved profile. */
-    var summary = profileSummary(profile);
-    $("profile-summary-avatar").innerHTML = avatarDisplayHtml(profile);
-    $("profile-summary-name").textContent = summary.title;
-    $("profile-summary-note").textContent = summary.note;
-    syncProfilePanelDefault();
 
     document.querySelectorAll(".avatar-choice").forEach(function (btn) {
       var selected = btn.getAttribute("data-avatar") === currentAvatarId() &&
@@ -1510,18 +1616,6 @@
     });
 
     wireExerciseGuides();
-
-    var profile = state.profile || {};
-    /* Never clobber a name being typed or suggested from sign-in. */
-    if (cleanAthleteName(profile.name)) {
-      $("profile-name").value = profile.name;
-    } else if (!$("profile-name").value.trim() && nameSuggestion) {
-      $("profile-name").value = nameSuggestion;
-    }
-    $("profile-height").value = profile.height_cm || "";
-    $("profile-weekly-km").value = profile.current_weekly_km || "";
-    $("profile-goal").value = profile.goal || "";
-    $("profile-race-date").value = profile.race_date || "";
   }
 
   function renderWeek() {
@@ -2017,6 +2111,7 @@
     renderHistory();
     renderStats();
     renderRewards();
+    evaluateProfileFlow();
   }
 
   /* ---------- navigation & events ---------- */
@@ -2041,11 +2136,18 @@
   function init() {
     loadState();
     buildAvatarPicker();
-    /* First run (empty profile) starts expanded for setup; a saved
-     * profile starts collapsed to its summary row. */
-    setProfilePanel(profileIsEmpty(state.profile));
-    $("profile-toggle").addEventListener("click", function () {
-      setProfilePanel(!profilePanelOpen, { manual: true });
+    /* New athlete? Build-your-profile step before Today (the inline
+     * hint already hid the shell pre-paint; this reconciles). */
+    evaluateProfileFlow();
+    $("profile-skip-btn").addEventListener("click", skipProfileOnboarding);
+    $("profile-edit-btn").addEventListener("click", openProfileSheet);
+    $("profile-sheet-close").addEventListener("click", closeProfileSheet);
+    $("profile-sheet-backdrop").addEventListener("click", function (event) {
+      if (event.target === event.currentTarget) closeProfileSheet();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && profileSheetOpen) closeProfileSheet();
+      trapProfileSheetTab(event);
     });
     $("custom-category").innerHTML = categoryOptionsHtml("strength");
     buildLogForm(null);
@@ -2124,14 +2226,28 @@
           m.bmi = computeBmi(m.weight_kg, state.profile.height_cm);
         });
       }
+      var wasOnboarding = profileOnboardingActive;
+      var wasSheet = profileSheetOpen;
       saveState();
       renderAll();
-      /* Saved: tuck the form away again (it changes rarely) and put
-       * focus back on the summary row so keyboard users are not lost. */
-      if (!profileIsEmpty(state.profile)) {
-        setProfilePanel(false, { manual: true, focusToggle: true });
+      if (wasOnboarding) {
+        if (profileIsEmpty(state.profile)) {
+          toast("Add at least your name, height, weekly km, or goal — " +
+            "or skip for now and add it later with the pencil.");
+          return;
+        }
+        setProfileSetupDismissed(false);
+        finishProfileOnboarding(
+          "Profile saved — sessions now scale to you. Welcome aboard.");
+      } else if (wasSheet) {
+        /* Editing via the pencil is a deliberate choice; do not bounce
+         * them into onboarding if they cleared fields. */
+        setProfileSetupDismissed(true);
+        closeProfileSheet();
+        toast("Profile saved — sessions now scale to you.");
+      } else {
+        toast("Profile saved — sessions now scale to you.");
       }
-      toast("Profile saved — sessions now scale to you.");
     });
 
     $("log-form").addEventListener("submit", function (event) {
@@ -2262,6 +2378,7 @@
     profileHasIdentity: profileHasIdentity,
     profileIsEmpty: profileIsEmpty,
     profileSummary: profileSummary,
+    shouldShowProfileOnboarding: shouldShowProfileOnboarding,
     computeBmi: computeBmi,
     emptyState: emptyState,
     normaliseState: normaliseState,
