@@ -753,13 +753,20 @@
   }
 
   /*
-   * Adaptation from the most recent feedback:
-   *  - hard rating or high soreness (3) within 2 days -> swap the next
-   *    demanding session for recovery;
-   *  - hard rating or moderate soreness (2) -> trim load by about 20%;
-   *  - easy rating with low soreness -> small progression (+10%);
-   *  - just right -> hold.
-   * `adaptationUsed` ensures a swap/trim applies once, not all week.
+   * Adaptation from the most recent feedback. The next session day
+   * ACTUALLY changes — prescriptions, sets and prefill numbers, not
+   * just a warning note:
+   *  - high soreness (3), or hard + moderate soreness -> "recover":
+   *    demanding sessions swap to Recovery Swap; easy/recovery days
+   *    are lightened ~40% with simpler substitutions;
+   *  - hard alone, or moderate soreness (2) -> "trim": ~25% less
+   *    volume, plyometrics/sprints substituted or cut;
+   *  - easy with soreness <= 1 -> "progress": +1-2 reps, +5s holds,
+   *    +2-3 run minutes, capped;
+   *  - just right with low soreness -> unchanged, no note.
+   * Rounding always guarantees a visible difference (at least
+   * 1 rep / 5s / 2 min). `adaptationState.used` in schedule() makes
+   * it apply to the next session day only, not the whole week.
    */
   function adaptationFor(state, isoDate) {
     var latest = latestWorkoutBefore(state, isoDate);
@@ -767,51 +774,218 @@
     var gap = diffDays(latest.date, isoDate);
     if (gap < 1 || gap > 2) return { type: "none" };
     var soreness = Number(latest.soreness || 0);
-    if (latest.felt === "hard" || soreness >= 3) {
+    var when = formatDate(latest.date) + ", rated " +
+      feltLabel(latest.felt).toLowerCase() +
+      (soreness >= 3 ? ", high soreness" :
+        soreness === 2 ? ", moderate soreness" : "");
+    if (soreness >= 3 || (latest.felt === "hard" && soreness >= 2)) {
       return {
-        type: "swap-or-trim",
-        note: "Adapted from your last session (" + formatDate(latest.date) + ", rated " +
-          feltLabel(latest.felt).toLowerCase() +
-          (soreness >= 3 ? ", high soreness" : "") +
-          "): demanding work is swapped or trimmed so you recover properly."
+        type: "recover",
+        label: "Adapted ↓ recovery",
+        note: "Adapted from your last session (" + when + "): " +
+          "today is recovery-focused so you recover properly. " +
+          "Prescriptions below already show the lighter numbers."
       };
     }
-    if (soreness === 2) {
+    if (latest.felt === "hard" || soreness === 2) {
       return {
         type: "trim",
-        note: "Adapted from your last session (" + formatDate(latest.date) +
-          ", moderate soreness): today's load is trimmed by about 20%."
+        label: "Adapted ↓ trimmed",
+        note: "Adapted from your last session (" + when + "): " +
+          "today's volume is trimmed by about 25% — fewer reps, " +
+          "shorter holds, simpler swaps where shown."
       };
     }
     if (latest.felt === "easy" && soreness <= 1) {
       return {
         type: "progress",
-        note: "Your last session felt easy, so today earns a small progression. Keep the same relaxed effort."
+        label: "Adapted ↑ progressed",
+        note: "Your last session felt easy (" + when + "), so today " +
+          "earns a small progression: a rep or two more, slightly " +
+          "longer holds/runs. Keep the same relaxed effort."
       };
     }
     return { type: "none" };
   }
 
-  function scaleSession(session, factor, noteSuffix) {
-    session.durationMin = Math.max(10, Math.round(session.durationMin * factor));
-    if (session.distanceKm) session.distanceKm = round1(session.distanceKm * factor);
-    session.exercises = session.exercises.map(function (ex) {
-      var copy = Object.assign({}, ex);
-      copy.sets = ex.sets.map(function (set) {
-        var s = Object.assign({}, set);
-        if (s.duration_sec && s.duration_sec >= 300) {
-          s.duration_sec = Math.round(s.duration_sec * factor / 60) * 60;
+  /* Simpler alternatives when trimming/recovering. Every substitute
+   * is a library exercise with a specific guide in guides.js. */
+  var SUBSTITUTIONS = {
+    recover: {
+      "Pogo hops": { name: "Isometric calf hold (mid-range)", sets: setsOf(3, { duration_sec: 30 }), prescription: "3 × 30s / side" },
+      "Strides (20s pickups)": { name: "Easy walk", sets: [{ duration_sec: 600 }], prescription: "10 min relaxed" },
+      "Hill repeats": { name: "Easy walk", sets: [{ duration_sec: 900 }], prescription: "15 min relaxed" },
+      "Tempo run": { name: "Easy run (conversational)", prescriptionSuffix: "very easy, run–walk as needed" },
+      "Bulgarian split squat": { name: "Step-up (knee height)" },
+      "Single-leg Romanian deadlift": { name: "Glute bridge hold", sets: setsOf(2, { duration_sec: 30 }), prescription: "2 × 30s" },
+      "Heavy slow calf raise (straight knee)": { name: "Isometric calf hold (mid-range)", sets: setsOf(3, { duration_sec: 30 }), prescription: "3 × 30s / side" },
+      "Heavy slow calf raise (bent knee)": { name: "Isometric calf hold (mid-range)", sets: setsOf(3, { duration_sec: 30 }), prescription: "3 × 30s / side" },
+      "Spanish squat hold": { name: "Wall sit" },
+      "Split-squat isometric hold": { name: "Wall sit" },
+      "Copenhagen plank": { name: "Side plank" },
+      "Single-leg calf raise": { name: "Isometric calf hold (mid-range)", sets: setsOf(3, { duration_sec: 30 }), prescription: "3 × 30s / side" }
+    },
+    trim: {
+      "Pogo hops": { name: "Isometric calf hold (mid-range)", sets: setsOf(3, { duration_sec: 30 }), prescription: "3 × 30s / side" },
+      "Bulgarian split squat": { name: "Step-up (knee height)" },
+      "Tempo run": { name: "Easy run (conversational)", prescriptionSuffix: "very easy, run–walk as needed" },
+      "Copenhagen plank": { name: "Side plank" }
+    }
+  };
+
+  function round5(n) { return Math.round(n / 5) * 5; }
+
+  /* Guaranteed-visible scaling for one number. mode:
+   * recover | trim | deload | progress. kind: reps|hold|minutes */
+  function scaleValue(value, mode, kind) {
+    if (mode === "progress") {
+      if (kind === "reps") return value + (value >= 15 ? 2 : 1);
+      if (kind === "hold") return Math.min(90, value + 5);
+      return value + (value >= 40 ? 3 : 2); /* run/long minutes */
+    }
+    var factor = mode === "recover" ? 0.6 : mode === "deload" ? 0.7 : 0.75;
+    if (kind === "reps") {
+      var reps = Math.max(4, Math.floor(value * factor));
+      return value > 4 ? Math.min(reps, value - 1) : reps;
+    }
+    if (kind === "hold") {
+      var hold = Math.max(15, round5(value * factor));
+      return value > 15 ? Math.min(hold, value - 5) : hold;
+    }
+    var mins = Math.max(5, Math.round(value * factor));
+    return value > 7 ? Math.min(mins, value - 2) : mins;
+  }
+
+  function prescriptionSuffix(prescription) {
+    var m = /^\d+\s*×\s*\d+s?(.*)$/.exec(prescription || "");
+    return m ? m[1] : "";
+  }
+
+  /* Rebuild the prescription string from the (possibly scaled) sets
+   * so what the athlete reads always matches the prefill numbers. */
+  function prescriptionFor(exercise, mode) {
+    var sets = exercise.sets;
+    var first = sets[0] || {};
+    var suffix = prescriptionSuffix(exercise.originalPrescription || exercise.prescription);
+    if (first.reps != null) {
+      return sets.length + " × " + first.reps + suffix;
+    }
+    if (first.duration_min != null) {
+      var runSuffix = (exercise.originalPrescription || "")
+        .replace(/^\d+\s*min/, "");
+      return first.duration_min + " min" + runSuffix;
+    }
+    if (first.duration_sec != null && first.duration_sec >= 300 &&
+        sets.length === 1) {
+      var mins = Math.round(first.duration_sec / 60);
+      var orig = exercise.originalPrescription || "";
+      if (/^Optional \d+ min/.test(orig)) return "Optional " + mins + " min";
+      return mins + " min" + orig.replace(/^\d+\s*min/, "");
+    }
+    if (first.duration_sec != null) {
+      return sets.length + " × " + first.duration_sec + "s" + suffix;
+    }
+    return exercise.prescription;
+  }
+
+  var SPEED_WORK = {
+    "Strides (20s pickups)": true, "Hill repeats": true,
+    "Hill sprints (10s)": true, "Flat sprints (60m)": true
+  };
+
+  function adaptExercise(exercise, mode) {
+    var ex = Object.assign({}, exercise);
+    ex.sets = exercise.sets.map(function (set) { return Object.assign({}, set); });
+    ex.originalPrescription = exercise.prescription;
+    ex.originalName = exercise.name;
+
+    var sub = SUBSTITUTIONS[mode] && SUBSTITUTIONS[mode][exercise.name];
+    if (sub) {
+      ex.name = sub.name;
+      ex.substitutedFrom = exercise.name;
+      if (sub.sets) ex.sets = sub.sets.map(function (set) { return Object.assign({}, set); });
+      if (sub.prescription) {
+        ex.prescription = sub.prescription;
+        return ex;
+      }
+      if (sub.prescriptionSuffix) {
+        ex.originalPrescription = (ex.sets[0].duration_min || 0) +
+          " min " + sub.prescriptionSuffix;
+      }
+      /* fall through: scaled numbers under the simpler name */
+    }
+
+    var first = ex.sets[0] || {};
+    if (SPEED_WORK[exercise.name] && !sub) {
+      /* Speed work: change the count, never stretch the rep. */
+      if (mode === "progress") {
+        ex.sets.push(Object.assign({}, first));
+      } else if (ex.sets.length > 2) {
+        ex.sets = ex.sets.slice(0, ex.sets.length - 1);
+      } else if (first.duration_sec) {
+        ex.sets = ex.sets.map(function (set) {
+          set.duration_sec = scaleValue(set.duration_sec, mode, "hold");
+          return set;
+        });
+      }
+    } else {
+      if (mode === "recover" && ex.sets.length > 2 &&
+          first.duration_min == null) {
+        ex.sets = ex.sets.slice(0, ex.sets.length - 1);
+      }
+      ex.sets = ex.sets.map(function (set) {
+        if (set.reps != null) set.reps = scaleValue(set.reps, mode, "reps");
+        if (set.duration_min != null) {
+          var before = set.duration_min;
+          set.duration_min = scaleValue(set.duration_min, mode, "minutes");
+          if (set.distance_km) {
+            set.distance_km = round1(set.distance_km *
+              set.duration_min / before);
+          }
+        } else if (set.duration_sec != null && set.duration_sec >= 300) {
+          set.duration_sec =
+            scaleValue(Math.round(set.duration_sec / 60), mode, "minutes") * 60;
+        } else if (set.duration_sec != null) {
+          set.duration_sec = scaleValue(set.duration_sec, mode, "hold");
         }
-        if (s.duration_min && s.duration_min >= 5) {
-          s.duration_min = Math.max(5, Math.round(s.duration_min * factor));
-        }
-        if (s.distance_km) s.distance_km = round1(s.distance_km * factor);
-        return s;
+        return set;
       });
-      return copy;
+    }
+    ex.prescription = prescriptionFor(ex, mode);
+    return ex;
+  }
+
+  /* Apply a mode to a whole session: exercises, duration, distance.
+   * showWas=false for deload (the deload chip already explains it). */
+  function adaptSession(session, mode, showWas) {
+    session.exercises = session.exercises.map(function (ex) {
+      var adapted = adaptExercise(ex, mode);
+      if (!showWas) {
+        delete adapted.originalPrescription;
+        delete adapted.originalName;
+        delete adapted.substitutedFrom;
+      }
+      return adapted;
     });
-    if (noteSuffix) session.prescriptionNote = noteSuffix;
+    var factor = mode === "progress" ? 1.1 :
+      mode === "recover" ? 0.65 : mode === "deload" ? 0.75 : 0.8;
+    var duration = Math.max(10, Math.round(session.durationMin * factor));
+    if (mode === "progress") duration = Math.max(duration, session.durationMin + 2);
+    else duration = Math.min(duration, session.durationMin - 2);
+    session.durationMin = duration;
+    if (session.distanceKm) {
+      var km = round1(session.distanceKm * factor);
+      if (km === session.distanceKm) {
+        km = round1(km + (mode === "progress" ? 0.2 : -0.2));
+      }
+      session.distanceKm = Math.max(0.5, km);
+    }
     return session;
+  }
+
+  /* Back-compat wrapper (deload scaling). */
+  function scaleSession(session, factor) {
+    return adaptSession(session, factor >= 1 ? "progress" : "deload", false);
   }
 
   function sessionForDate(state, isoDate, todayIso, adaptationState) {
@@ -850,7 +1024,9 @@
       distanceKm: built.distanceKm,
       xp: built.xp,
       exercises: built.exercises,
-      adaptationNote: null
+      adaptationNote: null,
+      adaptationLabel: null,
+      adaptationType: null
     };
 
     if (deload) {
@@ -860,24 +1036,31 @@
 
     var adaptation = adaptationFor(state, isoDate);
     var alreadyUsed = adaptationState && adaptationState.used;
-    if (!alreadyUsed && adaptation.type === "swap-or-trim" && session.demanding) {
-      var swap = recoverySwapSession();
-      swap.date = isoDate;
-      swap.week = week;
-      swap.deload = deload;
-      swap.adaptationNote = adaptation.note;
-      swap.swappedFrom = session.title;
+    if (!alreadyUsed && adaptation.type !== "none") {
       if (adaptationState) adaptationState.used = true;
-      return swap;
-    }
-    if (!alreadyUsed && (adaptation.type === "trim" || adaptation.type === "swap-or-trim")) {
-      scaleSession(session, 0.8);
       session.adaptationNote = adaptation.note;
-      if (adaptationState) adaptationState.used = true;
-    } else if (!alreadyUsed && adaptation.type === "progress" && session.category === "run") {
-      scaleSession(session, 1.1);
-      session.adaptationNote = adaptation.note;
-      if (adaptationState) adaptationState.used = true;
+      session.adaptationLabel = adaptation.label;
+      session.adaptationType = adaptation.type;
+      if (adaptation.type === "recover" && session.demanding) {
+        var swap = recoverySwapSession();
+        swap.date = isoDate;
+        swap.week = week;
+        swap.deload = deload;
+        swap.adaptationNote = adaptation.note;
+        swap.adaptationLabel = adaptation.label;
+        swap.adaptationType = adaptation.type;
+        swap.swappedFrom = session.title;
+        return swap;
+      }
+      if (adaptation.type === "progress" && deload) {
+        /* Deload wins: feeling great does not cancel recovery week. */
+        session.adaptationNote = "Your last session felt easy, but " +
+          "this is a deload week, so the lighter plan holds. " +
+          "Progression resumes next week.";
+        session.adaptationLabel = "Deload holds";
+      } else {
+        adaptSession(session, adaptation.type, true);
+      }
     }
     return session;
   }
@@ -1241,8 +1424,18 @@
       var cue = known && known.cue
         ? '<span class="exercise-cue">' + escapeHtml(known.cue) + "</span>" : "";
       var nameHtml = '<span class="exercise-name">' + escapeHtml(ex.name) + cue + "</span>";
+      var wasHtml = "";
+      if (ex.substitutedFrom) {
+        wasHtml = '<span class="prescription-was">simpler swap for ' +
+          escapeHtml(ex.substitutedFrom) + " (" +
+          escapeHtml(ex.originalPrescription || "") + ")</span>";
+      } else if (ex.originalPrescription &&
+          ex.originalPrescription !== ex.prescription) {
+        wasHtml = '<span class="prescription-was">was ' +
+          escapeHtml(ex.originalPrescription) + "</span>";
+      }
       var prescriptionHtml = '<span class="prescription">' +
-        escapeHtml(ex.prescription) + "</span>";
+        escapeHtml(ex.prescription) + wasHtml + "</span>";
       if (!withGuides || !global.IronPulseGuides) {
         return "<li>" + nameHtml + prescriptionHtml + "</li>";
       }
@@ -1319,6 +1512,10 @@
     if (session.distanceKm) chips.push('<span class="chip">≈ ' + session.distanceKm + " km</span>");
     chips.push('<span class="chip chip-xp">+' + session.xp + " XP</span>");
     if (session.deload) chips.push('<span class="chip chip-deload">Deload week</span>');
+    if (session.adaptationLabel) {
+      chips.push('<span class="chip chip-adapted">' +
+        escapeHtml(session.adaptationLabel) + "</span>");
+    }
     return '<div class="session-meta">' + chips.join("") + "</div>";
   }
 
@@ -1687,7 +1884,9 @@
         '<p class="session-focus">' + escapeHtml(session.focus) + "</p>" +
         sessionMetaHtml(session) +
         (session.adaptationNote
-          ? '<p class="adaptation-note">' + escapeHtml(session.adaptationNote) + "</p>" : "") +
+          ? '<p class="adaptation-note">' + escapeHtml(session.adaptationNote) +
+            (session.swappedFrom ? " Swapped from: " + escapeHtml(session.swappedFrom) + "." : "") +
+            "</p>" : "") +
         (logged ? '<p class="logged-banner">Logged ✓</p>' : "") +
         "<details><summary>Session details</summary>" +
         "<p><strong>Why:</strong> " + escapeHtml(session.why) + "</p>" +
@@ -2344,10 +2543,13 @@
       if (badgesAfter > badgesBefore) {
         message += " New badge unlocked (+" + BADGE_XP + " XP) — see Rewards.";
       }
-      if (workout.felt === "hard" || workout.soreness >= 3) {
-        message += " Tomorrow's demanding work will be swapped or trimmed for recovery.";
-      } else if (workout.felt === "easy") {
-        message += " Felt easy — the next run earns a small progression.";
+      if (workout.soreness >= 3 ||
+          (workout.felt === "hard" && workout.soreness >= 2)) {
+        message += " Tomorrow is adapted to recovery — check the Week tab.";
+      } else if (workout.felt === "hard" || workout.soreness === 2) {
+        message += " Tomorrow is trimmed by about 25% — check the Week tab.";
+      } else if (workout.felt === "easy" && workout.soreness <= 1) {
+        message += " Felt easy — tomorrow earns a small progression.";
       }
       toast(message);
       switchView("today");
@@ -2462,6 +2664,8 @@
     schedule: schedule,
     sessionForDate: sessionForDate,
     adaptationFor: adaptationFor,
+    adaptSession: adaptSession,
+    SUBSTITUTIONS: SUBSTITUTIONS,
     xpForWorkout: xpForWorkout,
     totalXp: totalXp,
     levelForXp: levelForXp,

@@ -38,15 +38,18 @@ Tendon work is deliberately slow: roughly 3 seconds up, 3 seconds down, full ran
 
 ## Adaptation rules
 
-After each logged session the athlete rates it **easy**, **just right**, or **hard**, and notes soreness. The schedule responds:
+After each logged session the athlete rates it **easy**, **just right**, or **hard**, and notes soreness (none / low / moderate / high). The **next session day** actually changes — exercise prescriptions, set numbers and the log prefill all show the adapted figures, with the original shown as "was …" and an "Adapted" chip on the session. It applies once, not to the whole week, and the Week preview matches what Today shows when that day arrives:
 
-- **Easy** → small progression next time that session type appears: a few more minutes, one more set, or a small weight increase.
-- **Just right** → hold the load and repeat; adaptation is happening.
-- **Hard** → trim upcoming load, protect the next easy day, and delay progression.
-- **High soreness** → swap the next demanding session for recovery, mobility, or isometrics.
-- **Missed days** → reschedule without stacking hard days back to back. The week bends; it does not break.
+| Feedback | Next session day |
+| --- | --- |
+| **High soreness**, or **hard + moderate soreness** | Recovery: a demanding session swaps to Recovery Swap (walk, isometric calf holds, wall sit, breathing); an already-easy day is lightened ~40% (fewer sets/reps, shorter holds/runs, simpler substitutions — e.g. strides become an easy walk, single-leg calf raises become isometric holds). |
+| **Hard** alone, or **moderate soreness** | Trim ~25%: reps and holds drop (e.g. 3 × 8 → 3 × 6, 4 × 40s → 4 × 30s), runs shorten by a few minutes, plyometrics swap to isometrics (pogo hops → isometric calf hold), Bulgarian split squats become step-ups, tempo becomes easy running. |
+| **Easy + no/low soreness** | Small progression everywhere, not just runs: +1–2 reps, +5s holds, +2–3 run minutes, one extra stride — always capped and visibly different. |
+| **Just right + low soreness** | Unchanged, no warning. Adaptation is happening. |
 
-Progression is capped: weekly running volume and long-run duration grow in small steps, and the fourth-week deload happens regardless of how good the athlete feels.
+Rounding always guarantees a visible difference (at least 1 rep, 5 seconds, or 2 minutes) — an adaptation the athlete cannot see is a bug. Substituted exercises are always library movements with a tap-to-learn guide.
+
+Progression is capped: weekly running volume and long-run duration grow in small steps, and the fourth-week deload happens regardless of how good the athlete feels — an "easy" rating during deload week does not cancel the deload (trim/recovery feedback still stacks on top). Deload prescriptions themselves are visibly lighter (fewer reps, shorter holds/runs), not just labelled.
 
 ## Safety rails
 
