@@ -27,7 +27,7 @@
  * With no config (the default), nothing here touches the network and the
  * Account card simply explains that cloud sync is not set up yet.
  */
-import { firebaseConfig } from "./firebase-config.js?v=37";
+import { firebaseConfig } from "./firebase-config.js?v=39";
 
 const SDK_VERSION = "12.18.0";
 const CDN = "https://www.gstatic.com/firebasejs/" + SDK_VERSION + "/";
@@ -278,12 +278,8 @@ function renderAccount() {
 
   if (!configReady()) {
     body.innerHTML =
-      '<p class="muted">Cloud sync is <strong>not set up yet</strong>, so ' +
-      "your training data currently lives only in this browser. Sign-in " +
-      "with Google or email, and automatic sync across devices, switch " +
-      "on as soon as the app owner adds the Firebase project config " +
-      "(see <code>docs/firebase-setup.md</code> in the repository). " +
-      "Until then, use Export JSON on the Stats tab to move your data.</p>" +
+      '<p class="muted">Cloud sync <strong>not set up yet</strong> — ' +
+      "data lives in this browser. Use Export JSON (Stats) to move it.</p>" +
       '<p class="sync-status">☁ Local only — nothing leaves this device.</p>';
     return;
   }
@@ -306,13 +302,9 @@ function renderAccount() {
       body.innerHTML =
         '<p class="account-who">✓ Signed in as <strong>' + who + "</strong></p>" +
         '<p class="sync-status">✉ Verify your email to switch on sync</p>' +
-        "<p class=\"muted\">We sent a verification link to <strong>" +
-        escapeHtml(currentUser.email || "your email address") +
-        "</strong>. Tap the link in that email (check spam/junk too), " +
-        "then come back here — cloud sync switches on and your data " +
-        "starts following you across devices. Until then IronPulse " +
-        "keeps working fully on this device, and nothing is uploaded." +
-        "</p>" +
+        "<p class=\"muted\">Tap the verification link sent to <strong>" +
+        escapeHtml(currentUser.email || "your email") +
+        "</strong> (check spam). Until then: fully local, nothing uploaded.</p>" +
         errorHtml + noticeHtml +
         '<div class="button-row">' +
         '<button type="button" class="btn btn-primary" ' +
@@ -323,8 +315,7 @@ function renderAccount() {
         ">Resend verification email</button>" +
         '<button type="button" class="btn btn-ghost" id="sign-out-btn"' +
         (busy ? " disabled" : "") + ">Sign out</button></div>" +
-        "<p class=\"muted\">Signing out keeps a copy of your data on " +
-        "this device — it does not delete anything.</p>";
+        "<p class=\"muted\">Signing out deletes nothing on this device.</p>";
       document.getElementById("check-verification-btn")
         .addEventListener("click", () => { void checkVerification(true); });
       document.getElementById("resend-verification-btn")
@@ -336,9 +327,7 @@ function renderAccount() {
     body.innerHTML =
       '<p class="account-who">✓ Signed in as <strong>' + who + "</strong></p>" +
       '<p class="sync-status">☁ ' + escapeHtml(statusLine()) + "</p>" +
-      "<p class=\"muted\">Your profile, workouts and weigh-ins sync " +
-      "automatically to your other devices. Signing out keeps a copy of " +
-      "your data on this device — it does not delete anything.</p>" +
+      "<p class=\"muted\">Syncs automatically. Signing out deletes nothing here.</p>" +
       errorHtml + noticeHtml +
       '<div class="button-row">' +
       '<button type="button" class="btn btn-ghost" id="sync-now-btn"' +
@@ -353,10 +342,7 @@ function renderAccount() {
   }
 
   body.innerHTML =
-    '<p class="muted">Sign in to keep your training data safe across ' +
-    "devices. Your data is private to your account — only you can read " +
-    "or change it. New email accounts get a verification link by " +
-    "email; sync switches on once you tap it.</p>" +
+    '<p class="muted">Sign in to sync across devices. Private to your account.</p>' +
     errorHtml + noticeHtml +
     '<button type="button" class="btn btn-google btn-wide" id="google-signin-btn"' +
     (busy ? " disabled" : "") + ">Continue with Google</button>" +
@@ -822,8 +808,7 @@ function renderWelcome() {
   const noticeHtml = authNotice
     ? '<p class="account-notice" role="status">' + escapeHtml(authNotice) + "</p>" : "";
   const returningNote = signedOutGateFlag() && hasLocalData()
-    ? '<p class="welcome-returning">Welcome back. Your training on ' +
-      "this device is safe — sign in to pick up where you left off.</p>"
+    ? '<p class="welcome-returning">Welcome back — your training here is safe.</p>'
     : "";
 
   body.innerHTML =
@@ -848,9 +833,8 @@ function renderWelcome() {
     '" required minlength="6" placeholder="' +
     (signup ? "At least 6 characters" : "Your password") + '"></label>' +
     (signup
-      ? '<p class="muted welcome-verify-note">We will email you a ' +
-        "verification link — tap it to switch on sync across devices. " +
-        "You can start training straight away.</p>"
+      ? '<p class="muted welcome-verify-note">We email a verification ' +
+        "link to switch on sync. Start training straight away.</p>"
       : "") +
     '<button type="submit" class="btn btn-primary btn-wide" ' +
     'id="welcome-submit-btn"' + (busy ? " disabled" : "") + ">" +

@@ -62,7 +62,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 .ip-splash-bar i{width:100%}
 }
 </style>
-<link rel="stylesheet" href="css/styles.css?v=38">
+<link rel="stylesheet" href="css/styles.css?v=39">
 </head>
 <body>
 <div id="ip-splash" role="status" aria-label="IronPulse is loading" title="Tap to skip">
@@ -251,18 +251,18 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
     <div class="welcome-brand" aria-hidden="true">IRON<span>PULSE</span></div>
     <svg class="welcome-pulse" viewBox="0 0 320 64" aria-hidden="true" focusable="false"><path d="M4 34 H86 L104 34 L118 12 L136 54 L150 34 H214 L228 20 L242 44 L254 34 H316"/></svg>
     <h1 id="welcome-heading" class="welcome-heading" tabindex="-1">Train for the marathon. Keep your tendons happy.</h1>
-    <p class="welcome-value">Adaptive daily sessions that bend around your feedback, tendon-first strength work, and animated how-to guides — synced privately across your phone, tablet, and computer.</p>
+    <p class="welcome-value">Adaptive sessions, tendon-first strength, animated guides — synced privately to every device.</p>
     <ul class="welcome-points">
-      <li>Daily sessions that adapt to how each workout felt</li>
-      <li>Run, strength, mobility, and tendon work in one plan</li>
-      <li>Your data is private to your account, on every device</li>
+      <li>Sessions adapt to how each workout felt</li>
+      <li>Run, strength, mobility &amp; tendon work in one plan</li>
+      <li>Private to your account, on every device</li>
     </ul>
     <div class="welcome-card">
       <div id="welcome-body">
         <p class="welcome-checking" role="status"><span class="welcome-spinner" aria-hidden="true"></span>Checking your sign-in…</p>
       </div>
     </div>
-    <p class="welcome-foot">Free to use. No OTP — email accounts confirm with a verification link.</p>
+    <p class="welcome-foot">Free. Email accounts confirm via a verification link.</p>
   </div>
 </section>
 
@@ -274,12 +274,12 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
   <div class="profile-onboarding-inner">
     <div class="welcome-brand" aria-hidden="true">IRON<span>PULSE</span></div>
     <h1 id="profile-onboarding-heading" class="welcome-heading" tabindex="-1">Build your athlete profile</h1>
-    <p class="welcome-value">Two minutes now makes every session smarter: your height powers the BMI graph, your current weekly kilometres scale the suggested sessions to you, and your goal keeps the plan honest. Until you save this, sessions stay deliberately gentle.</p>
+    <p class="welcome-value">Height powers BMI; weekly km scales your sessions. Until saved, sessions stay gentle.</p>
     <div class="profile-onboarding-card">
       <div id="profile-onboarding-host"></div>
-      <button type="button" class="btn btn-ghost btn-wide profile-skip" id="profile-skip-btn">Skip for now — I will add it later</button>
+      <button type="button" class="btn btn-ghost btn-wide profile-skip" id="profile-skip-btn">Skip for now</button>
     </div>
-    <p class="welcome-foot">You can change everything later with the pencil on your profile picture.</p>
+    <p class="welcome-foot">Change anything later via the pencil on your picture.</p>
   </div>
 </section>
 
@@ -293,7 +293,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
     </div>
     <div id="profile-sheet-host">
       <div id="profile-form-wrap">
-      <p class="muted" id="profile-intro">Make it yours: add your name and pick an animated avatar, or use your own photo. Your height powers the BMI graph; your current weekly kilometres scale the suggested sessions.</p>
+      <p class="muted" id="profile-intro">Name, avatar or photo — height powers BMI, weekly km scales sessions.</p>
       <div class="identity-preview">
         <div class="identity-avatar" id="profile-avatar-preview" aria-hidden="true"></div>
         <div>
@@ -308,12 +308,12 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
         <fieldset class="avatar-fieldset">
           <legend>Choose your animated avatar</legend>
           <div class="avatar-grid" id="avatar-picker" role="group" aria-label="Animated avatar choices"></div>
-          <p class="muted">Avatar choices save straight away. Prefer your own picture? Use a photo instead — it is cropped square, shrunk on your device, and syncs with your account.</p>
+          <p class="muted">Avatars save instantly. Photos are cropped, shrunk on-device, and synced.</p>
           <div class="button-row">
             <label class="btn btn-ghost file-label">Use your own photo
               <input type="file" id="profile-photo" accept="image/*" class="visually-hidden">
             </label>
-            <button type="button" class="btn btn-ghost hidden" id="remove-photo-btn">Remove photo — use animated avatar</button>
+            <button type="button" class="btn btn-ghost hidden" id="remove-photo-btn">Remove photo</button>
           </div>
           <p class="account-error hidden" id="photo-error" role="alert"></p>
         </fieldset>
@@ -373,7 +373,18 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 <main id="main">
   <!-- TODAY -->
   <section class="view" id="view-today" aria-labelledby="today-heading">
-    <h2 id="today-heading" class="view-title">Your next session</h2>
+    <div class="view-head">
+      <h2 id="today-heading" class="view-title">Your next session</h2>
+      <button type="button" class="help-btn" data-disclosure-btn aria-expanded="false" aria-controls="today-help" aria-label="How IronPulse works">?</button>
+    </div>
+    <div class="help-panel" id="today-help" hidden>
+      <ol class="first-run-steps">
+        <li><strong>Your session waits.</strong> Complete it to unlock the next — skipping days never skips sessions.</li>
+        <li><strong>Log in shorthand.</strong> Quick Entry reads lines like <code>Squat 60x8x3</code>.</li>
+        <li><strong>Earn XP.</strong> Suggested sessions earn full XP; extras earn 25%.</li>
+      </ol>
+    </div>
+    <div id="first-run"></div>
     <div id="today-session"></div>
 
     <article class="card" aria-labelledby="account-heading">
@@ -387,7 +398,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
   <!-- WEEK -->
   <section class="view hidden" id="view-week" aria-labelledby="week-heading">
     <h2 id="week-heading" class="view-title">Next sessions</h2>
-    <p class="muted">Your plan moves when you do: each session waits until you complete the one before it, so skipping days never skips sessions. Feedback trims, swaps, or progresses what follows, and every fourth cycle is a deload.</p>
+    <p class="muted">Sessions wait for you — complete one to unlock the next. Every fourth cycle is a deload.</p>
     <div id="week-list"></div>
   </section>
 
@@ -417,8 +428,21 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
         </div>
       </article>
       <article class="card quick-entry" aria-labelledby="quick-heading">
-        <h3 id="quick-heading">Quick Entry</h3>
-        <p class="muted">Type your gym day the way you'd write it — one exercise per line. Weight × reps per set, <strong>F</strong> for failure, runs in minutes + kilometres. Check the preview, then add it to the workout below.</p>
+        <div class="card-head">
+          <h3 id="quick-heading">Quick Entry</h3>
+          <button type="button" class="help-btn" data-disclosure-btn aria-expanded="false" aria-controls="quick-help" aria-label="Quick Entry format help">?</button>
+        </div>
+        <p class="muted quick-examples"><code>Squat 60x8x3</code> · <code>Easy run 30min 4.6km</code><br>One exercise per line. <strong>F</strong> = failure.</p>
+        <div class="help-panel" id="quick-help" hidden>
+          <ul class="help-list">
+            <li><code>T-bar row 10x15, 15x15</code> — weight × reps per set</li>
+            <li><code>Bicep curl 7.5xF x3</code> — 3 sets to failure</li>
+            <li><code>Lat pulldown 40,45,50</code> — weights only</li>
+            <li><code>Seated pull 20 each side 10,8,8</code></li>
+            <li><code>Plank 40s x3</code> · <code>Push-up 15,12,10</code></li>
+            <li>Start typing a name for suggestions. Check the preview, then Add to workout.</li>
+          </ul>
+        </div>
         <div class="quick-entry-wrap">
           <label>Your workout, in shorthand
             <textarea id="quick-entry" rows="5" role="combobox" aria-expanded="false" aria-controls="quick-suggestions" aria-autocomplete="list" autocomplete="off" placeholder="T-bar row 10x15, 15x15, 15x10&#10;Lat pulldown 40,45,50&#10;Bicep curl 7.5xF x3&#10;Easy run 30min 4.6km"></textarea>
@@ -438,7 +462,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
           <button type="button" class="exercises-toggle" id="exercises-toggle" aria-expanded="false" aria-controls="exercises-body" aria-label="Show exercises"><span class="exercises-chevron" aria-hidden="true">▾</span></button>
         </div>
         <div id="exercises-body" hidden>
-          <p class="muted">Each set is a chip — tap it to edit reps × kg, seconds for holds, or minutes + kilometres for runs. Use Quick Entry above for a full gym day.</p>
+          <p class="muted">Tap a set chip to edit it.</p>
           <div id="log-exercises"></div>
         </div>
         <button type="button" class="btn btn-ghost" id="add-exercise">+ Add exercise</button>
@@ -465,7 +489,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 
     <article class="card" aria-labelledby="custom-heading">
       <h3 id="custom-heading">Add a custom exercise</h3>
-      <p class="muted">Not in the library? Add it once and it will appear in every dropdown.</p>
+      <p class="muted">Add once; it joins every dropdown.</p>
       <form id="custom-form">
         <div class="grid-2">
           <label>Exercise name
@@ -506,7 +530,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
           </label>
         </div>
         <button type="submit" class="btn btn-primary">Log weigh-in</button>
-        <p class="muted" id="weigh-hint">Log daily or weekly — the trend matters more than any single reading. BMI needs your height from your athlete profile — tap the pencil on your profile picture.</p>
+        <p class="muted" id="weigh-hint">Weekly is enough — trend beats single readings. BMI needs your height (pencil on your picture).</p>
       </form>
       <div id="weigh-list"></div>
     </article>
@@ -523,24 +547,36 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
       <div id="distance-chart"></div>
     </article>
 
-    <article class="card" aria-labelledby="benchmark-heading">
-      <h3 id="benchmark-heading">Benchmarks</h3>
-      <div id="benchmark-chart"></div>
+    <article class="card collapsible-card" aria-labelledby="benchmark-heading">
+      <div class="card-head">
+        <h3 id="benchmark-heading">Benchmarks</h3>
+        <span class="muted card-summary" id="benchmark-summary"></span>
+        <button type="button" class="card-toggle" data-disclosure-btn aria-expanded="false" aria-controls="benchmark-body" aria-label="Show benchmarks"><span class="disclosure-chevron" aria-hidden="true">▾</span></button>
+      </div>
+      <div id="benchmark-body" hidden><div id="benchmark-chart"></div></div>
     </article>
 
-    <article class="card" aria-labelledby="pr-heading">
-      <h3 id="pr-heading">Personal records</h3>
-      <div id="pr-chart"></div>
+    <article class="card collapsible-card" aria-labelledby="pr-heading">
+      <div class="card-head">
+        <h3 id="pr-heading">Personal records</h3>
+        <span class="muted card-summary" id="pr-summary"></span>
+        <button type="button" class="card-toggle" data-disclosure-btn aria-expanded="false" aria-controls="pr-body" aria-label="Show personal records"><span class="disclosure-chevron" aria-hidden="true">▾</span></button>
+      </div>
+      <div id="pr-body" hidden><div id="pr-chart"></div></div>
     </article>
 
-    <article class="card" aria-labelledby="mix-heading">
-      <h3 id="mix-heading">Training mix</h3>
-      <div id="mix-chart"></div>
+    <article class="card collapsible-card" aria-labelledby="mix-heading">
+      <div class="card-head">
+        <h3 id="mix-heading">Training mix</h3>
+        <span class="muted card-summary" id="mix-summary"></span>
+        <button type="button" class="card-toggle" data-disclosure-btn aria-expanded="false" aria-controls="mix-body" aria-label="Show training mix"><span class="disclosure-chevron" aria-hidden="true">▾</span></button>
+      </div>
+      <div id="mix-body" hidden><div id="mix-chart"></div></div>
     </article>
 
     <article class="card" aria-labelledby="data-heading">
       <h3 id="data-heading">Your data</h3>
-      <p class="muted">Your data is stored in this browser (localStorage) so the app works offline. When you sign in, it also syncs privately to your account across devices. Export regularly as an extra backup so your logs are never trapped.</p>
+      <p class="muted">Stored on this device for offline use; synced privately when signed in. Export as a backup.</p>
       <div class="button-row">
         <button type="button" class="btn btn-ghost" id="export-btn">Export JSON</button>
         <label class="btn btn-ghost file-label">Import JSON
@@ -563,7 +599,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
   </section>
 
   <footer class="footer">
-    <p>IronPulse is a training aid, not medical advice. Persistent, sharp, or form-changing pain deserves a clinician or physiotherapist.</p>
+    <p>Training aid, not medical advice. Sharp or persistent pain: see a clinician.</p>
   </footer>
 </main>
 
@@ -577,10 +613,10 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/library.js?v=38"></script>
-<script src="js/guides.js?v=38"></script>
-<script src="js/app.js?v=38"></script>
-<script type="module" src="js/firebase-sync.js?v=38"></script>
+<script src="js/library.js?v=39"></script>
+<script src="js/guides.js?v=39"></script>
+<script src="js/app.js?v=39"></script>
+<script type="module" src="js/firebase-sync.js?v=39"></script>
 <script>
 if ('serviceWorker' in navigator) {
   /* Cache-skew guard (Android Chrome / installed PWA): when a new

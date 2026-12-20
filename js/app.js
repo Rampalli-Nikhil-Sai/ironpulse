@@ -74,6 +74,46 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
+  /* Progressive disclosure + first-run guidance (declutter pass).
+   * Pure helpers so the markup/decision can be unit-tested in Node.
+   * Open state lives in openDisclosures (browser section) so a
+   * re-render never slams a panel the athlete opened. */
+  var FIRST_RUN_KEY = "ironpulse.firstRunSeen";
+  var FIRST_RUN_STEPS = [
+    { title: "Your session waits.",
+      text: "Complete it to unlock the next — skipping days never skips sessions." },
+    { title: "Log in shorthand.",
+      text: "Quick Entry reads lines like Squat 60x8x3." },
+    { title: "Earn XP.",
+      text: "Suggested sessions earn full XP; extras earn 25%." }
+  ];
+
+  /* Show the 3-step card once, to athletes who have not logged yet.
+   * Existing athletes (workouts on record) never see it. The flag is
+   * device-local only — never synced, no new top-level state. */
+  function shouldShowFirstRun(seen, workoutCount) {
+    return !seen && !(Number(workoutCount) > 0);
+  }
+
+  function disclosureHtml(id, label, bodyHtml, open) {
+    return '<div class="disclosure">' +
+      '<button type="button" class="disclosure-btn" data-disclosure-btn ' +
+      'aria-expanded="' + (open ? "true" : "false") +
+      '" aria-controls="' + escapeHtml(id) + '">' +
+      escapeHtml(label) +
+      '<span class="disclosure-chevron" aria-hidden="true">▾</span></button>' +
+      '<div class="disclosure-panel" id="' + escapeHtml(id) + '"' +
+      (open ? "" : " hidden") + ">" + bodyHtml + "</div></div>";
+  }
+
+  function firstRunStepsHtml() {
+    return '<ol class="first-run-steps">' + FIRST_RUN_STEPS.map(
+      function (step) {
+        return "<li><strong>" + escapeHtml(step.title) + "</strong> " +
+          escapeHtml(step.text) + "</li>";
+      }).join("") + "</ol>";
+  }
+
   function categoryLabel(id) {
     for (var i = 0; i < CATEGORIES.length; i++) {
       if (CATEGORIES[i].id === id) return CATEGORIES[i].label;
@@ -1054,9 +1094,9 @@
       category: "run",
       demanding: true,
       intensity: "Easy (Zone 2)",
-      focus: "The marathon builder: slow, steady time on feet.",
-      why: "The long run grows aerobic endurance and teaches tendons to tolerate duration — the core marathon skill.",
-      coachTip: "Start slower than feels necessary. Run–walk (for example 4 min run / 1 min walk) keeps form clean and tendons happy.",
+      focus: "Slow, steady time on feet.",
+      why: "Builds aerobic endurance and tendon tolerance — the core marathon skill.",
+      coachTip: "Start slower than feels necessary; run–walk (4 min / 1 min) is fine.",
       build: function (ctx) {
         return {
           durationMin: ctx.longRunMin,
@@ -1075,9 +1115,9 @@
       category: "tendon",
       demanding: false,
       intensity: "Easy",
-      focus: "Flush the legs, top up calf, soleus, and shin strength.",
-      why: "Tendons love frequent, moderate loading. This short session is injury insurance for the week ahead.",
-      coachTip: "Keep it genuinely easy. Slow calf work, no bouncing, finish fresher than you started.",
+      focus: "Flush the legs; top up calf and shin strength.",
+      why: "Frequent moderate loading is injury insurance for tendons.",
+      coachTip: "Genuinely easy — finish fresher than you started.",
       build: function () {
         return {
           durationMin: 35, distanceKm: null, xp: 80,
@@ -1096,9 +1136,9 @@
       category: "strength",
       demanding: true,
       intensity: "Moderate–hard",
-      focus: "Heavy-ish legs plus Achilles and soleus tendon loading.",
-      why: "Strong legs and stiff, capable tendons are what let running volume grow without breaking down.",
-      coachTip: "Leave about two reps in reserve on every set. Tendon work is slow: 3 seconds up, 3 seconds down, full range.",
+      focus: "Heavy-ish legs + Achilles/soleus loading.",
+      why: "Strong legs and capable tendons let volume grow safely.",
+      coachTip: "Leave ~2 reps in reserve; tendon work slow, 3s up / 3s down.",
       build: function () {
         return {
           durationMin: 55, distanceKm: null, xp: 105,
@@ -1119,9 +1159,9 @@
       category: "run",
       demanding: false,
       intensity: "Easy (Zone 2)",
-      focus: "Conversational aerobic work, then smooth speed touches.",
-      why: "Easy volume builds the engine; short relaxed strides keep leg speed and coordination without much fatigue cost.",
-      coachTip: "If you cannot speak in full sentences, slow down. Strides are fast and relaxed, never a sprint.",
+      focus: "Easy aerobic work + smooth speed touches.",
+      why: "Easy volume builds the engine; strides keep leg speed.",
+      coachTip: "Full sentences or slow down. Strides: fast, relaxed, never a sprint.",
       build: function (ctx) {
         return {
           durationMin: ctx.easyRunMin + 10,
@@ -1140,9 +1180,9 @@
       category: "isometrics",
       demanding: true,
       intensity: "Moderate",
-      focus: "Joint range, tendon-friendly isometrics, and a small plyometric dose.",
-      why: "Isometrics calm and strengthen tendons; tiny plyometric doses teach springy, economical landings.",
-      coachTip: "Plyometrics are a spice, not a meal — low hops, quiet landings, stop while it still feels springy. Skip hops entirely if anything hurts.",
+      focus: "Mobility, isometrics, small plyometric dose.",
+      why: "Isometrics strengthen tendons; tiny hops teach springy landings.",
+      coachTip: "Low, quiet hops; stop while springy. Skip hops if anything hurts.",
       build: function () {
         return {
           durationMin: 40, distanceKm: null, xp: 75,
@@ -1163,9 +1203,9 @@
       category: "strength",
       demanding: true,
       intensity: "Moderate–hard",
-      focus: "Press, pull, hinge, and trunk — a solid body that holds form late in a marathon.",
-      why: "Upper-body and posterior-chain strength keep posture tall when marathon fatigue tries to fold you in half.",
-      coachTip: "Log every set. Small weight jumps week to week are the goal, not personal records.",
+      focus: "Press, pull, hinge, trunk — form that holds late.",
+      why: "Posterior strength keeps posture tall under fatigue.",
+      coachTip: "Small weekly weight jumps beat personal records.",
       build: function () {
         return {
           durationMin: 55, distanceKm: null, xp: 105,
@@ -1186,9 +1226,9 @@
       category: "recovery",
       demanding: false,
       intensity: "Very easy",
-      focus: "Full rest, or 15 minutes of easy mobility if you feel stiff.",
-      why: "Adaptation happens between sessions. Arrive at the next long run fresh.",
-      coachTip: "Rest is training. Log it, earn the XP, and let the tendons remodel.",
+      focus: "Full rest, or 15 min easy mobility.",
+      why: "Adaptation happens between sessions.",
+      coachTip: "Rest is training — log it, earn the XP.",
       build: function () {
         return {
           durationMin: 15, distanceKm: null, xp: 50,
@@ -1210,9 +1250,9 @@
       category: "recovery",
       demanding: false,
       intensity: "Very easy",
-      focus: "Your feedback asked for recovery, so this demanding session becomes gentle recovery instead.",
-      why: "High soreness or a hard rating means tissues need another day. Gentle isometrics keep tendons happy without adding load.",
-      coachTip: "Blood flow, breathing, and patience. The next session will reassess from how you feel.",
+      focus: "Feedback asked for recovery — gentle session instead.",
+      why: "Tissues need another day; gentle isometrics, no added load.",
+      coachTip: "Blood flow, breathing, patience.",
       durationMin: 25, distanceKm: null, xp: 60,
       exercises: [
         { name: "Easy walk", prescription: "15 min relaxed", sets: [{ duration_sec: 900 }] },
@@ -1251,10 +1291,10 @@
       baseline: baseline,
       intensity: "Controlled effort",
       focus: baseline
-        ? "Set your baseline: three simple benchmarks we re-test every fourth cycle."
-        : "Re-test day: same three benchmarks, same conditions — see what improved.",
-      why: "What gets measured gets trained. These results tune your long run, easy runs, and tendon work for the next block.",
-      coachTip: "Brisk, not maximal — short phrases only on the run. Stop any test if something hurts; a skipped number beats an injury. Use the same flat route each time.",
+        ? "Baseline: three benchmarks, re-tested every fourth cycle."
+        : "Same three benchmarks, same conditions — see what improved.",
+      why: "Results tune your long run, easy runs, and tendon work.",
+      coachTip: "Brisk, not maximal. Stop if anything hurts; same flat route each time.",
       durationMin: 35, distanceKm: null, xp: 100,
       exercises: [
         { name: "Easy walk", prescription: "5 min warm-up walk + gentle leg swings", sets: [{ duration_sec: 300 }] },
@@ -1424,37 +1464,37 @@
         returning: true,
         gapDays: gap,
         label: "Adapted ↓ returning gently",
-        note: "Welcome back — your last completed session was " +
-          gap + " days ago (" + when + "). This session is trimmed " +
-          "about 25% so the return is gentle; full volume resumes " +
-          "from the next session."
+        shortNote: "Trimmed ~25% — gentle return after " + gap + " days away.",
+        note: "Last completed session was " + gap + " days ago (" +
+          when + "). Trimmed ~25% for a gentle return; full volume " +
+          "resumes next session."
       };
     }
     if (soreness >= 3 || (latest.felt === "hard" && soreness >= 2)) {
       return {
         type: "recover",
         label: "Adapted ↓ recovery",
-        note: "Adapted from your last completed session (" + when +
-          "): this session is recovery-focused so you recover " +
-          "properly. Prescriptions below already show the lighter numbers."
+        shortNote: "Recovery-focused — lighter numbers below.",
+        note: "From your last session (" + when + "): recovery-focused " +
+          "so you recover properly. Prescriptions show the lighter numbers."
       };
     }
     if (latest.felt === "hard" || soreness === 2) {
       return {
         type: "trim",
         label: "Adapted ↓ trimmed",
-        note: "Adapted from your last completed session (" + when +
-          "): this session's volume is trimmed by about 25% — fewer " +
-          "reps, shorter holds, simpler swaps where shown."
+        shortNote: "Trimmed ~25% — fewer reps, shorter holds.",
+        note: "From your last session (" + when + "): volume trimmed " +
+          "~25% — fewer reps, shorter holds, simpler swaps where shown."
       };
     }
     if (latest.felt === "easy" && soreness <= 1) {
       return {
         type: "progress",
         label: "Adapted ↑ progressed",
-        note: "Your last completed session felt easy (" + when +
-          "), so this session earns a small progression: a rep or " +
-          "two more, slightly longer holds/runs. Keep the same relaxed effort."
+        shortNote: "Small progression — last session felt easy.",
+        note: "Last session felt easy (" + when + "): +1–2 reps, " +
+          "slightly longer holds/runs. Same relaxed effort."
       };
     }
     return { type: "none" };
@@ -1769,6 +1809,7 @@
       wallHoldTargetSec: latest.wallSec != null
         ? clamp(round5(latest.wallSec * 0.5), 20, 60) : null,
       label: "Benchmark update",
+      shortNote: null,
       note: null
     };
     var parts = [];
@@ -1777,7 +1818,7 @@
         (latest.runKm != null ? ": " + latest.runKm + " km in 12 minutes" : "") +
         (latest.calfMin != null ? ", calf " + latest.calfMin + " reps (weaker side)" : "") +
         (latest.wallSec != null ? ", wall sit " + latest.wallSec + "s" : "") +
-        ". Tendon and hold targets are tuned from it; the next Test Day shows what improved.");
+        ". Tendon and hold targets tuned from it.");
     } else {
       if (cmp.runPct != null && cmp.runPct >= 3) {
         adj.longRunDeltaMin = 5;
@@ -1785,17 +1826,17 @@
         parts.push("12-minute run " + signed(cmp.runDeltaKm, " km") +
           " (" + signed(cmp.runPct, "%") + ") since " +
           formatDate(cmp.previous.date) +
-          " — long run +5 min and easy runs +2 min this block.");
+          " — long run +5 min, easy +2 min.");
       } else if (cmp.runPct != null && cmp.runPct <= -5) {
         adj.longRunDeltaMin = -5;
         adj.easyRunDeltaMin = -2;
         parts.push("12-minute run " + signed(cmp.runDeltaKm, " km") +
           " (" + signed(cmp.runPct, "%") + ") since " +
           formatDate(cmp.previous.date) +
-          " — progression held: long run -5 min and easy runs -2 min while you rebuild. Sleep, fuel, and soreness are the usual suspects.");
+          " — progression held: long -5 min, easy -2 min. Check sleep, fuel, soreness.");
       } else if (cmp.runPct != null) {
         parts.push("12-minute run " + signed(cmp.runDeltaKm, " km") +
-          " (" + signed(cmp.runPct, "%") + ") — holding run progression steady this block.");
+          " (" + signed(cmp.runPct, "%") + ") — holding progression steady.");
       }
       if (cmp.calfDelta != null && cmp.calfDelta !== 0) {
         parts.push("Calf raises " + signed(cmp.calfDelta, " reps") +
@@ -1808,7 +1849,7 @@
       }
       if ((cmp.calfPct != null && cmp.calfPct <= -10) ||
           (cmp.wallPct != null && cmp.wallPct <= -10)) {
-        parts.push("Strength benchmarks dipped, so tendon targets follow the latest test rather than pushing through.");
+        parts.push("Strength dipped — tendon targets follow the latest test.");
       }
     }
     var noteDate = noteForIso || beforeIso;
@@ -1816,6 +1857,7 @@
         diffDays(latest.date, noteDate) >= 0 &&
         diffDays(latest.date, noteDate) <= 28) {
       adj.note = "Benchmark update: " + parts.join(" ");
+      adj.shortNote = "Benchmark update — plan tuned from your test.";
     }
     return adj;
   }
@@ -1944,9 +1986,11 @@
       xp: built.xp,
       exercises: built.exercises,
       adaptationNote: null,
+      adaptationShort: null,
       adaptationLabel: null,
       adaptationType: null,
       benchmarkNote: benchmark ? benchmark.note : null,
+      benchmarkShort: benchmark ? benchmark.shortNote : null,
       benchmarkLabel: benchmark && benchmark.note
         ? benchmark.label : null
     };
@@ -1955,36 +1999,38 @@
 
     if (deload && !isTest) {
       scaleSession(session, 0.7);
-      session.why += " This is a deload cycle (every fourth cycle), so volume is reduced while adaptation catches up.";
+      session.why += " Deload cycle: volume reduced while adaptation catches up.";
     } else if (deload && isTest) {
       /* Benchmarks are never deload-scaled: same test every time,
        * or the numbers stop being comparable. */
-      session.why += " It sits in deload cycle on purpose — you test fresh, and the rest of the cycle stays light.";
+      session.why += " In deload on purpose — you test fresh.";
     }
 
     if (options.adapt) {
       var adaptation = adaptationForPending(state, sessionIndex, todayIso);
       if (adaptation.type !== "none") {
         session.adaptationNote = adaptation.note;
+        session.adaptationShort = adaptation.shortNote || null;
         session.adaptationLabel = adaptation.label;
         session.adaptationType = adaptation.type;
         if (isTest) {
           /* The test is never swapped away or scaled: it stays
            * pending until completed, so rest first if needed and
            * test fresh. Comparability is the point. */
+          session.adaptationShort = adaptation.type === "recover"
+            ? "Rest until fresh — Test Day waits for you."
+            : "Controlled effort — brisk, not maximal.";
           session.adaptationNote = adaptation.type === "recover"
-            ? "Your last completed session asked for recovery, so " +
-              "rest until you feel fresh — this Test Day stays " +
-              "pending and waits for you. Test controlled, not maximal."
+            ? "Last session asked for recovery: rest until fresh. " +
+              "This Test Day stays pending. Test controlled, not maximal."
             : adaptation.returning
-              ? "Welcome back. This Test Day stayed pending while " +
-                "you were away; warm up well and keep the effort " +
-                "controlled and repeatable, not maximal."
+              ? "Welcome back — warm up well, effort controlled " +
+                "and repeatable, not maximal."
               : adaptation.type === "trim"
-                ? "Your last completed session was demanding, so " +
-                  "keep this test effort controlled — brisk, not maximal."
-                : "You are feeling good — perfect test conditions. " +
-                  "Keep the effort controlled and repeatable, not maximal.";
+                ? "Last session was demanding — keep this test " +
+                  "controlled: brisk, not maximal."
+                : "Feeling good — perfect test conditions. " +
+                  "Controlled and repeatable, not maximal.";
         } else if (adaptation.type === "recover" && session.demanding) {
           var swap = recoverySwapSession();
           swap.sessionIndex = info.sessionIndex;
@@ -1997,17 +2043,19 @@
           swap.testDay = false;
           swap.baseline = false;
           swap.adaptationNote = adaptation.note;
+          swap.adaptationShort = adaptation.shortNote || null;
           swap.adaptationLabel = adaptation.label;
           swap.adaptationType = adaptation.type;
           swap.swappedFrom = session.title;
           swap.benchmarkNote = session.benchmarkNote;
+          swap.benchmarkShort = session.benchmarkShort;
           swap.benchmarkLabel = session.benchmarkLabel;
           return swap;
         } else if (adaptation.type === "progress" && deload) {
           /* Deload wins: feeling great does not cancel recovery. */
-          session.adaptationNote = "Your last completed session " +
-            "felt easy, but this is a deload cycle, so the lighter " +
-            "plan holds. Progression resumes next cycle.";
+          session.adaptationShort = "Deload holds — progression resumes next cycle.";
+          session.adaptationNote = "Last session felt easy, but " +
+            "deload holds. Progression resumes next cycle.";
           session.adaptationLabel = "Deload holds";
         } else {
           adaptSession(session, adaptation.type, true);
@@ -2144,14 +2192,14 @@
     var defs = [
       { id: "first", icon: "👣", name: "First Steps", desc: "Log your first session", progress: state.workouts.length, target: 1 },
       { id: "ten", icon: "🧱", name: "Ten Sessions Deep", desc: "Log 10 sessions", progress: state.workouts.length, target: 10 },
-      { id: "tendon", icon: "🛡️", name: "Tendon Guardian", desc: "Complete 5 tendon or isometric sessions", progress: countSessionsWith(state, ["tendon", "isometrics"]), target: 5 },
+      { id: "tendon", icon: "🛡️", name: "Tendon Guardian", desc: "5 tendon/isometric sessions", progress: countSessionsWith(state, ["tendon", "isometrics"]), target: 5 },
       { id: "iron", icon: "🏋️", name: "Iron Legs", desc: "Complete 5 strength sessions", progress: countSessionsWith(state, ["strength"]), target: 5 },
-      { id: "spring", icon: "⚡", name: "Spring Loaded", desc: "Complete 4 plyometric or sprint sessions", progress: countSessionsWith(state, ["plyometrics", "sprints"]), target: 4 },
-      { id: "variety", icon: "🔀", name: "Variety Pack", desc: "Train in 5 different categories", progress: Object.keys(variety).length, target: 5 },
+      { id: "spring", icon: "⚡", name: "Spring Loaded", desc: "4 plyometric/sprint sessions", progress: countSessionsWith(state, ["plyometrics", "sprints"]), target: 4 },
+      { id: "variety", icon: "🔀", name: "Variety Pack", desc: "Train in 5 categories", progress: Object.keys(variety).length, target: 5 },
       { id: "distance", icon: "🛣️", name: "Century Club", desc: "Run 100 km in total", progress: Math.floor(totalDistanceKm(state)), target: 100 },
-      { id: "streak", icon: "🔥", name: "On a Roll", desc: "Reach a 5-day logging streak", progress: longestStreak(state), target: 5 },
+      { id: "streak", icon: "🔥", name: "On a Roll", desc: "5-day logging streak", progress: longestStreak(state), target: 5 },
       { id: "data", icon: "📈", name: "Data Driven", desc: "Record body weight 4 times", progress: state.body_metrics.length, target: 4 },
-      { id: "mobility", icon: "🍃", name: "Supple Leopard", desc: "Complete 5 mobility or recovery sessions", progress: countSessionsWith(state, ["mobility", "recovery"]), target: 5 }
+      { id: "mobility", icon: "🍃", name: "Supple Leopard", desc: "5 mobility/recovery sessions", progress: countSessionsWith(state, ["mobility", "recovery"]), target: 5 }
     ];
     return defs.map(function (badge) {
       badge.progress = Math.min(badge.progress, badge.target);
@@ -2536,6 +2584,19 @@
   /* Exercise guide accordion on Today: name of the open guide, kept
    * across re-renders (e.g. sync updates) so it never slams shut. */
   var openGuideName = null;
+  /* Disclosure panels the athlete opened, by panel id — preserved
+   * across re-renders (sync, save) so nothing slams shut. */
+  var openDisclosures = {};
+  function disclosureOpen(id) { return !!openDisclosures[id]; }
+  function firstRunSeen() {
+    try {
+      return global.localStorage.getItem(FIRST_RUN_KEY) === "1";
+    } catch (err) { return false; }
+  }
+  function markFirstRunSeen() {
+    try { global.localStorage.setItem(FIRST_RUN_KEY, "1"); }
+    catch (err) { /* in-session only */ }
+  }
   /* Suggested session the log form was prefilled from, if any.
    * Key + sequence index are stamped onto the workout at save time
    * — that stamp is what completes the session and advances the
@@ -2772,11 +2833,15 @@
   }
 
   function sessionMetaHtml(session) {
-    var chips = [
+    var chips = [];
+    if (session.sessionIndex) {
+      chips.push('<span class="chip">Session ' + session.sessionIndex +
+        " · Cycle " + session.cycle + "</span>");
+    }
+    chips.push(
       '<span class="chip">' + escapeHtml(categoryLabel(session.category)) + "</span>",
       '<span class="chip">' + escapeHtml(session.intensity) + "</span>",
-      '<span class="chip">' + session.durationMin + " min</span>"
-    ];
+      '<span class="chip">' + session.durationMin + " min</span>");
     if (session.distanceKm) chips.push('<span class="chip">≈ ' + session.distanceKm + " km</span>");
     chips.push('<span class="chip chip-xp">+' + session.xp + " XP</span>");
     if (session.testDay) {
@@ -2927,8 +2992,7 @@
   function skipProfileOnboarding() {
     setProfileSetupDismissed(true);
     finishProfileOnboarding(
-      "No problem — tap the pencil on your profile picture whenever " +
-      "you are ready. Sessions stay gentle until then.");
+      "Skipped — pencil on your picture when ready. Sessions stay gentle.");
   }
 
   function openProfileSheet() {
@@ -3094,6 +3158,37 @@
     $("xp-label").textContent = xpGainedLabel(level);
   }
 
+  /* Concise note: one summary line + expandable detail. */
+  function noteHtml(kind, shortText, fullText, panelId) {
+    if (!fullText) return "";
+    var cls = kind === "benchmark" ? "benchmark-note" : "adaptation-note";
+    if (!shortText || shortText === fullText) {
+      return '<p class="' + cls + '">' + escapeHtml(fullText) + "</p>";
+    }
+    return '<div class="' + cls + '"><p class="note-summary">' +
+      escapeHtml(shortText) + "</p>" +
+      disclosureHtml(panelId, "Details",
+        "<p>" + escapeHtml(fullText) + "</p>",
+        disclosureOpen(panelId)) + "</div>";
+  }
+
+  function renderFirstRun() {
+    var host = $("first-run");
+    if (!host) return;
+    if (!shouldShowFirstRun(firstRunSeen(), state.workouts.length)) {
+      host.innerHTML = "";
+      return;
+    }
+    host.innerHTML = '<article class="card first-run-card">' +
+      "<h3>How IronPulse works</h3>" + firstRunStepsHtml() +
+      '<button type="button" class="btn btn-primary" id="first-run-btn">' +
+      "Got it</button></article>";
+    $("first-run-btn").addEventListener("click", function () {
+      markFirstRunSeen();
+      host.innerHTML = "";
+    });
+  }
+
   function renderToday() {
     var session = pendingSession(state, todayIso);
     var progress = completedSessions(state);
@@ -3108,33 +3203,32 @@
         justCompleted = Number(idx);
       }
     });
+    renderFirstRun();
     var html = '<article class="card session-card">' +
-      '<p class="day-date">Session ' + session.sessionIndex +
-      " · Cycle " + session.cycle +
-      (session.deload ? " · Deload cycle" : "") + "</p>" +
       '<h3 class="session-title">' + escapeHtml(session.title) + "</h3>" +
       '<p class="session-focus">' + escapeHtml(session.focus) + "</p>" +
       sessionMetaHtml(session);
-    if (session.adaptationNote) {
-      html += '<p class="adaptation-note">' + escapeHtml(session.adaptationNote) +
-        (session.swappedFrom ? " Swapped from: " + escapeHtml(session.swappedFrom) + "." : "") + "</p>";
-    }
-    if (session.benchmarkNote) {
-      html += '<p class="benchmark-note">' +
-        escapeHtml(session.benchmarkNote) + "</p>";
-    }
-    html += "<p><strong>Why this session:</strong> " + escapeHtml(session.why) + "</p>" +
+    html += noteHtml("adaptation", session.adaptationShort,
+      session.adaptationNote
+        ? session.adaptationNote +
+          (session.swappedFrom
+            ? " Swapped from: " + session.swappedFrom + "." : "")
+        : null, "today-adaptation-detail");
+    html += noteHtml("benchmark", session.benchmarkShort,
+      session.benchmarkNote, "today-benchmark-detail");
+    html += disclosureHtml("today-why", "Why this session?",
+      "<p>" + escapeHtml(session.why) + "</p>",
+      disclosureOpen("today-why")) +
       sessionExercisesHtml(session, true) +
-      '<p class="coach-tip"><strong>Coach tip:</strong> ' + escapeHtml(session.coachTip) + "</p>";
+      '<p class="coach-tip"><strong>Coach tip:</strong> ' +
+      escapeHtml(session.coachTip) + "</p>";
     if (justCompleted != null) {
       html += '<p class="logged-banner">Session ' + justCompleted +
         " logged ✓ — Session " + session.sessionIndex +
-        " is next, whenever you are ready. It waits for you; " +
-        "skipping days never skips sessions.</p>";
+        " is next, whenever you're ready.</p>";
     } else if (loggedToday) {
-      html += '<p class="logged-banner">An extra workout is logged ' +
-        "today — Session " + session.sessionIndex +
-        " is still your next session below.</p>";
+      html += '<p class="logged-banner">Extra workout logged today — ' +
+        "Session " + session.sessionIndex + " is still next.</p>";
     }
     html += '<button type="button" class="btn btn-primary btn-wide" id="log-today-btn">Log this session</button>' +
       '<button type="button" class="log-another-btn" id="log-another-btn">Log another workout</button>';
@@ -3143,14 +3237,13 @@
     $("log-today-btn").addEventListener("click", function () {
       buildLogForm(session);
       switchView("log");
-      toast("Prefilled from Session " + session.sessionIndex +
-        " — adjust the sets to what you actually did. Saving completes it and moves you to Session " +
-        (session.sessionIndex + 1) + ".");
+      toast("Prefilled — adjust to what you did. Saving completes Session " +
+        session.sessionIndex + ".");
     });
     $("log-another-btn").addEventListener("click", function () {
       buildLogForm(null);
       switchView("log");
-      toast("Blank log — an extra workout. It earns extra XP and does not advance your plan.");
+      toast("Blank log — extra workout, plan unchanged.");
     });
 
     wireExerciseGuides();
@@ -3161,22 +3254,29 @@
     $("week-list").innerHTML = sessions.map(function (session, index) {
       return '<article class="card day-card">' +
         '<div class="day-head"><span class="day-date">' +
-        (index === 0 ? "Next up · " : "") +
-        "Session " + session.sessionIndex + " · Cycle " + session.cycle +
-        (session.deload ? " · Deload" : "") + "</span>" +
+        (index === 0 ? "Next up" : "Session " + session.sessionIndex) +
+        "</span>" +
         '<span class="chip chip-xp">+' + session.xp + " XP</span></div>" +
         "<h3>" + escapeHtml(session.title) + "</h3>" +
         '<p class="session-focus">' + escapeHtml(session.focus) + "</p>" +
         sessionMetaHtml(session) +
-        (session.adaptationNote
-          ? '<p class="adaptation-note">' + escapeHtml(session.adaptationNote) +
-            (session.swappedFrom ? " Swapped from: " + escapeHtml(session.swappedFrom) + "." : "") +
+        (session.adaptationShort || session.adaptationNote
+          ? '<p class="adaptation-note">' +
+            escapeHtml(session.adaptationShort || session.adaptationNote) +
             "</p>" : "") +
-        (session.benchmarkNote
+        (session.benchmarkShort || session.benchmarkNote
           ? '<p class="benchmark-note">' +
-            escapeHtml(session.benchmarkNote) + "</p>" : "") +
-        "<details><summary>Session details</summary>" +
+            escapeHtml(session.benchmarkShort || session.benchmarkNote) +
+            "</p>" : "") +
+        "<details><summary>Why + exercises</summary>" +
         "<p><strong>Why:</strong> " + escapeHtml(session.why) + "</p>" +
+        (session.adaptationNote && session.adaptationShort
+          ? "<p>" + escapeHtml(session.adaptationNote) +
+            (session.swappedFrom
+              ? " Swapped from: " + escapeHtml(session.swappedFrom) + "."
+              : "") + "</p>" : "") +
+        (session.benchmarkNote && session.benchmarkShort
+          ? "<p>" + escapeHtml(session.benchmarkNote) + "</p>" : "") +
         sessionExercisesHtml(session, false) +
         '<p class="coach-tip"><strong>Coach tip:</strong> ' + escapeHtml(session.coachTip) + "</p>" +
         "</details></article>";
@@ -4099,7 +4199,7 @@
     });
     if (!sorted.length) {
       $("history-list").innerHTML =
-        '<div class="empty">No workouts logged yet. Your first log earns XP and the First Steps badge.</div>';
+        '<div class="empty">No workouts yet — your first log earns XP.</div>';
       return;
     }
     $("history-list").innerHTML = sorted.map(function (entry) {
@@ -4147,7 +4247,7 @@
       .filter(function (m) { return m.bmi != null; })
       .slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
     if (!points.length) {
-      return '<div class="empty">No BMI data yet. Save your height in the profile, then log a weigh-in below.</div>';
+      return '<div class="empty">No BMI yet — add height, log a weigh-in.</div>';
     }
     var width = 640, height = 260;
     var pad = { left: 44, right: 16, top: 16, bottom: 34 };
@@ -4231,8 +4331,7 @@
 
     if (m.totalKm <= 0) {
       $("distance-chart").innerHTML =
-        '<div class="empty">No distance logged in this range yet. ' +
-        "Log a run with kilometres and your graph will grow here.</div>";
+        '<div class="empty">No distance in this range yet.</div>';
       return;
     }
 
@@ -4266,11 +4365,7 @@
         " view. Total " + m.totalKm + " km, best " + unit + " " +
         m.bestKm + " km.") + '">' + cols + "</div>" +
       '<ul class="visually-hidden">' + srList + "</ul>" +
-      '<p class="muted dist-note">' +
-      (range.bucket === "week"
-        ? "Kilometres per week, weeks starting Monday."
-        : "Kilometres per calendar month.") +
-      " Current " + unit + " highlighted in orange.</p>";
+      '<p class="muted dist-note">Orange = current ' + unit + ".</p>";
   }
 
   /* ---------- benchmarks card (Stats) ---------- */
@@ -4308,19 +4403,24 @@
     var next = nextTestSession(state);
     var nextHtml = next
       ? '<p class="muted">Next Test Day: <strong>Session ' +
-        next.sessionIndex + "</strong> (Cycle " + next.cycle + ") — " +
+        next.sessionIndex + "</strong> — " +
         (next.isNext
-          ? "your next session, whenever you are ready."
-          : "after you complete " + (next.sessionsAway - 1) +
-            " more session" + (next.sessionsAway - 1 === 1 ? "" : "s") +
-            ". It only arrives once those are done.") +
-        " Same three benchmarks, same conditions.</p>"
+          ? "your next session."
+          : "after " + (next.sessionsAway - 1) + " more session" +
+            (next.sessionsAway - 1 === 1 ? "" : "s") + ".") + "</p>"
       : "";
+    var summaryEl = $("benchmark-summary");
+    if (summaryEl) {
+      summaryEl.textContent = cmp
+        ? [cmp.latest.runKm != null ? cmp.latest.runKm + " km" : null,
+           cmp.latest.calfMin != null ? "calf " + cmp.latest.calfMin : null,
+           cmp.latest.wallSec != null ? "wall " + cmp.latest.wallSec + "s" : null]
+          .filter(Boolean).join(" · ")
+        : (next ? "Next: Session " + next.sessionIndex : "No test yet");
+    }
     if (!cmp) {
-      el.innerHTML = '<div class="empty">No Test Day logged yet. ' +
-        "Your baseline Test Day (12-minute run–walk, calf raises, " +
-        "wall sit) sets the numbers IronPulse tunes your plan from." +
-        "</div>" + nextHtml;
+      el.innerHTML = '<div class="empty">No Test Day yet — baseline ' +
+        "sets your tuning numbers.</div>" + nextHtml;
       return;
     }
     var adj = benchmarkAdjustment(state, addDays(todayIso, 1), todayIso);
@@ -4341,7 +4441,8 @@
           : " · baseline") + "</p>" +
       benchmarkTilesHtml(cmp) +
       (adj && adj.note
-        ? '<p class="benchmark-note">' + escapeHtml(adj.note) + "</p>"
+        ? noteHtml("benchmark", adj.shortNote, adj.note,
+            "stats-benchmark-detail")
         : "") +
       '<div class="benchmark-history">' + history + "</div>" +
       nextHtml;
@@ -4485,9 +4586,15 @@
     var el = $("pr-chart");
     if (!el) return;
     var pr = personalRecords(state);
+    var prSummary = $("pr-summary");
+    if (prSummary) {
+      var prCount = pr.records.length + pr.strength.length;
+      prSummary.textContent = prCount
+        ? prCount + (prCount === 1 ? " record" : " records")
+        : "No records yet";
+    }
     if (!pr.records.length && !pr.strength.length) {
-      el.innerHTML = '<div class="empty">No records yet — log a ' +
-        "session and your first personal records appear here.</div>";
+      el.innerHTML = '<div class="empty">No records yet — log a session.</div>';
       return;
     }
     var tiles = pr.records.map(function (r) {
@@ -4564,8 +4671,15 @@
     renderPersonalRecords();
 
     var mix = trainingMix(state);
+    var mixSummary = $("mix-summary");
+    if (mixSummary) {
+      mixSummary.textContent = mix.length
+        ? mix[0].label + " · " + mix[0].sessions +
+          (mix[0].sessions === 1 ? " session" : " sessions")
+        : "No sessions yet";
+    }
     if (!mix.length) {
-      $("mix-chart").innerHTML = '<div class="empty">Log a session and your training mix will appear here.</div>';
+      $("mix-chart").innerHTML = '<div class="empty">Log a session to see your mix.</div>';
     } else {
       var maxSessions = mix[0].sessions;
       $("mix-chart").innerHTML = mix.map(function (row) {
@@ -4675,27 +4789,27 @@
     var badgeNames = breakdown.unlockedBadges.map(function (b) {
       return escapeHtml(b.name) + " +" + BADGE_XP;
     }).join(", ");
-    $("rewards-summary").innerHTML =
-      '<article class="card"><h3>Level ' + level.level + " · " + escapeHtml(level.title) + "</h3>" +
-      '<p class="muted">' + escapeHtml(xpGainedLabel(level)) +
-      " · " + currentStreak(state, todayIso) + "-day streak. Recovery and mobility days earn XP too — rest is part of training.</p>" +
-      '<div class="progress-track"><div class="progress-fill" style="width:' +
-      level.percent + '%"></div></div></article>' +
-      '<article class="card xp-breakdown"><h3>XP breakdown</h3>' +
+    var xpBody =
       '<div class="xp-row"><span>Session XP</span><span>' + breakdown.sessionXp + " XP</span></div>" +
       '<div class="xp-row"><span>Badge XP' +
       (breakdown.unlockedBadges.length
-        ? " (" + breakdown.unlockedBadges.length +
-          (breakdown.unlockedBadges.length === 1 ? " badge: " : " badges: ") +
-          badgeNames + ")"
-        : " (no badges yet)") +
+        ? " (" + badgeNames + ")" : " (none yet)") +
       "</span><span>" + breakdown.badgeXp + " XP</span></div>" +
-      '<div class="xp-row xp-total"><span>' + breakdown.sessionXp + " + " +
-      breakdown.badgeXp + '</span><span>= ' + breakdown.totalXp + " XP gained</span></div>" +
-      '<p class="muted">Only completing your suggested session earns full XP. ' +
-      "Every other workout is an extra earning 25% XP, up to +" +
-      EXTRA_XP_DAILY_CAP +
-      " XP of extras per day — consistency beats farming.</p></article>";
+      '<div class="xp-row xp-total"><span>Total</span><span>' +
+      breakdown.totalXp + " XP gained</span></div>" +
+      '<p class="muted">Suggested session: full XP. Extras: 25%, ' +
+      "max +" + EXTRA_XP_DAILY_CAP + " XP/day. Rest days earn XP too.</p>";
+    $("rewards-summary").innerHTML =
+      '<article class="card"><h3>Level ' + level.level + " · " + escapeHtml(level.title) + "</h3>" +
+      '<div class="session-meta"><span class="chip chip-xp">' +
+      escapeHtml(xpGainedLabel(level)) + '</span><span class="chip">' +
+      currentStreak(state, todayIso) + "-day streak</span></div>" +
+      '<div class="progress-track"><div class="progress-fill" style="width:' +
+      level.percent + '%"></div></div></article>' +
+      '<article class="card xp-breakdown">' +
+      disclosureHtml("xp-how", "How XP works · " + breakdown.totalXp +
+        " XP gained", xpBody, disclosureOpen("xp-how")) +
+      "</article>";
 
     $("quest-list").innerHTML = weeklyQuests(state, todayIso).map(function (quest) {
       var percent = Math.round(quest.progress / quest.target * 100);
@@ -4750,6 +4864,20 @@
 
   function init() {
     loadState();
+    /* One delegated handler for every disclosure / help / card
+     * toggle, static or re-rendered. */
+    document.addEventListener("click", function (event) {
+      var btn = event.target.closest
+        ? event.target.closest("[data-disclosure-btn]") : null;
+      if (!btn) return;
+      var panel = document.getElementById(
+        btn.getAttribute("aria-controls"));
+      if (!panel) return;
+      var opening = panel.hidden;
+      panel.hidden = !opening;
+      btn.setAttribute("aria-expanded", String(opening));
+      if (panel.id) openDisclosures[panel.id] = opening;
+    });
     buildAvatarPicker();
     /* New athlete? Build-your-profile step before Today (the inline
      * hint already hid the shell pre-paint; this reconciles). */
@@ -5192,7 +5320,12 @@
     applyQuickSuggestion: applyQuickSuggestion,
     isPartialQuickName: isPartialQuickName,
     setChipLabel: setChipLabel,
-    exercisesSummaryLabel: exercisesSummaryLabel
+    exercisesSummaryLabel: exercisesSummaryLabel,
+    disclosureHtml: disclosureHtml,
+    firstRunStepsHtml: firstRunStepsHtml,
+    shouldShowFirstRun: shouldShowFirstRun,
+    FIRST_RUN_KEY: FIRST_RUN_KEY,
+    FIRST_RUN_STEPS: FIRST_RUN_STEPS
   };
 
   global.IronPulse = api;

@@ -440,6 +440,51 @@ main { max-width: 760px; margin: 0 auto; padding: 22px 16px 8px; }
   border-radius: var(--radius-panel); padding: 12px 14px; margin: 14px 0;
 }
 
+
+/* ---------- Declutter: disclosure, help, first-run ---------- */
+.view-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.view-head .view-title { margin-bottom: 14px; }
+.card-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.card-head h3 { margin: 0; flex: 0 1 auto; min-width: 0; }
+.card-summary { flex: 1 1 auto; min-width: 0; text-align: right; overflow-wrap: anywhere; }
+.help-btn, .card-toggle {
+  flex: 0 0 auto; width: 44px; height: 44px; min-height: 44px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; border: 1.5px solid var(--line-strong);
+  background: var(--chip-bg); color: var(--chip-fg);
+  font: inherit; font-weight: 850; cursor: pointer; padding: 0;
+}
+.help-panel {
+  background: var(--card-soft); border: 1px solid var(--line);
+  border-radius: var(--radius-panel); padding: 6px 16px; margin: 0 0 16px;
+  font-size: 0.93rem;
+}
+.help-panel code, .quick-examples code, .first-run-steps code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.88em; background: var(--chip-bg); color: var(--chip-fg);
+  border-radius: 6px; padding: 1px 6px; overflow-wrap: anywhere;
+}
+.help-list { margin: 10px 0; padding-left: 18px; }
+.help-list li { margin: 5px 0; overflow-wrap: anywhere; }
+.disclosure { margin: 10px 0; }
+.disclosure-btn {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 44px;
+  background: none; border: 0; padding: 6px 2px; cursor: pointer;
+  font: inherit; font-weight: 800; color: var(--navy); text-align: left;
+}
+.disclosure-chevron { display: inline-block; transition: transform var(--motion-fast) var(--ease-out); }
+[aria-expanded="true"] .disclosure-chevron { transform: rotate(180deg); }
+.disclosure-panel { margin: 2px 0 8px; }
+.disclosure-panel > p { margin: 6px 0; }
+.note-summary { margin: 12px 0 0; font-weight: 700; }
+.note-summary .disclosure-btn { min-height: 44px; }
+.first-run-card { border-top: 4px solid var(--pulse); }
+.first-run-steps { margin: 8px 0; padding-left: 22px; }
+.first-run-steps li { margin: 7px 0; overflow-wrap: anywhere; }
+.quick-examples { margin-top: 8px; line-height: 1.9; }
+.collapsible-card .card-head { min-height: 44px; }
+details summary { min-height: 44px; }
+
 /* ---------- Week ---------- */
 .day-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
 .day-date {

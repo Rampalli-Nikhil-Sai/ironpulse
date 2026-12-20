@@ -284,6 +284,24 @@ inside their cards on iOS/Android (`min-width: 0`, shrinkable grid
 tracks, 16px inputs). The hero eyebrow "MARATHON TRAINING
 COMPANION" sits on its own full-width line so it never wraps on
 mobile.
+
+## Declutter: progressive disclosure
+
+Text is folded, not removed. Session meta is chips (Session N ·
+Cycle C, category, effort, minutes, XP); "Why this session?" is a
+disclosure (`aria-expanded`, open state preserved across re-renders);
+adaptation/benchmark notes show a one-line summary with expandable
+detail; the coach tip is one line. Stats detail cards (Benchmarks,
+Personal records, Training mix) collapse behind headline summaries;
+Rewards folds the breakdown into "How XP works · N XP gained".
+Copy is halved throughout — Quick Entry shows two example lines,
+with full format help behind a 44px `?` button (same pattern reopens
+"How IronPulse works" on Today). New athletes with no logs see a
+one-time 3-step first-run card after profile onboarding ("Got it"
+stores device-local `ironpulse.firstRunSeen`, never synced; athletes
+with workouts on record never see it). Safety copy (stop-if-it-hurts,
+medical disclaimer) stays visible and unshortened in substance.
+
 ## Sources
 
 Brand design analyses (third-party measurements of public surfaces):
