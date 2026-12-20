@@ -1642,6 +1642,13 @@
     $("custom-category").innerHTML = categoryOptionsHtml("strength");
     buildLogForm(null);
     renderAll();
+    /* First render done: let the loading splash fade (it enforces its own
+       minimum display and an independent fallback if this never runs). */
+    try {
+      if (typeof global.__ironpulseSplashReady === "function") {
+        global.__ironpulseSplashReady();
+      }
+    } catch (e) { /* splash fallback timer still removes it */ }
 
     document.querySelectorAll(".nav-btn").forEach(function (btn) {
       btn.addEventListener("click", function () {

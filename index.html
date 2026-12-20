@@ -13,9 +13,118 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon.svg">
+<style>
+/* Critical splash styles: inline so the loader paints before css/styles.css
+   arrives. Keep in sync with the splash markup at the top of <body>. */
+html{background:#14264c}
+body{background:#14264c}
+#ip-splash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;color:#fff;background:radial-gradient(circle at 50% 32%,rgba(242,98,46,.28),transparent 46%),linear-gradient(160deg,#14264c 0%,#1d3a73 62%,#274b8f 100%);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;transition:opacity .45s ease;cursor:pointer}
+#ip-splash.is-done{opacity:0;pointer-events:none}
+.ip-splash-brand{font-size:clamp(2rem,9vw,3.2rem);font-weight:900;letter-spacing:.14em;line-height:1}
+.ip-splash-brand span{color:#f2622e}
+.ip-splash-pulse{width:min(320px,78vw);height:64px}
+.ip-splash-pulse path{fill:none;stroke:#f2622e;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:340;stroke-dashoffset:340;animation:ip-pulse-draw 1.5s ease-in-out infinite;filter:drop-shadow(0 0 8px rgba(242,98,46,.65))}
+@keyframes ip-pulse-draw{0%{stroke-dashoffset:340}55%{stroke-dashoffset:0}100%{stroke-dashoffset:-340}}
+.ip-splash-greeting{margin:0;font-size:1rem;font-weight:700;letter-spacing:.06em;color:#ffc9a8;min-height:1.2em}
+.ip-splash-slogan{margin:0;max-width:26rem;font-size:clamp(1.05rem,4.6vw,1.35rem);font-weight:600;line-height:1.4;animation:ip-slogan-in .7s ease both}
+@keyframes ip-slogan-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.ip-splash-bar{width:min(220px,60vw);height:6px;border-radius:999px;background:rgba(255,255,255,.18);overflow:hidden}
+.ip-splash-bar i{display:block;height:100%;width:42%;border-radius:999px;background:linear-gradient(90deg,#f2622e,#e9a13b);animation:ip-bar-slide 1.1s ease-in-out infinite}
+@keyframes ip-bar-slide{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
+.ip-splash-hint{margin:0;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;opacity:.65}
+@media (prefers-reduced-motion:reduce){
+#ip-splash{transition:opacity .15s ease}
+.ip-splash-pulse path,.ip-splash-slogan,.ip-splash-bar i{animation:none}
+.ip-splash-pulse path{stroke-dashoffset:0}
+.ip-splash-bar i{width:100%}
+}
+</style>
 <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
+<div id="ip-splash" role="status" aria-label="IronPulse is loading" title="Tap to skip">
+  <div class="ip-splash-brand" aria-hidden="true">IRON<span>PULSE</span></div>
+  <svg class="ip-splash-pulse" viewBox="0 0 320 64" aria-hidden="true" focusable="false"><path d="M4 34 H86 L104 34 L118 12 L136 54 L150 34 H214 L228 20 L242 44 L254 34 H316"/></svg>
+  <p class="ip-splash-greeting" id="ip-splash-greeting"></p>
+  <p class="ip-splash-slogan" id="ip-splash-slogan">Strong tendons. Steady miles. Unbreakable you.</p>
+  <div class="ip-splash-bar" aria-hidden="true"><i></i></div>
+  <p class="ip-splash-hint">Loading your training</p>
+</div>
+<noscript><style>#ip-splash{display:none}</style></noscript>
+<script>
+(function () {
+  "use strict";
+  var SLOGANS = [
+    "Strong tendons. Steady miles. Unbreakable you.",
+    "Run easy today. Race strong tomorrow.",
+    "Discipline is choosing the long run over the snooze button.",
+    "Small miles, stacked daily, become a marathon.",
+    "Train the tendons. Trust the process. Finish smiling.",
+    "You do not need to be fast. You need to be consistent.",
+    "Every easy kilometre is a deposit in race-day fitness.",
+    "Strong legs are built on patient days.",
+    "Show up tired, leave proud — gently does it.",
+    "The finish line rewards those who recover well."
+  ];
+  var splash = document.getElementById("ip-splash");
+  if (!splash) return;
+  var started = Date.now();
+  var reduced = false;
+  try {
+    reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch (e) { /* keep animation */ }
+  var MIN_MS = reduced ? 350 : 1050;   /* let the slogan register */
+  var MAX_MS = 2500;                   /* never trap the athlete */
+  var finished = false;
+  var timers = [];
+
+  function pickSlogan(randomValue) {
+    var r = typeof randomValue === "number" ? randomValue : Math.random();
+    var idx = Math.floor(r * SLOGANS.length);
+    if (idx < 0) idx = 0;
+    if (idx >= SLOGANS.length) idx = SLOGANS.length - 1;
+    return SLOGANS[idx];
+  }
+
+  try {
+    var sloganEl = document.getElementById("ip-splash-slogan");
+    if (sloganEl) sloganEl.textContent = pickSlogan();
+    /* Personalise from the saved profile, defensively: local data may be
+       absent, corrupt, or from an older version. textContent only. */
+    var raw = window.localStorage.getItem("ironpulse.v1");
+    var saved = raw ? JSON.parse(raw) : null;
+    var name = saved && saved.profile && saved.profile.name;
+    if (typeof name === "string" && name.trim()) {
+      var greet = document.getElementById("ip-splash-greeting");
+      if (greet) greet.textContent = "Let's go, " + name.trim().slice(0, 40) + ".";
+    }
+  } catch (e) { /* slogan/greeting are decoration; never block loading */ }
+
+  function dismiss() {
+    if (finished) return;
+    finished = true;
+    timers.forEach(clearTimeout);
+    splash.classList.add("is-done");
+    splash.setAttribute("aria-hidden", "true");
+    setTimeout(function () {
+      if (splash.parentNode) splash.parentNode.removeChild(splash);
+    }, reduced ? 180 : 500);
+  }
+
+  /* App signals readiness after first render; splash still honours MIN_MS. */
+  window.__ironpulseSplashReady = function () {
+    var wait = Math.max(0, MIN_MS - (Date.now() - started));
+    timers.push(setTimeout(dismiss, wait));
+  };
+  /* Independent fallback: fires even if app.js or Firebase fails/offline. */
+  timers.push(setTimeout(dismiss, MAX_MS));
+  /* Tap/click to skip. */
+  splash.addEventListener("click", dismiss);
+  /* Exposed for tests only. */
+  window.__ironpulseSplash = { slogans: SLOGANS, pickSlogan: pickSlogan,
+    dismiss: dismiss, minMs: MIN_MS, maxMs: MAX_MS };
+})();
+</script>
 <header class="bib" aria-label="IronPulse summary">
   <div class="bib-top">
     <span class="bib-brand">IRONPULSE</span>
