@@ -101,7 +101,10 @@ Adopted:
   chrome (Nike, On). Orange-on-white text fails AA, so orange fills
   are graphic/large only and `--pulse-deep` is the text-safe accent.
 - Flat cards, hairline borders, one soft shadow (adidas, Strava, On).
-- Warm off-white canvas instead of clinical white (Strava).
+- Pale blue-grey canvas in light mode; deep ink-navy ambience with a
+  soft blue glow in dark mode and the header/rings zone
+  (Noise-inspired theme, 2026-12-20; original adaptation, no copied
+  assets or trade dress).
 - Dark mode via `prefers-color-scheme` tokens (Strava, Nike Run Club):
   the same system inverted, header and splash stay navy in both.
 - Motion 150–320ms, ease-out entrances, transform/opacity only,
@@ -113,9 +116,8 @@ Rejected:
 - Pure-black canvas everywhere — dramatic, but IronPulse is a daily
   coaching tool read in daylight; light-first with a true dark mode
   serves more athletes.
-- External display fonts — offline PWA reliability beats a custom
-  face; weight, tracking, and case create the condensed athletic feel
-  from the system stack.
+- External (CDN) fonts — offline PWA reliability beats a custom face
+  fetched at runtime. Inter is therefore self-hosted (see Typography).
 - Sharp 2–3px corners (PUMA/adidas retail) — IronPulse is a friendly
   companion, not a storefront; 16–20px card radius with pill actions
   keeps warmth without softness.
@@ -128,29 +130,33 @@ Rejected:
 | `--navy` | `#0e2242` | Headings, links, primary button | White on it: 15.84:1 |
 | `--pulse` | `#f2622e` | Energy accent, graphic/large only | On ink-navy: 5.19:1; on white 3.20:1 (never body text) |
 | `--pulse-deep` | `#a3330e` | Accent as text on light | On white: 6.91:1; on `--pulse-soft`: 5.20:1; on `--paper`: 5.44:1 |
-| `--paper` | `#e8e4d8` | Canvas (deeper warm stone) | `--ink` on it: 14.52:1 |
-| `--card` | `#ffffff` | Card surface | `--ink` on it: 18.45:1 |
-| `--ink` | `#0d1420` | Body text | See above |
-| `--ink-soft` | `#3d4757` | Secondary text | On white: 9.39:1; on paper: 7.38:1 |
+| `--paper` | `#e9eef6` | Canvas (pale blue-grey) | `--ink` on it: 15.30:1 |
+| `--card` | `#ffffff` | Card surface | `--ink` on it: 17.82:1 |
+| `--ink` | `#0a1730` | Body text (deep navy) | See above |
+| `--ink-soft` | `#3d4c66` | Secondary text | On white: 8.66:1; on paper: 7.44:1 |
+| `--violet-deep` | `#5527ad` | Progress / test text | On `--violet-soft` `#e7defc`: 7.13:1 |
+| `--info` | `#1759c9` | Blue info / active nav | On white: 6.35:1; on `--info-soft`: 5.13:1 |
 | `--success` | `#0b6b4f` | Done / healthy / recovery | On white: 6.50:1; on soft `#cfe8dc`: 5.02:1 |
 | `--gold-deep` | `#8a5a00` | Rewards text | On `--gold-soft` `#fdeec4`: 5.14:1 |
 | `--danger` | `#b3261e` | Errors, delete | On `--danger-soft` `#f8d7d3`: 4.87:1 |
 
-Dark scheme (`prefers-color-scheme: dark`): canvas `#0b1220`, card
-`#131c2e`, ink `#f2f5fa` (15.58:1 on card), secondary `#a8b3c5`
-(8.04:1), accent text `#ffb08a` (9.59:1), success `#4cc79a` on
-`#123128` (6.65:1), primary button inverts to white with ink-navy
-text (16.62:1). Hero and splash remain navy in both schemes.
+Dark scheme (`prefers-color-scheme: dark`): deep ink-navy canvas
+`#060d1d`, charcoal-navy card `#101a2e`, ink `#eef3fb` (15.59:1 on
+card), secondary `#a9b8d0` (8.65:1), accent text `#ffb08a`,
+violet text `#c9b3ff` on `#241a44` (8.71:1), info `#7fb0ff` on
+`#12294f` (6.56:1), success `#4cc79a` (8.22:1 on card), primary
+button inverts to white with ink-navy text (16.62:1). Header and
+splash carry the navy gradient + blue glow in both schemes; accent
+semantics are consistent: green readiness/good, pulse orange
+effort, violet progress/test, blue info.
 
-Light-mode deepening (2026-12-20, user feedback: dark mode great,
-light mode "too pale / washed out"): canvas deepened from `#f7f5f0`
-to warm stone `#e8e4d8` so white cards lift clear of it; hairlines
-(`--line #cfc8b4`, `--line-strong #a89e83`), chip tint (`#d9e2f2`),
-track (`#d8d2bf`), and semantic tints all deepened a step; shadows
-strengthened; headings take `--navy` in light scheme; primary button
-keeps its AA-safe navy pill and gains a pulse-orange bottom edge;
-inputs sit on `#f7f4ec` against white cards. Dark scheme tokens are
-unchanged. All ratios above recomputed after the change.
+Noise-inspired theme (2026-12-20, after studying NoiseFit
+screenshots): light canvas moved from warm stone to pale blue-grey
+`#e9eef6` with white cards and navy text; dark canvas deepened to
+`#060d1d` with charcoal-navy cards; a soft blue glow (`--glow`)
+washes the header/rings zone and page top; ring centres sit on a
+disc (`--ring-disc`). Ambience is rationed to those zones — cards
+stay flat. All ratios above recomputed after the change.
 
 Rule: every text/background pair in the system meets WCAG AA
 (≥4.5:1 body, ≥3:1 large). `--pulse` at full strength is for fills,
@@ -158,9 +164,17 @@ rings, borders, and large display only.
 
 ## Typography
 
-System stack only (offline-first):
-`-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica
-Neue", Arial, sans-serif`.
+Inter first, system stack fallback:
+`"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+"Helvetica Neue", Arial, sans-serif`.
+
+Inter (latin subset, weights 400/500/600/700, ~24 KB per weight) is
+self-hosted in `css/fonts.css` as base64 woff2 `@font-face` data
+URIs with `font-display: swap`, precached by the service worker so
+it works fully offline. Data URIs rather than binary `.woff2` files
+because the GitHub snapshot push path carries UTF-8 text only.
+Licensed under the SIL Open Font License 1.1; full text in
+`fonts/OFL.txt`.
 
 Spacing/typography foundation pass (2026-12-20, lesson from studying
 the NoiseFit app): whitespace does the decluttering and hierarchy is
