@@ -28,9 +28,11 @@
   **built, awaiting activation.** Google + email/password sign-in and
   per-user Firestore sync (`users/{uid}`, owner-only rules) ship in the
   app and switch on when the owner adds the Firebase config — see
-  [firebase-setup.md](firebase-setup.md). Free Spark plan first; Blaze
-  with budget alerts, App Check, email verification, account deletion,
-  and a privacy policy before any public launch.
+  [firebase-setup.md](firebase-setup.md). Email verification is built
+  in: new email/password accounts must tap the verification link
+  before sync starts (enforced in the app and in Firestore rules).
+  Free Spark plan first; Blaze with budget alerts, App Check, account
+  deletion, and a privacy policy before any public launch.
 - Wearable/health-platform import (e.g. Apple Health) to pre-fill runs, sleep, and weight.
 - Only consider social features once the solo experience is excellent.
 

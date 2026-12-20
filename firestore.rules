@@ -3,10 +3,13 @@ rules_version = '2';
 // IronPulse production rules.
 //
 // Security model: every athlete owns exactly one document,
-// users/{uid}, holding their whole app state. A signed-in user may read
-// and write ONLY their own document. Nobody — signed in or not — can
-// read, list, or modify anyone else's data, and every other path in the
-// database is denied by default.
+// users/{uid}, holding their whole app state. A signed-in user with a
+// VERIFIED email address may read and write ONLY their own document.
+// Unverified accounts (e.g. a fresh email/password sign-up that has not
+// tapped the verification link yet) get no database access at all —
+// the app stays local-only for them. Nobody can read, list, or modify
+// anyone else's data, and every other path in the database is denied
+// by default.
 //
 // Paste this into Firebase console -> Firestore Database -> Rules ->
 // Publish. See docs/firebase-setup.md.
@@ -15,6 +18,15 @@ service cloud.firestore {
 
     function isOwner(userId) {
       return request.auth != null && request.auth.uid == userId;
+    }
+
+    // Email verification gate, enforced server-side as well as in the
+    // app: the ID token must carry email_verified == true. Google
+    // sign-in accounts normally satisfy this automatically; email/
+    // password accounts satisfy it after tapping the verification link.
+    function isVerifiedOwner(userId) {
+      return isOwner(userId)
+        && request.auth.token.email_verified == true;
     }
 
     // The only document shape the app writes:
@@ -45,11 +57,12 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow get: if isOwner(userId);
+      allow get: if isVerifiedOwner(userId);
       // No listing/querying of the users collection, ever.
       allow list: if false;
-      allow create, update: if isOwner(userId) && isValidSyncDocument();
-      allow delete: if isOwner(userId);
+      allow create, update: if isVerifiedOwner(userId)
+                              && isValidSyncDocument();
+      allow delete: if isVerifiedOwner(userId);
     }
 
     // Deny everything else.

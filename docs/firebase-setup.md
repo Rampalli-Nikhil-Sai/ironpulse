@@ -9,6 +9,9 @@ pasting one config object.
 ## What you get
 
 - Sign in with Google or email/password, with password-reset emails.
+  New email/password accounts get a **verification link** by email;
+  cloud sync stays off (app fully local-only) until the link is tapped.
+  Google accounts are normally verified already.
 - Each athlete's data (profile, workouts, custom exercises, weigh-ins)
   syncs automatically between their phone, tablet, and computer.
 - Data stays available offline (browser storage + Firestore cache) and
@@ -56,7 +59,29 @@ pasting one config object.
 
 Without the authorized domain, Google sign-in on the live site fails
 with an "unauthorized domain" error; the app surfaces that message
-plainly if it happens.
+plainly if it happens. The authorized domain also matters for email
+verification: the verification email's link returns the athlete to the
+app, and Firebase only allows return URLs on authorized domains. (If
+the domain is missing, the app still sends the verification email,
+just without the custom return link.)
+
+### Email verification behaviour
+
+- Creating an email/password account immediately sends a verification
+  email. The Account card then shows "Verify your email to switch on
+  sync", with **Resend verification email** and **I've verified —
+  check again** buttons. Returning to the app tab/window also
+  re-checks automatically.
+- Until verified, nothing is uploaded, downloaded, or listened to —
+  the app works fully local-only, and signing out still keeps local
+  data on the device. The Firestore rules enforce the same gate
+  server-side (`email_verified` must be true), so even a tampered
+  client cannot sync from an unverified account.
+- No OTP is involved, and verification emails are free on Spark.
+- To customise the email, go to Authentication → **Templates** →
+  **Email address verification**: you can edit the sender name,
+  subject, and message. Keep the `%LINK%` placeholder in the body.
+  The same Templates area holds the password-reset email.
 
 ## Step 4 — Create the Firestore database
 
@@ -76,8 +101,10 @@ plainly if it happens.
 The rules enforce the whole security model:
 
 - Each user owns one document, `users/{uid}`.
-- Only that user (`request.auth.uid == uid`) may get, create, update,
-  or delete it. Listing the `users` collection is denied outright.
+- Only that user (`request.auth.uid == uid`) **with a verified email
+  address** (`request.auth.token.email_verified == true`) may get,
+  create, update, or delete it. Unverified accounts get no database
+  access at all. Listing the `users` collection is denied outright.
 - Writes must match the app's document shape
   (`schemaVersion`, `updatedAt`, `deviceId`, `state`) — the database
   cannot be abused as free arbitrary storage.
@@ -85,7 +112,9 @@ The rules enforce the whole security model:
 
 You can sanity-check in the console's Rules Playground: simulate a
 `get` on `/users/someone-else` while authenticated as another user —
-it must deny.
+it must deny. Also simulate a `get` on your own `/users/<uid>` with
+`email_verified` set to false in the simulated token — that must deny
+too, and allow once it is true.
 
 ## Step 6 — Verify
 
@@ -93,7 +122,10 @@ it must deny.
 2. Open the live app → Today tab → **Account & sync** should now offer
    Google and email sign-in instead of "not set up yet".
 3. Sign in, log a session, then open the app on another device/browser,
-   sign in with the same account, and watch the data arrive.
+   sign in with the same account, and watch the data arrive. Also test
+   the email path once: create an email/password account, confirm the
+   verification email arrives, confirm the app stays local-only until
+   you tap the link, then tap it and watch sync switch on.
 4. In the Firebase console → Firestore → Data, you should see
    `users/<your-uid>` with your state. Sign in as a second account and
    confirm it gets its own separate document.
@@ -135,8 +167,9 @@ the same account simultaneously.
   the Firebase console usage tab.
 - **App Check** (reCAPTCHA / Play Integrity) to ensure only your real
   app talks to the project — worth adding before promoting publicly.
-- **Email verification** and stronger password policy in Authentication
-  settings when strangers start signing up.
+- **Stronger password policy** in Authentication settings when
+  strangers start signing up. (Email verification is already built in:
+  sync is gated on it in both the app and the Firestore rules.)
 - **Account deletion + privacy policy**: before a public launch, add a
   "delete my account and data" flow (delete `users/{uid}`, then the
   Auth user) and publish a short privacy policy. Health-adjacent data

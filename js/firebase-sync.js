@@ -12,6 +12,10 @@
  *    overwrites local data, the local copy is stashed in localStorage as
  *    ironpulse-backup-<timestamp> so nothing is silently lost.
  *  - Signing out never deletes data from the device.
+ *  - Cloud sync is gated on a verified email address: email/password
+ *    sign-up sends a verification link, and until it is tapped the app
+ *    stays fully local-only (no Firestore reads, writes, or listeners).
+ *    Firestore rules enforce the same gate server-side.
  *
  * With no config (the default), nothing here touches the network and the
  * Account card simply explains that cloud sync is not set up yet.
@@ -77,6 +81,20 @@ export function decideSync(localState, remote) {
   return { action: "none", backup: false, reason: "same-timestamp" };
 }
 
+/*
+ * The verification gate, applied uniformly to every provider: Google
+ * accounts normally arrive with emailVerified already true, while a
+ * fresh email/password account starts unverified until the link in the
+ * verification email is tapped. Only a verified user may sync.
+ */
+export function verificationGate(user) {
+  if (!user) return { state: "signed-out", canSync: false };
+  if (user.emailVerified === true) {
+    return { state: "verified", canSync: true };
+  }
+  return { state: "unverified", canSync: false };
+}
+
 export function friendlyAuthError(err) {
   const code = (err && err.code) || "";
   const messages = {
@@ -99,7 +117,19 @@ export function friendlyAuthError(err) {
     "auth/cancelled-popup-request": "Sign-in was interrupted. Try again.",
     "auth/unauthorized-domain":
       "This website domain is not authorised in the Firebase project yet " +
-      "(Authentication → Settings → Authorized domains)."
+      "(Authentication → Settings → Authorized domains).",
+    "auth/unauthorized-continue-uri":
+      "The verification link could not be sent because this website " +
+      "domain is not authorised in the Firebase project yet " +
+      "(Authentication → Settings → Authorized domains).",
+    "auth/invalid-continue-uri":
+      "The verification link could not be sent. Please try resending it.",
+    "auth/missing-continue-uri":
+      "The verification link could not be sent. Please try resending it.",
+    "auth/user-token-expired":
+      "Your sign-in session has expired — sign in again to continue.",
+    "auth/requires-recent-login":
+      "Please sign out and sign in again, then retry."
   };
   return messages[code] ||
     "Something went wrong signing in. Please try again." +
@@ -121,6 +151,8 @@ let status = { kind: "local", text: "Local only — data stays in this browser" 
 let authError = "";
 let authNotice = "";
 let busy = false;
+let syncStartedForUid = null;
+let lastVerificationCheckAt = 0;
 
 function deviceId() {
   try {
@@ -154,6 +186,9 @@ function setStatus(kind, text) {
 function statusLine() {
   if (!configReady()) return "Cloud sync not set up yet";
   if (!currentUser) return "Not signed in — data stays in this browser";
+  if (!verificationGate(currentUser).canSync) {
+    return "Verify your email to switch on sync";
+  }
   if (status.kind === "synced" && lastSyncedAt) {
     return "Synced · " + lastSyncedAt.toLocaleTimeString("en-GB",
       { hour: "2-digit", minute: "2-digit" });
@@ -195,6 +230,37 @@ function renderAccount() {
     const who = currentUser.displayName
       ? escapeHtml(currentUser.displayName) + " · " + escapeHtml(currentUser.email || "")
       : escapeHtml(currentUser.email || "Signed in");
+    if (!verificationGate(currentUser).canSync) {
+      body.innerHTML =
+        '<p class="account-who">✓ Signed in as <strong>' + who + "</strong></p>" +
+        '<p class="sync-status">✉ Verify your email to switch on sync</p>' +
+        "<p class=\"muted\">We sent a verification link to <strong>" +
+        escapeHtml(currentUser.email || "your email address") +
+        "</strong>. Tap the link in that email (check spam/junk too), " +
+        "then come back here — cloud sync switches on and your data " +
+        "starts following you across devices. Until then IronPulse " +
+        "keeps working fully on this device, and nothing is uploaded." +
+        "</p>" +
+        errorHtml + noticeHtml +
+        '<div class="button-row">' +
+        '<button type="button" class="btn btn-primary" ' +
+        'id="check-verification-btn"' + (busy ? " disabled" : "") +
+        ">I\u2019ve verified — check again</button>" +
+        '<button type="button" class="btn btn-ghost" ' +
+        'id="resend-verification-btn"' + (busy ? " disabled" : "") +
+        ">Resend verification email</button>" +
+        '<button type="button" class="btn btn-ghost" id="sign-out-btn"' +
+        (busy ? " disabled" : "") + ">Sign out</button></div>" +
+        "<p class=\"muted\">Signing out keeps a copy of your data on " +
+        "this device — it does not delete anything.</p>";
+      document.getElementById("check-verification-btn")
+        .addEventListener("click", () => { void checkVerification(true); });
+      document.getElementById("resend-verification-btn")
+        .addEventListener("click", () => { void resendVerification(); });
+      document.getElementById("sign-out-btn")
+        .addEventListener("click", signOutUser);
+      return;
+    }
     body.innerHTML =
       '<p class="account-who">✓ Signed in as <strong>' + who + "</strong></p>" +
       '<p class="sync-status">☁ ' + escapeHtml(statusLine()) + "</p>" +
@@ -217,7 +283,8 @@ function renderAccount() {
   body.innerHTML =
     '<p class="muted">Sign in to keep your training data safe across ' +
     "devices. Your data is private to your account — only you can read " +
-    "or change it.</p>" +
+    "or change it. New email accounts get a verification link by " +
+    "email; sync switches on once you tap it.</p>" +
     errorHtml + noticeHtml +
     '<button type="button" class="btn btn-google btn-wide" id="google-signin-btn"' +
     (busy ? " disabled" : "") + ">Continue with Google</button>" +
@@ -287,6 +354,90 @@ async function signInWithGoogle() {
   }
 }
 
+async function sendVerificationEmail(user) {
+  const settings = {
+    url: window.location.origin + window.location.pathname,
+    handleCodeInApp: false
+  };
+  try {
+    await fb.authMod.sendEmailVerification(user, settings);
+  } catch (err) {
+    const code = (err && err.code) || "";
+    if (code === "auth/unauthorized-continue-uri" ||
+        code === "auth/invalid-continue-uri" ||
+        code === "auth/missing-continue-uri") {
+      /* Domain not authorised for the return link yet: still send the
+       * verification email, just without the custom return URL. */
+      await fb.authMod.sendEmailVerification(user);
+      return;
+    }
+    throw err;
+  }
+}
+
+async function resendVerification() {
+  if (!fb || !currentUser || busy) return;
+  authError = ""; authNotice = ""; setBusy(true);
+  try {
+    await sendVerificationEmail(currentUser);
+    authNotice = "Verification email sent to " +
+      (currentUser.email || "your inbox") +
+      " — tap the link in it (check spam/junk too), then check again here.";
+  } catch (err) {
+    authError = (err && err.code) === "auth/too-many-requests"
+      ? "Too many verification emails requested. Wait a few minutes, " +
+        "then try resending — and check spam/junk for the earlier ones."
+      : friendlyAuthError(err);
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function startSyncIfVerified() {
+  if (!currentUser || !verificationGate(currentUser).canSync) return false;
+  if (syncStartedForUid === currentUser.uid) {
+    renderAccount();
+    return true;
+  }
+  syncStartedForUid = currentUser.uid;
+  renderAccount();
+  await initialSync();
+  return true;
+}
+
+/*
+ * Re-read the account from Firebase so a verification tapped in the
+ * inbox (often on another device) is picked up, force-refresh the ID
+ * token so Firestore rules see email_verified, and start syncing.
+ */
+async function checkVerification(manual) {
+  if (!fb || !currentUser || busy) return;
+  if (verificationGate(currentUser).canSync) {
+    await startSyncIfVerified();
+    return;
+  }
+  if (manual) { authError = ""; authNotice = ""; setBusy(true); }
+  try {
+    await currentUser.reload();
+    await currentUser.getIdToken(true);
+    if (verificationGate(currentUser).canSync) {
+      authNotice = "Email verified — cloud sync is on.";
+      if (app()) app().toast("Email verified — your data will now sync.");
+      await startSyncIfVerified();
+    } else if (manual) {
+      authNotice = "Not verified yet. Tap the link in the email we sent " +
+        "to " + (currentUser.email || "your inbox") +
+        " (check spam/junk), then check again.";
+    }
+  } catch (err) {
+    if (manual) authError = friendlyAuthError(err);
+    else console.warn("IronPulse verification re-check failed", err);
+  } finally {
+    if (manual) setBusy(false);
+    else renderAccount();
+  }
+}
+
 async function emailAuth(createAccount) {
   if (!fb || busy) return;
   const email = authField("auth-email");
@@ -300,8 +451,19 @@ async function emailAuth(createAccount) {
   setBusy(true);
   try {
     if (createAccount) {
-      await fb.authMod.createUserWithEmailAndPassword(fb.auth, email, password);
-      authNotice = "Account created — your data will now sync across devices.";
+      const credential = await fb.authMod
+        .createUserWithEmailAndPassword(fb.auth, email, password);
+      try {
+        await sendVerificationEmail(credential.user);
+        authNotice = "Account created. We sent a verification link to " +
+          email + " — tap it (check spam/junk too) to switch on cloud " +
+          "sync. IronPulse keeps working on this device meanwhile.";
+      } catch (sendErr) {
+        authNotice = "Account created, but the verification email " +
+          "could not be sent just now.";
+        authError = friendlyAuthError(sendErr) +
+          " Use Resend verification email below.";
+      }
     } else {
       await fb.authMod.signInWithEmailAndPassword(fb.auth, email, password);
     }
@@ -358,6 +520,11 @@ function cleanState(state) {
 
 async function uploadNow() {
   if (!fb || !currentUser || !app()) return;
+  if (!verificationGate(currentUser).canSync) {
+    pendingUpload = true;
+    setStatus("unverified", "Verify your email to switch on sync");
+    return;
+  }
   pendingUpload = false;
   if (!navigator.onLine) {
     pendingUpload = true;
@@ -386,7 +553,7 @@ async function uploadNow() {
 
 function scheduleUpload() {
   pendingUpload = true;
-  if (!currentUser) return;
+  if (!currentUser || !verificationGate(currentUser).canSync) return;
   clearTimeout(uploadTimer);
   uploadTimer = setTimeout(() => { void uploadNow(); }, UPLOAD_DEBOUNCE_MS);
 }
@@ -413,6 +580,7 @@ function applyRemote(remote, decision) {
 }
 
 async function initialSync() {
+  if (!verificationGate(currentUser).canSync) return;
   setStatus("syncing", "Syncing…");
   try {
     const snap = await fb.fsMod.getDoc(userDocRef());
@@ -443,6 +611,7 @@ async function initialSync() {
 }
 
 function listenForRemoteChanges() {
+  if (!verificationGate(currentUser).canSync) return;
   if (unsubscribeSnapshot) unsubscribeSnapshot();
   unsubscribeSnapshot = fb.fsMod.onSnapshot(userDocRef(), (snap) => {
     if (!currentUser || !app() || !snap.exists()) return;
@@ -471,13 +640,23 @@ async function handleUser(user) {
   if (!user) {
     if (unsubscribeSnapshot) { unsubscribeSnapshot(); unsubscribeSnapshot = null; }
     clearTimeout(uploadTimer);
+    syncStartedForUid = null;
     lastSyncedAt = null;
     status = { kind: "local", text: "Not signed in — data stays in this browser" };
     renderAccount();
     return;
   }
-  renderAccount();
-  await initialSync();
+  if (!verificationGate(user).canSync) {
+    /* Signed in but email not verified: fully local-only. No Firestore
+     * reads, writes, or listeners until the link is tapped. */
+    if (unsubscribeSnapshot) { unsubscribeSnapshot(); unsubscribeSnapshot = null; }
+    clearTimeout(uploadTimer);
+    syncStartedForUid = null;
+    status = { kind: "unverified", text: "Verify your email to switch on sync" };
+    renderAccount();
+    return;
+  }
+  await startSyncIfVerified();
 }
 
 async function initFirebase() {
@@ -528,13 +707,29 @@ async function initFirebase() {
 if (inBrowser) {
   window.IronPulseSync = { onLocalSave };
   window.addEventListener("online", () => {
-    if (currentUser && pendingUpload) void uploadNow();
-    else if (currentUser) setStatus("synced", "Synced");
+    if (currentUser && verificationGate(currentUser).canSync) {
+      if (pendingUpload) void uploadNow();
+      else setStatus("synced", "Synced");
+    }
   });
   window.addEventListener("offline", () => {
-    if (currentUser) {
+    if (currentUser && verificationGate(currentUser).canSync) {
       setStatus("offline", "Offline — changes will sync when you reconnect");
     }
+  });
+  /* Returning from the inbox: pick up a just-tapped verification link
+   * without making the athlete hunt for the button (throttled). */
+  const recheckOnReturn = () => {
+    if (!fb || !currentUser || busy) return;
+    if (verificationGate(currentUser).canSync) return;
+    const now = Date.now();
+    if (now - lastVerificationCheckAt < 10000) return;
+    lastVerificationCheckAt = now;
+    void checkVerification(false);
+  };
+  window.addEventListener("focus", recheckOnReturn);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") recheckOnReturn();
   });
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", () => { void initFirebase(); });
