@@ -210,11 +210,18 @@ navy brand field (same gradient family as splash/hero in both
 schemes), pulse motif, uppercase display headline, three value
 points, and a scheme-token form card (Google, then a Sign in /
 Create account segmented toggle, email + password, forgot password).
-No guest/skip action. The splash covers the auth check so neither
-Today nor the gate flashes; grandfathered local-data athletes and
-signed-in athletes go straight inside. Focus lands on the welcome
-heading when the gate appears and returns to the Today heading on
-entry; errors are announced via `role="alert"`.
+No guest/skip action. Create account is the default tab for
+first-time visitors; after an explicit sign-out the gate defaults
+to Sign in. Sequencing is structural (splash → welcome → profile →
+Today, shell hidden from initial markup, versioned assets) so
+neither Today nor the gate flashes and a stale cache cannot reveal
+Today under the gate; grandfathered local-data athletes and
+signed-in athletes go straight inside. Focus moves only on a real
+sign-in transition — a plain refresh never paints an outline around
+the Today heading (headings are non-interactive context targets;
+keyboard `:focus-visible` rings on controls remain). Errors are
+announced via `role="alert"` and sign-in service errors render
+inside the welcome screen with retry, never on Today.
 
 ## Profile onboarding & editing
 
@@ -244,8 +251,8 @@ window" variant was retired the same day in favour of the classic
 setup: restraint lasts, trends date.
 
 The reveal mechanic stays. Levels reveal in blocks of five: the
-athlete's current block is fully visible (cleared / current / next /
-ahead, with XP thresholds); the next block renders as blurred
+athlete's current block is fully visible (✓ ACHIEVED / CURRENT —
+status alone, no XP figure — / NEXT / AHEAD with XP thresholds); the next block renders as blurred
 placeholder rows behind a centred lock note, "🔒 Level not enough —
 Finish Level N to unlock" (N = last visible level); blocks beyond
 that are not rendered at all. Locked titles and thresholds never
@@ -258,6 +265,20 @@ next level is in the blurred block it reads "… XP to Level 6 · ???".
 Hidden prestige (Marathoner II+) is unchanged: invisible until
 earned.
 
+## Logging surfaces
+
+Log order is session fields → Quick Entry → exercises. Quick Entry
+and custom-exercise name fields share autocomplete suggestion chips
+(classic tokens, 44px targets, overlay/in-flow so nothing jumps or
+overlaps); a partial exercise name shows suggestions, not a parse
+warning. Sets are compact chips with one inline editor open at a
+time; blank sets open expanded. The Sets stepper is compact
+(`− [n] +`, 64px input, hint flows after/below — global full-width
+input rules must not stretch it). Date inputs are constrained
+inside their cards on iOS/Android (`min-width: 0`, shrinkable grid
+tracks, 16px inputs). The hero eyebrow "MARATHON TRAINING
+COMPANION" sits on its own full-width line so it never wraps on
+mobile.
 ## Sources
 
 Brand design analyses (third-party measurements of public surfaces):

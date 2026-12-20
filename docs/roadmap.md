@@ -13,6 +13,16 @@
 
 ## Phase 2 — Make it a daily habit
 
+Shipped since (2026-12-20): welcome gate with Create-account default,
+profile onboarding + pencil edit sheet (no profile card on Today),
+motivational splash, visible next-day adaptation, "Session logged ✓"
+state, Quick Entry shorthand + autocomplete + compact set chips +
+Sets stepper + Repeat last workout + custom-exercise duplicate guard,
+Log reorder, XP-gained breakdown, extra-workout XP cap
+(suggested-only full XP), 16 levels with hidden blocks and prestige,
+classic unified theme (light deepened, dark unchanged), versioned
+PWA assets. Still future:
+
 - Athlete identity: **built** (2026-12-20) — optional athlete name,
   six animated built-in avatars, or an own photo (cropped/shrunk
   on-device), shown on the race-bib hero and synced with the profile.
@@ -29,7 +39,7 @@
 - Longer long-runs, marathon-pace segments, and fuelling practice reminders.
 - Race-week checklist and post-race recovery plan.
 
-## Phase 4 — Sync and beyond
+## Phase 4 — Sync (done) and beyond
 
 - Account and cloud sync so logs follow the athlete across devices:
   **built and activated** (2026-12-20, Firebase project

@@ -13,8 +13,8 @@ created, Firestore database created, web config committed to the app,
 Google + Email/Password sign-in providers enabled,
 `rampalli-nikhil-sai.github.io` added to authorized domains, and the
 latest `firestore.rules` published (console steps confirmed by the
-owner). Remaining: the owner's live end-to-end sign-in/sync test
-(Step 6).
+owner), and the owner confirmed live sign-in and automatic sync
+working on 2026-12-20.
 
 ## What you get
 
@@ -145,8 +145,11 @@ too, and allow once it is true.
 ## Step 6 — Verify
 
 1. Push the config change and wait a minute for GitHub Pages.
-2. Open the live app → Today tab → **Account & sync** should now offer
-   Google and email sign-in instead of "not set up yet".
+2. Open the live app in a private/incognito window → the welcome
+   gate should offer Continue with Google and Create account
+   (selected by default) / Sign in; after signing in, new athletes
+   build their profile before Today. Inside the app, Today →
+   **Account & sync** shows identity and sync status.
 3. Sign in, log a session, then open the app on another device/browser,
    sign in with the same account, and watch the data arrive. Also test
    the email path once: create an email/password account, confirm the
@@ -156,10 +159,13 @@ too, and allow once it is true.
    `users/<your-uid>` with your state. Sign in as a second account and
    confirm it gets its own separate document.
 
+The app pins the Firebase JS SDK at 12.18.0 (loaded from Google's CDN as modules); the config object is version-independent, so bumping the SDK is a separate, verified change.
+
 ## Free quotas (Spark plan)
 
 At the time of writing, Spark includes per day: **50,000 document
-reads, 20,000 writes, 20,000 deletes**, plus **1 GiB** of stored data,
+reads, 20,000 writes, 20,000 deletes**, plus **1 GiB** of stored data
+and 10 GiB/month egress,
 and Authentication is free for email/password and Google sign-in.
 IronPulse writes one small document per change (debounced) and reads it
 on sign-in and on change, so a single athlete uses a tiny fraction of

@@ -22,11 +22,14 @@ The product should feel like a knowledgeable senior athlete in their corner: dir
 
 ### 2. Workout logging
 
-- Log every workout set by set.
-- Exercises are chosen from dropdowns backed by a library of 50+ movements, grouped by category.
-- If an exercise is not in the library, the athlete can add it manually; custom exercises then appear in the dropdowns.
-- A set is either reps × weight (e.g. incline bench press, 12 reps × 10 kg) or a timed hold (e.g. wall sit, 45 s).
-- Logs feed the adaptive schedule: completed load and effort change what is suggested next.
+- Log every workout set by set. Log page order: session fields
+  (date/category/title/duration/distance) → Quick Entry → exercises.
+- Exercises are chosen from dropdowns backed by a library of 60 movements, grouped by category, each with a tap-to-learn guide on Today.
+- Gym days can be typed as Quick Entry shorthand (one exercise per line, live preview, exercise-name autocomplete) and edited as compact set chips; a Sets stepper clones identical sets; Repeat last workout clones the previous session.
+- If an exercise is not in the library, the athlete can add it manually; typing a custom name suggests existing library/custom exercises and exact/near duplicates are blocked, while genuine variations are allowed. Custom exercises then appear in the dropdowns.
+- A set is reps × weight (e.g. incline bench press, 12 reps × 10 kg), a timed hold (e.g. wall sit, 45 s), or a continuous run as minutes + kilometres with pace; optional failure / each-side / hold flags cover gym shorthand. Blank overall duration/distance inherit run totals; typed totals win (no double counting).
+- Once today's suggested session is logged, Today shows a disabled "Session logged ✓" instead of inviting a duplicate log.
+- Logs feed the adaptive schedule: completed load and effort change what is suggested next, visibly (adapted prescriptions show "was …").
 
 ### 3. Effort feedback
 
@@ -35,8 +38,8 @@ The product should feel like a knowledgeable senior athlete in their corner: dir
 
 ### 4. Game-style rewards
 
-- Award XP for logging sessions, with larger rewards for key sessions (long run, strength).
-- 16 levels, from *First Steps* through race-distance milestones (*5K Finisher*, *10K Finisher*, *Half Marathoner*, *30K Finisher*) to *Marathoner*, so early progress feels fast and later levels feel earned; hidden prestige tiers continue beyond Marathoner.
+- Award XP for logging sessions, with larger rewards for key sessions (long run, strength). Only the day's suggested session earns full XP; every other workout that day is an extra at 25%, capped at +30 XP/day. Hero/Rewards read "<total> XP gained · <remaining> XP to next level" with a Session XP + Badge XP breakdown.
+- 16 levels revealed in blocks of five (next block blurred, "Level not enough — Finish Level N to unlock"; current row CURRENT, finished rows ✓ ACHIEVED), from *First Steps* through race-distance milestones (*5K Finisher*, *10K Finisher*, *Half Marathoner*, *30K Finisher*) to *Marathoner*, so early progress feels fast and later levels feel earned; hidden prestige tiers continue beyond Marathoner.
 - Weekly quests (e.g. complete four sessions, one tendon/isometric session, one long or easy run, log body weight once).
 - Streaks for consecutive logging days.
 - Badges for milestones across categories: first session, ten sessions, tendon work, strength work, plyometrics/sprints, variety, total distance, streaks, body-weight logging, and mobility/recovery.
@@ -49,6 +52,12 @@ The product should feel like a knowledgeable senior athlete in their corner: dir
 - Show a BMI graph over time on the stats page, with the healthy-range reference band.
 - The stats page also shows weekly distance and the training mix by category.
 
+### 6. Account, onboarding, and sync
+
+- First-time visitors meet a welcome gate (splash → welcome → profile → Today): Create account is selected by default, Sign in after an explicit sign-out; no guest mode. Existing local-data athletes who never signed out are grandfathered inside; sign-out returns to the gate without deleting device data.
+- New athletes build their profile in a dedicated onboarding step (skippable, remembered per device); afterwards editing lives behind the pencil badge on the hero avatar on every page — no profile card on Today.
+- Google or email/password sign-in; email verification gates cloud sync only, never entry or local use. State syncs to one owner-only Firestore document per user; localStorage keeps the app instant and offline, with JSON export/import as the bridge.
+- Installable PWA with versioned, atomically precached assets so updates never mix old and new files.
 ## Design principles
 
 - **Beginner-safe by default.** When the profile is incomplete, suggest less, not more. Run–walk is always an acceptable way to complete a run.
@@ -56,6 +65,8 @@ The product should feel like a knowledgeable senior athlete in their corner: dir
 - **Feedback is the coach.** The plan is a hypothesis; the athlete's effort ratings are the evidence.
 - **One-thumb logging.** Recording a session in the gym should take seconds per set.
 - **No guilt mechanics.** Missed days reschedule; they do not break the athlete's spirit or erase progress.
+
+- **One classic theme.** A single timeless design system across every screen (see design-system.md); no per-screen trend themes.
 
 ## Out of scope for now
 

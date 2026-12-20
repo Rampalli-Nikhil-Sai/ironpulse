@@ -1,6 +1,6 @@
 # IronPulse — Data Model
 
-The app stores five kinds of records in one state object, kept in the
+The app stores its records in one state object (`profile`, `plan_start`, `workouts`, `custom_exercises`, `body_metrics`, `updated_at`), kept in the
 browser's `localStorage` (`ironpulse.v1`) for instant offline use. When
 the athlete signs in, the same state object syncs to Cloud Firestore as
 one private document per user (see "Cloud sync document" below). The
@@ -8,6 +8,12 @@ state also carries `updated_at`, an ISO timestamp bumped on every
 change, which decides sync conflicts (newest wins, with a local backup
 taken before cloud data overwrites a device).
 
+Device-only flags live outside the synced state in localStorage:
+`ironpulse.signedOutGate` (explicit sign-out returns to the welcome
+gate), `ironpulse.profileSetupDismissed` (onboarding skip),
+`ironpulse.deviceId` (sync echo detection), and
+`ironpulse-backup-<timestamp>` pre-overwrite backups. They never
+sync or export.
 ## Profile
 
 One record per athlete.
@@ -40,10 +46,11 @@ One logged session.
 | `title` | e.g. "Long Slow Run", "Strength A — Runner's Legs". |
 | `category` | run, strength, tendon, isometrics, plyometrics, mobility, sprints, or recovery. |
 | `felt` | `easy`, `just_right`, or `hard`. |
-| `soreness` | Athlete-reported soreness note/score. |
+| `soreness` | Athlete-reported soreness, 0 none / 1 low / 2 moderate / 3 high. |
 | `distance_km` | For runs; nullable otherwise. If left blank, it is derived from the run exercises' kilometres; a typed value always wins and run kilometres are never added on top (no double counting). |
 | `duration_min` | Session length. Same rule: blank inherits the run exercises' minutes; a typed value wins. |
-| `xp_awarded` | XP granted for this log. |
+| `id` | `w<epoch-ms>-<random>`; also orders same-day XP awards. |
+| `xp_awarded` | Base XP stored at save (sanity-capped at 150 when read). The XP actually granted is derived: full for the day's suggested session, 25% capped for extras — see Derived state. |
 | `session_key` | Optional. Which suggested session this log came from (e.g. `long`, `strength-a`, `recovery-swap`), stamped when saved from the Today prefill. Today uses it to show that session as logged and disable re-logging it; deleting the log re-enables it. Older logs without it match by exact title. Invalid values are dropped on load/import/sync. Lives inside `workouts`, so no Firestore rules change. |
 
 ## Workout exercise (set log)

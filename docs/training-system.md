@@ -27,7 +27,7 @@ Every fourth week is a **deload**: reduced volume so adaptation can catch up wit
 ## Session ingredients
 
 - **Running:** easy conversational runs, run–walk intervals, long slow runs, tempo (later phases), strides, hill repeats and short hill sprints.
-- **Strength:** goblet squat, Romanian deadlift, Bulgarian split squat, step-ups, hip thrust, leg press, walking lunges, single-leg Romanian deadlift, incline bench press, bench press, overhead press, lat pulldown, seated cable row, pull-ups, push-ups, dead bugs, Pallof press, farmer's carries, Copenhagen plank.
+- **Strength:** squat, goblet squat, Romanian deadlift, Bulgarian split squat, step-ups, hip thrust, leg press, walking lunges, single-leg Romanian deadlift, incline bench press, bench press, overhead press, lat pulldown, seated cable row, pull-ups, push-ups, dead bugs, Pallof press, farmer's carries, Copenhagen plank.
 - **Tendon:** heavy slow calf raises (straight knee for gastrocnemius/Achilles, bent knee for soleus), single-leg calf raises, tibialis raises, Spanish squat holds, isometric calf holds, assisted Nordic lowers, single-leg balance reaches.
 - **Isometrics:** wall sits, split-squat holds, glute bridge holds, side planks, planks.
 - **Plyometrics:** pogo hops, countermovement jumps, low box jumps, bounding, lateral hops, skipping — always low volume, quiet landings, stopped while still springy.
@@ -51,6 +51,10 @@ Rounding always guarantees a visible difference (at least 1 rep, 5 seconds, or 2
 
 Progression is capped: weekly running volume and long-run duration grow in small steps, and the fourth-week deload happens regardless of how good the athlete feels — an "easy" rating during deload week does not cancel the deload (trim/recovery feedback still stacks on top). Deload prescriptions themselves are visibly lighter (fewer reps, shorter holds/runs), not just labelled.
 
+Once today's suggested session is logged, Today replaces the log
+button with a disabled "Session logged ✓" (plus a quiet "Log
+another workout" link); deleting that log re-enables it, and a
+different workout logged today does not disable it.
 ## Rewards: XP, levels, prestige
 
 XP per session does not shrink as levels rise — the thresholds grow
@@ -89,7 +93,7 @@ badge named, +50 XP) = total XP gained.
   to unlock" lock note (locked
   titles/thresholds never enter the DOM), and later blocks are not
   rendered at all. Reaching Level 6 reveals 6–10 and blurs 11–15, and
-  so on; the hero XP label shows "???" for a next level inside the
+  so on; the current row reads CURRENT, finished rows ✓ ACHIEVED, and the hero XP label shows "???" for a next level inside the
   blurred block.
 - **Hidden prestige.** Beyond Marathoner, Marathoner II, III, …
   every +6,000 XP. Prestige is never listed or hinted at before it is
@@ -108,7 +112,7 @@ badge named, +50 XP) = total XP gained.
 A real gym day is nine exercises and ~27 sets; three fields per set
 is too much typing between sets. Three logging aids fix that:
 
-- **Quick Entry** (top of Log): one exercise per line, typed as
+- **Quick Entry** (Log order: session fields → Quick Entry → exercises): one exercise per line, typed as
   shorthand — `T-bar row 10x15, 15x15, 15x10` (weight × reps),
   `Squat 60x8x3` (weight × reps × sets), `Bicep curl 7.5xF x3` or
   `7.5kg 3 sets failure` (F = to failure), `Lat pulldown 40,45,50`
@@ -128,8 +132,10 @@ is too much typing between sets. Three logging aids fix that:
   parse warning.
 - **Compact set chips**: each set is one chip (`15 × 10kg`,
   `7.5kg × F`, `30min · 4.6km`, `40s`); tap to expand its editor,
-  tap another to collapse. Prefill, blank, and Quick Entry blocks
-  are all chip-based, and the Sets stepper still clones/trims.
+  tap another to collapse. Blank sets open with fields showing;
+  filled prefill/Quick Entry sets stay compact. The Sets stepper
+  (compact `− [n] +`, hint never overlapping) clones the last row
+  when growing and trims from the end when shrinking.
 - **Repeat last workout**: clones the most recent session's
   exercises and sets into the form for today — edit what changed.
 - **Custom exercise duplicate prevention**: typing a new custom
