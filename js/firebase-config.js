@@ -1,27 +1,25 @@
 /*
  * IronPulse cloud sync configuration.
  *
- * This is intentionally null for now: with no config, IronPulse runs
- * exactly as before, storing data only in this browser (localStorage),
- * and the Account card explains that cloud sync is not set up yet.
+ * Connected to the owner's Firebase project "iron-pulse-with-muse"
+ * (free Spark plan). With this config present, sign-in (Google and
+ * email/password, with email verification) and cross-device Firestore
+ * sync are active; signed-out or unverified use stays local-only.
  *
- * To switch sync on, follow docs/firebase-setup.md and replace the null
- * below with the firebaseConfig object from your Firebase project, e.g.:
- *
- *   export const firebaseConfig = {
- *     apiKey: "AIza...",
- *     authDomain: "your-project.firebaseapp.com",
- *     projectId: "your-project",
- *     storageBucket: "your-project.firebasestorage.app",
- *     messagingSenderId: "1234567890",
- *     appId: "1:1234567890:web:abcdef"
- *   };
- *
- * The apiKey here is a public project identifier, not a secret — every
- * visitor's browser needs it to talk to Firebase. Your data is protected
- * by Firebase Authentication, the owner-only Firestore rules in
- * firestore.rules, and the authorized-domains list in the Firebase
- * console, not by hiding this object. No other code changes are needed:
- * once a real config is present, sign-in and cross-device sync activate.
+ * These values are public project identifiers, not secrets — every
+ * visitor's browser needs them to talk to Firebase, and the apiKey
+ * alone grants no access to anyone's data. Security comes from
+ * Firebase Authentication (who you are), the owner-only Firestore
+ * rules in firestore.rules (what you may touch), and the
+ * authorized-domains list in the Firebase console (where sign-in is
+ * allowed from). Never commit a service-account/Admin SDK credential;
+ * IronPulse never needs one. See docs/firebase-setup.md.
  */
-export const firebaseConfig = null;
+export const firebaseConfig = {
+  apiKey: "AIzaSyDq-zu2e817wYHGuwO1I-eUBGd8mlObPpY",
+  authDomain: "iron-pulse-with-muse.firebaseapp.com",
+  projectId: "iron-pulse-with-muse",
+  storageBucket: "iron-pulse-with-muse.firebasestorage.app",
+  messagingSenderId: "908995079890",
+  appId: "1:908995079890:web:ce780a0ba984d81587470b"
+};

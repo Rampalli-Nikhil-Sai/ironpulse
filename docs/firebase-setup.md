@@ -1,10 +1,18 @@
 # IronPulse — Firebase Setup (owner guide)
 
-IronPulse ships with complete sign-in and cross-device sync code, but it
-stays in **local-only mode** until the app owner connects a Firebase
-project. This guide is the one-time setup. It takes about 10 minutes,
-costs nothing on the free Spark plan, and needs no code changes beyond
-pasting one config object.
+IronPulse's sign-in and cross-device sync are **activated**, connected
+to the owner's Firebase project **`iron-pulse-with-muse`** on the free
+Spark plan (config in [`js/firebase-config.js`](../js/firebase-config.js)).
+This guide records the one-time owner setup for future maintainers —
+e.g. if the project ever needs recreating. It takes about 10 minutes,
+costs nothing on Spark, and needs no code changes beyond pasting one
+config object.
+
+**Status (2026-12-20):** project and web app created, Firestore
+database created, and the web config committed to the app. The
+remaining console items to confirm are in Steps 3 and 5: Google +
+Email/Password sign-in providers enabled, `rampalli-nikhil-sai.github.io`
+in authorized domains, and the latest `firestore.rules` published.
 
 ## What you get
 

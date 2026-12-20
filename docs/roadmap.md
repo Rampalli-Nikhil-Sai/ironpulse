@@ -25,10 +25,10 @@
 ## Phase 4 — Sync and beyond
 
 - Account and cloud sync so logs follow the athlete across devices:
-  **built, awaiting activation.** Google + email/password sign-in and
-  per-user Firestore sync (`users/{uid}`, owner-only rules) ship in the
-  app and switch on when the owner adds the Firebase config — see
-  [firebase-setup.md](firebase-setup.md). Email verification is built
+  **built and activated** (2026-12-20, Firebase project
+  `iron-pulse-with-muse` on the free Spark plan). Google +
+  email/password sign-in and per-user Firestore sync (`users/{uid}`,
+  owner-only rules) — see [firebase-setup.md](firebase-setup.md). Email verification is built
   in: new email/password accounts must tap the verification link
   before sync starts (enforced in the app and in Firestore rules).
   Free Spark plan first; Blaze with budget alerts, App Check, account

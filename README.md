@@ -24,7 +24,7 @@ IronPulse is built around that gap:
 3. **Effort feedback** — after each session the athlete rates it *easy*, *just right*, or *hard* and notes soreness. That feedback trims, holds, or progresses upcoming sessions and can swap in recovery.
 4. **Game-style rewards** — XP for every log, 12 levels from *First Steps* to *Marathoner*, weekly quests, streaks, and badges for strength, tendon, plyometric, mobility, and consistency milestones.
 5. **Body-mass tracking** — log body weight daily or weekly; BMI is calculated from height and graphed over time on the stats page, alongside weekly distance and training mix.
-6. **Account & cross-device sync** — sign in with Google or email/password and your profile, workouts, and weigh-ins follow you between phone, tablet, and computer (Firebase Authentication + Firestore, owner-only security rules). New email accounts receive a verification link; cloud sync switches on once the address is verified, and the app works fully local-only until then. Sync activates once the app owner adds the Firebase project config; until then the app runs local-only. See [Firebase setup](docs/firebase-setup.md).
+6. **Account & cross-device sync** — sign in with Google or email/password and your profile, workouts, and weigh-ins follow you between phone, tablet, and computer (Firebase Authentication + Firestore, owner-only security rules). New email accounts receive a verification link; cloud sync switches on once the address is verified, and the app works fully local-only until then. Sync is live, connected to the owner's Firebase project `iron-pulse-with-muse`; signed-out use remains fully local-only. See [Firebase setup](docs/firebase-setup.md).
 
 ## Project status
 
@@ -34,7 +34,7 @@ Data is stored in the browser's `localStorage` for instant, offline use, shaped 
 
 ### Account & sync setup (owner)
 
-Sync is **ready but not yet activated**: [`js/firebase-config.js`](js/firebase-config.js) ships as `null`, so the app runs local-only and the Account card says so. The owner activates it by creating a free Firebase project and pasting its web config — full step-by-step in [docs/firebase-setup.md](docs/firebase-setup.md). The Firebase web `apiKey` is a public identifier, not a secret; data is protected by Authentication, owner-only Firestore rules, and authorized domains.
+Sync is **activated**: [`js/firebase-config.js`](js/firebase-config.js) points at the owner's free Firebase project `iron-pulse-with-muse`, so the Account card offers Google and email/password sign-in. Athletes never need a Firebase account of their own — they just sign up in the app. Owner setup/maintenance steps are in [docs/firebase-setup.md](docs/firebase-setup.md). The Firebase web `apiKey` is a public identifier, not a secret; data is protected by Authentication, owner-only Firestore rules, and authorized domains.
 
 ### Run it locally
 

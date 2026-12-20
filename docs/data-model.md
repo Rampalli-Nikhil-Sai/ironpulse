@@ -76,7 +76,7 @@ One weigh-in.
 
 ## Cloud sync document
 
-When Firebase is configured (see [firebase-setup.md](firebase-setup.md)),
+With Firebase configured (project `iron-pulse-with-muse`; see [firebase-setup.md](firebase-setup.md)),
 each signed-in athlete has exactly one Firestore document,
 `users/{uid}`, readable and writable only by that athlete under
 [`firestore.rules`](../firestore.rules):
