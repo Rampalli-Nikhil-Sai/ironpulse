@@ -2598,6 +2598,12 @@
     return out;
   }
 
+  function setHasValues(set) {
+    return !!set && Object.keys(set).some(function (key) {
+      return set[key] !== "" && set[key] != null && set[key] !== false;
+    });
+  }
+
   function exerciseBlockHtml(exercise) {
     exercise = exercise || {};
     /* A blank block (first paint, Add exercise, reset after save) has no
@@ -2625,7 +2631,13 @@
       "</div>" +
       '<span class="muted sets-count-hint">new sets copy the last row</span></div>' +
       '<div class="sets">' + sets.map(function (set, i) {
-        return setRowHtml(set, i, isRun);
+        /* A blank block opens its first editor so Minutes/Kilometres
+         * (or Reps/Weight/Seconds + toggles) are visible immediately,
+         * not hidden behind a lone "Tap to add" chip. Blocks with
+         * values (prefill, Quick Entry, repeat) stay compact chips. */
+        var expandFirst = i === 0 &&
+          (!exercise.name || !sets.some(setHasValues));
+        return setRowHtml(set, i, isRun, expandFirst);
       }).join("") + "</div>" +
       '<button type="button" class="btn btn-ghost btn-small add-set">+ Add set</button>' +
       "</div>";
@@ -2659,8 +2671,14 @@
   function setBlockSetCount(block, target) {
     var sets = setsForCount(readBlockSets(block), target);
     var isRun = blockIsRun(block);
+    var expandedIndex = -1;
+    block.querySelectorAll(".set-row").forEach(function (row, i) {
+      var editor = row.querySelector(".set-editor");
+      if (editor && !editor.hidden) expandedIndex = i;
+    });
+    if (expandedIndex < 0 && !sets.some(setHasValues)) expandedIndex = 0;
     block.querySelector(".sets").innerHTML = sets.map(function (set, i) {
-      return setRowHtml(set, i, isRun);
+      return setRowHtml(set, i, isRun, i === expandedIndex);
     }).join("");
     block.querySelectorAll(".set-row").forEach(function (row) {
       wireSetRow(block, row);
@@ -2711,6 +2729,12 @@
       var wrapper = document.createElement("div");
       wrapper.innerHTML = setRowHtml({}, setsEl.children.length, blockIsRun(block), true);
       var row = wrapper.firstChild;
+      document.querySelectorAll("#log-exercises .set-editor")
+        .forEach(function (other) { other.hidden = true; });
+      document.querySelectorAll("#log-exercises .set-chip")
+        .forEach(function (other) {
+          other.setAttribute("aria-expanded", "false");
+        });
       setsEl.appendChild(row);
       wireSetRow(block, row);
       renumberSets(block);
@@ -2735,8 +2759,9 @@
        * durations so typed values carry across. Other blocks untouched. */
       var isRun = isDistanceRun(known || { name: event.target.value });
       var sets = readBlockSets(block);
+      var expandFirst = !sets.some(setHasValues);
       block.querySelector(".sets").innerHTML = sets.map(function (set, i) {
-        return setRowHtml(set, i, isRun);
+        return setRowHtml(set, i, isRun, expandFirst && i === 0);
       }).join("");
       block.querySelectorAll(".set-row").forEach(function (row) {
         wireSetRow(block, row);

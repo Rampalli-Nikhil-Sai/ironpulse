@@ -573,20 +573,20 @@ h3[tabindex="-1"]:focus {
   font-size: 0.74rem; font-weight: 800; color: var(--ink-soft);
   text-transform: uppercase; letter-spacing: 0.08em;
 }
-.sets-stepper { display: inline-flex; align-items: stretch; gap: 6px; }
+.sets-stepper { display: inline-flex; flex: 0 0 auto; max-width: 100%; align-items: stretch; gap: 6px; }
 .sets-stepper button {
-  width: 44px; min-width: 44px; min-height: 44px; padding: 0;
+  width: 44px; min-width: 44px; flex: 0 0 44px; min-height: 44px; padding: 0;
   border: 1.5px solid var(--line-strong); border-radius: var(--radius-input);
   background: var(--chip-bg); color: var(--chip-fg);
   font: inherit; font-size: 1.15rem; font-weight: 850; cursor: pointer;
 }
 .sets-stepper button:disabled { opacity: 0.45; cursor: default; }
-.sets-count-input {
-  width: 64px; flex: 0 0 auto; margin-top: 0; padding: 8px 6px;
+input.sets-count-input {
+  width: 64px; max-width: 64px; flex: 0 0 64px; margin: 0; padding: 8px 6px;
   min-height: 44px; text-align: center; font-weight: 850;
   font-variant-numeric: tabular-nums;
 }
-.sets-count-hint { font-size: 0.82rem; }
+.sets-count-hint { flex: 1 1 160px; min-width: 0; font-size: 0.82rem; }
 .add-set:disabled { opacity: 0.45; cursor: default; }
 /* Compact set chips: one chip per set, tap to expand its editor.
  * Chips wrap in a row; the open editor takes the full width below. */
