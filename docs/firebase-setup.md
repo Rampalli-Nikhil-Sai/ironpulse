@@ -8,11 +8,13 @@ e.g. if the project ever needs recreating. It takes about 10 minutes,
 costs nothing on Spark, and needs no code changes beyond pasting one
 config object.
 
-**Status (2026-12-20):** project and web app created, Firestore
-database created, and the web config committed to the app. The
-remaining console items to confirm are in Steps 3 and 5: Google +
-Email/Password sign-in providers enabled, `rampalli-nikhil-sai.github.io`
-in authorized domains, and the latest `firestore.rules` published.
+**Status (2026-12-20):** owner setup complete — project and web app
+created, Firestore database created, web config committed to the app,
+Google + Email/Password sign-in providers enabled,
+`rampalli-nikhil-sai.github.io` added to authorized domains, and the
+latest `firestore.rules` published (console steps confirmed by the
+owner). Remaining: the owner's live end-to-end sign-in/sync test
+(Step 6).
 
 ## What you get
 
