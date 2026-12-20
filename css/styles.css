@@ -15,49 +15,49 @@
 
   /* Brand */
   --ink-navy: #0a1e3c;        /* hero, splash, primary ink on dark */
-  --navy: #12294d;            /* headings, links, primary button */
+  --navy: #0e2242;            /* headings, links, primary button */
   --navy-2: #1d3a73;          /* hero gradient, avatar scenes */
   --pulse: #f2622e;           /* energy accent — rationed, large/graphic use */
-  --pulse-deep: #b23a12;      /* accent as text / on light surfaces (AA) */
-  --pulse-soft: #fdeadd;      /* accent tint surface */
+  --pulse-deep: #a3330e;      /* accent as text / on light surfaces (AA) */
+  --pulse-soft: #fbd9c2;      /* accent tint surface */
   --gold: #e9a13b;            /* rewards, XP gradient end */
   --gold-deep: #8a5a00;       /* gold as text (AA) */
-  --gold-soft: #fff6e0;
+  --gold-soft: #fdeec4;
 
   /* Neutrals */
-  --paper: #f7f5f0;           /* warm off-white canvas */
+  --paper: #e8e4d8;           /* deeper warm-stone canvas (2026-12-20: light mode read washed out) */
   --card: #ffffff;
-  --card-soft: #fbfaf7;       /* inset panels */
-  --ink: #131a26;             /* body text */
-  --ink-soft: #4b5565;        /* secondary text (AA on paper + card) */
-  --line: #e4e0d6;            /* hairlines */
-  --line-strong: #c9c2ae;     /* input borders */
+  --card-soft: #f0ece1;       /* inset panels */
+  --ink: #0d1420;             /* body text */
+  --ink-soft: #3d4757;        /* secondary text (AA on paper + card) */
+  --line: #cfc8b4;            /* hairlines */
+  --line-strong: #a89e83;     /* input borders */
 
   /* Semantic */
   --success: #0b6b4f;
-  --success-soft: #e2f2ec;
+  --success-soft: #cfe8dc;
   --danger: #b3261e;
-  --danger-soft: #fbe9e7;
-  --warn-soft: #fff4e8;
-  --warn-line: #f3cf9f;
+  --danger-soft: #f8d7d3;
+  --warn-soft: #fde8cd;
+  --warn-line: #e0aa63;
 
   /* Components */
   --btn-bg: var(--navy);
   --btn-fg: #ffffff;
   --btn-bg-hover: var(--ink-navy);
-  --chip-bg: #eceff6;
+  --chip-bg: #d9e2f2;
   --chip-fg: var(--navy);
-  --track: #ece7d8;
-  --nav-bg: rgba(255, 255, 255, 0.94);
-  --focus: rgba(178, 58, 18, 0.55);
+  --track: #d8d2bf;
+  --nav-bg: rgba(242, 239, 230, 0.96);
+  --focus: rgba(163, 51, 14, 0.6);
 
   /* Shape / elevation / spacing */
   --radius-card: 20px;
   --radius-panel: 16px;
   --radius-input: 12px;
   --radius-pill: 999px;
-  --shadow: 0 1px 2px rgba(10, 30, 60, 0.05), 0 8px 24px rgba(10, 30, 60, 0.06);
-  --shadow-lift: 0 2px 4px rgba(10, 30, 60, 0.06), 0 14px 34px rgba(10, 30, 60, 0.10);
+  --shadow: 0 1px 3px rgba(10, 30, 60, 0.09), 0 10px 28px rgba(10, 30, 60, 0.13);
+  --shadow-lift: 0 3px 6px rgba(10, 30, 60, 0.12), 0 16px 38px rgba(10, 30, 60, 0.18);
 
   /* Motion tokens */
   --motion-fast: 150ms;
@@ -674,4 +674,23 @@ button:focus-visible, summary:focus-visible, .avatar-choice:focus-visible {
   }
   .avatar-svg * { animation: none !important; }
   .view:not(.hidden) > * { animation: none; }
+}
+
+/* Light scheme only (2026-12-20 feedback: dark mode great, light mode
+   washed out). Deeper canvas above does most of the work; these rules
+   add ink presence and brand energy without touching dark mode. */
+@media (prefers-color-scheme: light) {
+  .view-title, .session-title, .card h3, .day-card h3 { color: var(--navy); }
+  .session-card { border-top-width: 5px; }
+  .chip { border: 1px solid rgba(14, 34, 66, 0.16); }
+  input[type="text"], input[type="number"], input[type="date"],
+  input[type="email"], input[type="password"], select {
+    background: #f7f4ec;
+  }
+  .btn-primary { box-shadow: inset 0 -3px 0 var(--pulse), var(--shadow); }
+  .btn-primary:hover { box-shadow: inset 0 -3px 0 var(--pulse), var(--shadow-lift); }
+  .felt-options label { background: var(--card-soft); }
+  .badge { opacity: 0.82; background: var(--card-soft); border-color: var(--line-strong); }
+  .badge.unlocked { opacity: 1; background: var(--gold-soft); border-color: var(--gold); }
+  .bottom-nav { border-top-color: var(--line-strong); }
 }

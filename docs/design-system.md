@@ -125,22 +125,32 @@ Rejected:
 | Token | Light | Role | Key contrast |
 |---|---|---|---|
 | `--ink-navy` | `#0a1e3c` | Hero, splash, deepest ink | White on it: 16.62:1 |
-| `--navy` | `#12294d` | Headings, links, primary button | White on it: 14.48:1 |
+| `--navy` | `#0e2242` | Headings, links, primary button | White on it: 15.84:1 |
 | `--pulse` | `#f2622e` | Energy accent, graphic/large only | On ink-navy: 5.19:1; on white 3.20:1 (never body text) |
-| `--pulse-deep` | `#b23a12` | Accent as text on light | On white: 5.99:1; on `--pulse-soft`: 5.13:1 |
-| `--paper` | `#f7f5f0` | Canvas | `--ink` on it: 16.02:1 |
-| `--card` | `#ffffff` | Card surface | `--ink` on it: 17.45:1 |
-| `--ink` | `#131a26` | Body text | See above |
-| `--ink-soft` | `#4b5565` | Secondary text | On white: 7.54:1; on paper: 6.92:1 |
-| `--success` | `#0b6b4f` | Done / healthy / recovery | On white: 6.50:1; on soft: 5.62:1 |
-| `--gold-deep` | `#8a5a00` | Rewards text | On `--gold-soft`: 5.51:1 |
-| `--danger` | `#b3261e` | Errors, delete | On `--danger-soft`: 5.58:1 |
+| `--pulse-deep` | `#a3330e` | Accent as text on light | On white: 6.91:1; on `--pulse-soft`: 5.20:1; on `--paper`: 5.44:1 |
+| `--paper` | `#e8e4d8` | Canvas (deeper warm stone) | `--ink` on it: 14.52:1 |
+| `--card` | `#ffffff` | Card surface | `--ink` on it: 18.45:1 |
+| `--ink` | `#0d1420` | Body text | See above |
+| `--ink-soft` | `#3d4757` | Secondary text | On white: 9.39:1; on paper: 7.38:1 |
+| `--success` | `#0b6b4f` | Done / healthy / recovery | On white: 6.50:1; on soft `#cfe8dc`: 5.02:1 |
+| `--gold-deep` | `#8a5a00` | Rewards text | On `--gold-soft` `#fdeec4`: 5.14:1 |
+| `--danger` | `#b3261e` | Errors, delete | On `--danger-soft` `#f8d7d3`: 4.87:1 |
 
 Dark scheme (`prefers-color-scheme: dark`): canvas `#0b1220`, card
 `#131c2e`, ink `#f2f5fa` (15.58:1 on card), secondary `#a8b3c5`
 (8.04:1), accent text `#ffb08a` (9.59:1), success `#4cc79a` on
 `#123128` (6.65:1), primary button inverts to white with ink-navy
 text (16.62:1). Hero and splash remain navy in both schemes.
+
+Light-mode deepening (2026-12-20, user feedback: dark mode great,
+light mode "too pale / washed out"): canvas deepened from `#f7f5f0`
+to warm stone `#e8e4d8` so white cards lift clear of it; hairlines
+(`--line #cfc8b4`, `--line-strong #a89e83`), chip tint (`#d9e2f2`),
+track (`#d8d2bf`), and semantic tints all deepened a step; shadows
+strengthened; headings take `--navy` in light scheme; primary button
+keeps its AA-safe navy pill and gains a pulse-orange bottom edge;
+inputs sit on `#f7f4ec` against white cards. Dark scheme tokens are
+unchanged. All ratios above recomputed after the change.
 
 Rule: every text/background pair in the system meets WCAG AA
 (≥4.5:1 body, ≥3:1 large). `--pulse` at full strength is for fills,
