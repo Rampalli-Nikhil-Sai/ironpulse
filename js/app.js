@@ -2330,6 +2330,9 @@
       var tierStart = top.xp + prestige * PRESTIGE_XP_STEP;
       return {
         level: top.level,
+        displayLevel: top.level + prestige,
+        nextDisplayLevel: top.level + prestige + 1,
+        nextThreshold: tierStart + PRESTIGE_XP_STEP,
         title: top.title + " " + romanNumeral(prestige + 1),
         prestige: prestige,
         xp: xp,
@@ -2344,6 +2347,9 @@
     var span = next ? next.xp - current.xp : 0;
     return {
       level: current.level,
+      displayLevel: current.level,
+      nextDisplayLevel: next ? next.level : null,
+      nextThreshold: next ? next.xp : null,
       title: current.title,
       prestige: 0,
       xp: xp,
@@ -2380,23 +2386,14 @@
     };
   }
 
-  /* "<total> XP gained · <remaining> XP to Level <n> · <Title>".
-   * When the next level sits in the blurred block its title stays a
-   * mystery ("???") so the lock is not spoiled by the header. */
+  /* "<current> XP / <next threshold> XP to Level <n>" — numbers only,
+   * no level titles anywhere in the UI. */
   function xpGainedLabel(level) {
-    if (level.prestige > 0) {
-      return level.xp + " XP gained · " + level.xpForNextLevel +
-        " XP to " + level.nextTitle;
+    if (level.nextThreshold) {
+      return level.xp + " XP / " + level.nextThreshold +
+        " XP to Level " + level.nextDisplayLevel;
     }
-    if (level.nextTitle) {
-      var reveal = levelReveal(level);
-      var nextTitle = level.nextLevel > reveal.visibleThrough
-        ? "???" : level.nextTitle;
-      return level.xp + " XP gained · " + level.xpForNextLevel +
-        " XP to Level " + level.nextLevel + " · " + nextTitle;
-    }
-    return level.xp + " XP gained · " + level.title +
-      " — top level reached";
+    return level.xp + " XP · Top level";
   }
 
   function weeklyQuests(state, todayIso) {
@@ -2673,9 +2670,9 @@
   function progressRing(state) {
     var level = levelForXp(totalXp(state));
     return { id: "progress", label: "Progress", score: level.percent,
-      verdict: "Level " + level.level,
+      verdict: "Level " + level.displayLevel,
       detail: xpGainedLabel(level) + ". The ring fills as you earn " +
-        "XP through Level " + level.level + " (" + level.title + "); " +
+        "XP through Level " + level.displayLevel + "; " +
         "suggested sessions earn full XP, extras earn 25%." };
   }
 
@@ -3346,7 +3343,7 @@
   function renderHero() {
     var level = levelForXp(totalXp(state));
     var streak = currentStreak(state, todayIso);
-    $("bib-level").textContent = "Level " + level.level + " · " + level.title;
+    $("bib-level").textContent = "Level " + level.displayLevel;
     $("bib-streak").textContent = streak;
     $("xp-fill").style.width = level.percent + "%";
     $("xp-track").setAttribute("aria-valuenow", level.percent);
@@ -4902,7 +4899,7 @@
       { value: state.workouts.length, label: "Sessions" },
       { value: totalDistanceKm(state) + " km", label: "Total distance" },
       { value: currentStreak(state, todayIso), label: "Day streak" },
-      { value: "Lv " + level.level, label: level.title }
+      { value: "Lv " + level.displayLevel, label: "Level" }
     ];
     $("stat-totals").innerHTML = tiles.map(function (tile) {
       return '<div class="stat-tile"><strong>' + escapeHtml(tile.value) +
@@ -4964,7 +4961,7 @@
 
   /* Classic IronPulse level ladder — one theme across the whole app
    * (2026-12-20): a standard card on the shared design tokens.
-   * Locked rows are placeholders only — real titles and XP thresholds
+   * Locked rows are placeholders only — real XP thresholds
    * of the blurred block never enter the DOM, so they cannot be read,
    * selected, or announced. */
   var lastVisibleThrough = null;
@@ -4996,8 +4993,7 @@
         : '<span class="level-xp">' + entry.xp + " XP</span>";
       return '<div class="level-row' + cls + '">' +
         '<span class="level-row-main"><span class="level-row-no">Level ' +
-        entry.level + '</span><span class="level-row-title">' +
-        escapeHtml(entry.title) + '</span></span>' +
+        entry.level + '</span></span>' +
         '<span class="level-row-meta"><span class="level-status">' + status +
         "</span>" + xpHtml + "</span></div>";
     });
@@ -5006,8 +5002,7 @@
       var top = LEVELS[LEVELS.length - 1];
       rows.push('<div class="level-row current">' +
         '<span class="level-row-main"><span class="level-row-no">Level ' +
-        top.level + '</span><span class="level-row-title">' +
-        escapeHtml(level.title) + " (prestige)</span></span>" +
+        level.displayLevel + '</span></span>' +
         '<span class="level-row-meta"><span class="level-status">Current</span>' +
         "</span></div>");
     }
@@ -5017,8 +5012,7 @@
       var placeholders = "";
       for (var n = reveal.lockedFrom; n <= reveal.lockedTo; n++) {
         placeholders += '<div class="level-row locked-row" aria-hidden="true">' +
-          '<span class="level-row-main"><span class="level-row-no">Level ??</span>' +
-          '<span class="level-row-title">????????????</span></span>' +
+          '<span class="level-row-main"><span class="level-row-no">Level ??</span></span>' +
           '<span class="level-row-meta"><span class="level-status">Locked</span>' +
           '<span class="level-xp">???? XP</span></span></div>';
       }
@@ -5041,8 +5035,8 @@
 
     $("level-list").innerHTML =
       '<div class="level-ladder-head" aria-hidden="true">' +
-      '<span class="level-ladder-current">Level ' + level.level + " · " +
-      escapeHtml(level.title) + "</span>" +
+      '<span class="level-ladder-current">Level ' + level.displayLevel +
+      "</span>" +
       '<span class="level-ladder-xp">' + escapeHtml(xpGainedLabel(level)) +
       "</span></div>" +
       '<div class="progress-track" aria-hidden="true">' +
@@ -5068,7 +5062,7 @@
       '<p class="muted">Suggested session: full XP. Extras: 25%, ' +
       "max +" + EXTRA_XP_DAILY_CAP + " XP/day. Rest days earn XP too.</p>";
     $("rewards-summary").innerHTML =
-      '<article class="card"><h3>Level ' + level.level + " · " + escapeHtml(level.title) + "</h3>" +
+      '<article class="card"><h3>Level ' + level.displayLevel + "</h3>" +
       '<div class="session-meta"><span class="chip chip-xp">' +
       escapeHtml(xpGainedLabel(level)) + '</span><span class="chip">' +
       currentStreak(state, todayIso) + "-day streak</span></div>" +

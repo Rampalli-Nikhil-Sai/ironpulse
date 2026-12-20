@@ -45,7 +45,7 @@ The product should feel like a knowledgeable senior athlete in their corner: dir
 ### 4. Game-style rewards
 
 - Award XP for logging sessions, with larger rewards for key sessions (long run, strength). Only completing the suggested sequence session earns full XP; every other workout is an extra at 25%, capped at +30 XP/day, and re-logging a completed session never earns full XP twice. Hero/Rewards read "<total> XP gained · <remaining> XP to next level" with a Session XP + Badge XP breakdown.
-- 16 levels revealed in blocks of five (next block blurred, "Level not enough — Finish Level N to unlock"; current row CURRENT, finished rows ✓ ACHIEVED), from *First Steps* through race-distance milestones (*5K Finisher*, *10K Finisher*, *Half Marathoner*, *30K Finisher*) to *Marathoner*, so early progress feels fast and later levels feel earned; hidden prestige tiers continue beyond Marathoner.
+- 16 levels revealed in blocks of five (next block blurred, "Level not enough — Finish Level N to unlock"; current row CURRENT, finished rows ✓ ACHIEVED), shown by number only (Level 1…16, no level titles), so early progress feels fast and later levels feel earned; hidden prestige tiers continue as Level 17+.
 - Weekly quests (e.g. complete four sessions, one tendon/isometric session, one long or easy run, log body weight once).
 - Streaks for consecutive logging days.
 - Badges for milestones across categories: first session, ten sessions, tendon work, strength work, plyometrics/sprints, variety, total distance, streaks, body-weight logging, and mobility/recovery.

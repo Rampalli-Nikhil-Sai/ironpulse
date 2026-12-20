@@ -184,11 +184,13 @@ headings. Tokens live in `:root` (`--space-section`, `--space-card-gap`,
 ## Slim header
 
 Every tab shares one compact navy header bar (~62px plus safe area):
-44px avatar with pencil badge, name · level on one truncating line,
-XP-to-next line beneath, streak flame at the right, and the XP
-progress bar as the header's 4px bottom edge. No brand eyebrow, date,
-or streak tile — identity is persistent but small, and Today's rings
-are the visual hero. The sync whisper stays under the Today title.
+small avatar with pencil badge and nickname only at the left, centred
+"Level N" with "<current> XP / <next threshold> XP to Level N+1"
+beneath it (no level titles anywhere in the UI), streak flame at the
+right, and the XP progress bar as the header's 4px bottom edge. No
+brand eyebrow, date, or streak tile — identity is persistent but
+small, and Today's rings are the visual hero. The sync whisper stays
+under the Today title.
 
 ## Shape, spacing, elevation
 
@@ -279,10 +281,8 @@ enter the DOM, so they cannot be read, selected, or announced —
 screen readers get one line ("Levels 6 to 10 locked. Finish Level 5
 to unlock."). Finishing a block (e.g. reaching Level 6) reveals it
 with a subtle fade (disabled under reduced motion) and blurs the
-following block. The header XP label preserves the mystery: when the
-next level is in the blurred block it reads "… XP to Level 6 · ???".
-Hidden prestige (Marathoner II+) is unchanged: invisible until
-earned.
+following block. Rows show Level N only — no level titles. Hidden
+prestige (Level 17+) is unchanged: invisible until earned.
 
 ## Logging surfaces
 

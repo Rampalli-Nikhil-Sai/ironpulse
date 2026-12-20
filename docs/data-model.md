@@ -97,7 +97,7 @@ One weigh-in.
 
 ## Derived state (computed, not stored)
 
-- **XP and level** — derived from workout logs and badge unlocks (never stored as a counter, so deleting/re-adding a log stays exact); only completing a suggested sequence session (matched by `session_index`, or legacy `session_key` / exact title claiming that slot) earns full XP; every other workout is an extra at 25% capped at +30 XP/day, and duplicate completions of one session are extras; 16 levels from *First Steps* (0 XP) to *Marathoner* (17,200 XP), then hidden prestige tiers.
+- **XP and level** — derived from workout logs and badge unlocks (never stored as a counter, so deleting/re-adding a log stays exact); only completing a suggested sequence session (matched by `session_index`, or legacy `session_key` / exact title claiming that slot) earns full XP; every other workout is an extra at 25% capped at +30 XP/day, and duplicate completions of one session are extras; 16 levels from Level 1 (0 XP) to Level 16 (17,200 XP), shown by number only (no level titles in the UI), then hidden prestige tiers continuing as Level 17+.
 - **Streak** — consecutive days with a logged session.
 - **Weekly quests** — progress within the current week (sessions completed, tendon/isometric session, long/easy run, weigh-in).
 - **Badges** — milestone checks over history (session counts by category, total distance, streaks, weigh-ins, variety).

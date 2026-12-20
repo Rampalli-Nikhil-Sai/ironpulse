@@ -62,7 +62,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 .ip-splash-bar i{width:100%}
 }
 </style>
-<link rel="stylesheet" href="css/styles.css?v=44">
+<link rel="stylesheet" href="css/styles.css?v=45">
 </head>
 <body>
 <div id="ip-splash" role="status" aria-label="IronPulse is loading" title="Tap to skip">
@@ -354,10 +354,11 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
         <div class="bib-avatar" id="bib-avatar" aria-hidden="true"></div>
         <button type="button" class="bib-avatar-edit" id="profile-edit-btn" aria-label="Edit athlete profile" aria-haspopup="dialog"><span class="bib-avatar-pencil" aria-hidden="true">&#9998;</span></button>
       </div>
-      <div class="bib-identity-text">
-        <h1 class="bib-line"><span class="bib-name" id="bib-name">Athlete</span><span class="bib-dot" aria-hidden="true">·</span><span class="bib-level" id="bib-level">Level 1 · First Steps</span></h1>
-        <p class="xp-label" id="xp-label"></p>
-      </div>
+      <h1 class="bib-name" id="bib-name">Athlete</h1>
+    </div>
+    <div class="bib-center">
+      <p class="bib-level" id="bib-level">Level 1</p>
+      <p class="xp-label" id="xp-label">0 XP / 250 XP to Level 2</p>
     </div>
     <p class="bib-streak" aria-label="Day streak"><span aria-hidden="true">🔥</span> <span id="bib-streak">0</span></p>
   </div>
@@ -606,10 +607,10 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/library.js?v=44"></script>
-<script src="js/guides.js?v=44"></script>
-<script src="js/app.js?v=44"></script>
-<script type="module" src="js/firebase-sync.js?v=44"></script>
+<script src="js/library.js?v=45"></script>
+<script src="js/guides.js?v=45"></script>
+<script src="js/app.js?v=45"></script>
+<script type="module" src="js/firebase-sync.js?v=45"></script>
 <script>
 if ('serviceWorker' in navigator) {
   /* Cache-skew guard (Android Chrome / installed PWA): when a new

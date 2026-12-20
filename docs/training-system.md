@@ -99,28 +99,25 @@ badge named, +50 XP) = total XP gained.
   untouched default session category also follows the dominant
   exercise category at save (a strength gym day no longer saves as
   Run); an explicit category choice always wins.
-- **16 visible levels**, with race-distance identity before the
-  marathon: First Steps (0), Warm-Up Act (250), Habit Builder (600),
-  Base Builder (1,100), Tendon Guardian (1,800), Iron Legs (2,700),
-  5K Finisher (3,700), Endurance Engine (4,800), 10K Finisher
-  (6,000), Tempo Tamer (7,300), Half Marathoner (8,700), Long-Run
-  Local (10,200), 30K Finisher (11,800), Marathon Material (13,500),
-  Race Ready (15,300), Marathoner (17,200). At roughly 600 XP for a
-  full suggested week that is about 6–7 months logging daily, 7–8
-  months at five days a week. Existing athletes keep their XP; their
-  level/title simply remaps onto the new ladder.
+- **16 visible levels**, shown by number only (Level 1 at 0 XP,
+  Level 2 at 250, then 600 / 1,100 / 1,800 / 2,700 / 3,700 / 4,800 /
+  6,000 / 7,300 / 8,700 / 10,200 / 11,800 / 13,500 / 15,300, and
+  Level 16 at 17,200 XP; no level titles in the UI). At roughly
+  600 XP for a full suggested week that is about 6–7 months logging
+  daily, 7–8 months at five days a week. Existing athletes keep
+  their XP; their level simply remaps onto the new ladder.
 - **Levels reveal in blocks of five** in the classic IronPulse
   level ladder on Rewards: the current block is fully visible, the
   next block is blurred behind a "Level not enough — Finish Level N
   to unlock" lock note (locked
   titles/thresholds never enter the DOM), and later blocks are not
   rendered at all. Reaching Level 6 reveals 6–10 and blurs 11–15, and
-  so on; the current row reads CURRENT, finished rows ✓ ACHIEVED, and the hero XP label shows "???" for a next level inside the
-  blurred block.
-- **Hidden prestige.** Beyond Marathoner, Marathoner II, III, …
-  every +6,000 XP. Prestige is never listed or hinted at before it is
-  earned — Marathoner reads as the top level — then it appears in the
-  hero and Rewards with progress towards the next tier.
+  so on; the current row reads CURRENT, finished rows ✓ ACHIEVED, and
+  rows show Level N only (no level titles).
+- **Hidden prestige.** Beyond Level 16, Level 17, 18, … every
+  +6,000 XP. Prestige is never listed or hinted at before it is
+  earned — Level 16 reads as the top level — then it appears in the
+  header and Rewards with progress towards the next level.
 
 ## Safety rails
 
