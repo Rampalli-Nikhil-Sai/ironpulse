@@ -2382,7 +2382,7 @@
 
   /* "<total> XP gained · <remaining> XP to Level <n> · <Title>".
    * When the next level sits in the blurred block its title stays a
-   * mystery ("???") so the lock is not spoiled by the hero. */
+   * mystery ("???") so the lock is not spoiled by the header. */
   function xpGainedLabel(level) {
     if (level.prestige > 0) {
       return level.xp + " XP gained · " + level.xpForNextLevel +
@@ -2759,7 +2759,7 @@
   var nameSuggestion = "";
   /* Profile flow: new athletes (essentially empty profile, no skip on
    * record) build their profile in a full-screen step before Today;
-   * afterwards the pencil on the hero avatar opens the same form in an
+   * afterwards the pencil on the header avatar opens the same form in an
    * edit sheet from any page. One form node, two hosts. */
   var PROFILE_SETUP_DISMISSED_KEY = "ironpulse.profileSetupDismissed";
   var profileOnboardingActive = false;
@@ -3346,13 +3346,8 @@
   function renderHero() {
     var level = levelForXp(totalXp(state));
     var streak = currentStreak(state, todayIso);
-    $("bib-date").textContent = formatDate(todayIso);
     $("bib-level").textContent = "Level " + level.level + " · " + level.title;
     $("bib-streak").textContent = streak;
-    $("bib-sub").textContent = state.workouts.length
-      ? state.workouts.length + (state.workouts.length === 1 ? " session" : " sessions") +
-        " logged · " + totalDistanceKm(state) + " km total"
-      : "Log your first session to start earning XP.";
     $("xp-fill").style.width = level.percent + "%";
     $("xp-track").setAttribute("aria-valuenow", level.percent);
     $("xp-label").textContent = xpGainedLabel(level);

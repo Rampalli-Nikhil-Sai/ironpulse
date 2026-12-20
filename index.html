@@ -62,7 +62,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 .ip-splash-bar i{width:100%}
 }
 </style>
-<link rel="stylesheet" href="css/styles.css?v=43">
+<link rel="stylesheet" href="css/styles.css?v=44">
 </head>
 <body>
 <div id="ip-splash" role="status" aria-label="IronPulse is loading" title="Tap to skip">
@@ -283,7 +283,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
   </div>
 </section>
 
-<!-- PROFILE EDIT SHEET: opened by the pencil on the hero avatar, from
+<!-- PROFILE EDIT SHEET: opened by the pencil on the header avatar, from
      any page. Hosts the same shared profile form as onboarding. -->
 <div id="profile-sheet-backdrop" class="profile-sheet-backdrop hidden">
   <section id="profile-sheet" class="profile-sheet" role="dialog" aria-modal="true" aria-labelledby="profile-sheet-heading">
@@ -348,32 +348,22 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 </div>
 
 <header class="bib" aria-label="IronPulse summary">
-  <div class="bib-top">
-    <span class="bib-brand">IRONPULSE</span>
-    <span class="bib-date" id="bib-date"></span>
-  </div>
-  <p class="bib-kicker">Marathon training companion</p>
-  <div class="bib-main">
+  <div class="bib-bar">
     <div class="bib-identity">
       <div class="bib-avatar-wrap">
         <div class="bib-avatar" id="bib-avatar" aria-hidden="true"></div>
         <button type="button" class="bib-avatar-edit" id="profile-edit-btn" aria-label="Edit athlete profile" aria-haspopup="dialog"><span class="bib-avatar-pencil" aria-hidden="true">&#9998;</span></button>
       </div>
       <div class="bib-identity-text">
-        <p class="bib-name" id="bib-name">Athlete</p>
-        <h1 id="bib-level">Level 1 · First Steps</h1>
-        <p class="bib-sub" id="bib-sub">Log your first session to start earning XP.</p>
+        <h1 class="bib-line"><span class="bib-name" id="bib-name">Athlete</span><span class="bib-dot" aria-hidden="true">·</span><span class="bib-level" id="bib-level">Level 1 · First Steps</span></h1>
+        <p class="xp-label" id="xp-label"></p>
       </div>
     </div>
-    <div class="bib-number" aria-hidden="true">
-      <span id="bib-streak">0</span>
-      <small>day streak</small>
-    </div>
+    <p class="bib-streak" aria-label="Day streak"><span aria-hidden="true">🔥</span> <span id="bib-streak">0</span></p>
   </div>
   <div class="xp-track" role="progressbar" aria-label="Progress to next level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="xp-track">
     <div class="xp-fill" id="xp-fill"></div>
   </div>
-  <p class="xp-label" id="xp-label"></p>
 </header>
 
 <main id="main">
@@ -616,10 +606,10 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/library.js?v=43"></script>
-<script src="js/guides.js?v=43"></script>
-<script src="js/app.js?v=43"></script>
-<script type="module" src="js/firebase-sync.js?v=43"></script>
+<script src="js/library.js?v=44"></script>
+<script src="js/guides.js?v=44"></script>
+<script src="js/app.js?v=44"></script>
+<script type="module" src="js/firebase-sync.js?v=44"></script>
 <script>
 if ('serviceWorker' in navigator) {
   /* Cache-skew guard (Android Chrome / installed PWA): when a new

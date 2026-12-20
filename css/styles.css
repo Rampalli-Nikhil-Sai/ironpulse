@@ -131,7 +131,7 @@ body {
 }
 
 /* Tabular numbers wherever an athlete reads a stat. */
-.bib-number span, .xp-label, .ring-score, .athlete-chip-value, .stat-tile strong, .prescription,
+.bib-streak, .xp-label, .ring-score, .athlete-chip-value, .stat-tile strong, .prescription,
 .set-pace, .bar-value, .badge-progress, .history-item, .weigh-item,
 .quest-head, .level-row, .xp-row, input[type="number"] {
   font-variant-numeric: tabular-nums;
@@ -147,90 +147,64 @@ p:last-child { margin-bottom: 0; }
 }
 ::selection { background: var(--pulse); color: #fff; }
 
-/* ---------- Race-bib hero ---------- */
+/* ---------- Slim header (every tab) ----------
+ * One compact navy bar (~62px + safe area): avatar + pencil, name ·
+ * level, XP line, streak flame, XP progress as the bottom edge.
+ * Identity stays persistent; the data gets the screen. Today rings
+ * below are the visual hero. */
 .bib {
+  position: relative;
   background:
-    radial-gradient(circle at 88% -10%, rgba(242, 98, 46, 0.32), transparent 46%),
-    radial-gradient(circle at 8% 0%, rgba(255, 255, 255, 0.14), transparent 42%),
+    radial-gradient(circle at 88% -40%, rgba(242, 98, 46, 0.32), transparent 46%),
     linear-gradient(150deg, var(--ink-navy) 0%, #12294d 58%, #1d3a73 100%);
   color: #fff;
-  padding: calc(24px + env(safe-area-inset-top)) var(--page-pad) 26px;
-  border-bottom: 4px solid var(--pulse);
+  padding: calc(8px + env(safe-area-inset-top)) var(--page-pad) 10px;
 }
-.bib-top {
-  display: flex; justify-content: space-between; align-items: baseline;
-  gap: 12px; max-width: 760px; margin: 0 auto;
-}
-.bib-brand {
-  font-weight: 900; font-size: 0.92rem;
-  letter-spacing: 0.34em; text-transform: uppercase;
-}
-.bib-date {
-  letter-spacing: 0.08em; font-weight: 600; opacity: 0.82;
-  font-size: 0.78rem; text-align: right; text-transform: uppercase;
-}
-.bib-main {
+.bib-bar {
   display: flex; justify-content: space-between; align-items: center;
-  gap: 16px; max-width: 760px; margin: 16px auto 0;
+  gap: 12px; max-width: 760px; margin: 0 auto; min-height: 44px;
 }
-.bib-identity { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.bib-identity { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .bib-identity-text { min-width: 0; }
 .bib-avatar {
-  flex: 0 0 auto; width: 80px; height: 80px; border-radius: 50%;
-  overflow: hidden; border: 3px solid rgba(255, 255, 255, 0.9);
-  background: var(--navy-2); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+  flex: 0 0 auto; width: 44px; height: 44px; border-radius: 50%;
+  overflow: hidden; border: 2px solid rgba(255, 255, 255, 0.9);
+  background: var(--navy-2); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
-.bib-kicker {
-  max-width: 760px; margin: 12px auto 0; white-space: nowrap;
-  text-transform: uppercase; letter-spacing: 0.22em;
-  font-size: clamp(0.6rem, 3.1vw, 0.68rem); color: #ffc9a8; font-weight: 800;
+.bib-line {
+  margin: 0; display: flex; align-items: baseline; gap: 6px;
+  min-width: 0; white-space: nowrap; line-height: 1.25;
 }
 .bib-name {
-  margin: 4px 0 0; font-size: clamp(1.375rem, 5.6vw, 1.875rem);
-  font-weight: 900; line-height: 1.04; letter-spacing: -0.015em;
-  text-transform: uppercase; overflow-wrap: anywhere;
+  font-size: 0.9375rem; font-weight: 900; letter-spacing: -0.01em;
+  text-transform: uppercase; overflow: hidden; text-overflow: ellipsis;
 }
-.bib h1 {
-  margin: 6px 0 3px; font-size: 0.875rem; font-weight: 750;
-  letter-spacing: 0.02em; line-height: 1.25;
+.bib-dot { opacity: 0.55; flex: 0 0 auto; }
+.bib-level {
+  font-size: var(--text-caption); font-weight: 700; opacity: 0.88;
+  overflow: hidden; text-overflow: ellipsis;
 }
-.bib-sub { margin: 0; opacity: 0.88; font-size: 0.8125rem; }
-.bib-number {
-  flex: 0 0 auto; text-align: center; background: #fff; color: var(--ink-navy);
-  border-radius: 14px; padding: 10px 16px 8px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+.xp-label {
+  margin: 1px 0 0; font-size: 0.71875rem; font-weight: 650; opacity: 0.82;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  line-height: 1.3;
 }
-.bib-number span { display: block; font-size: 2rem; font-weight: 900; line-height: 1; letter-spacing: -0.02em; }
-.bib-number small {
-  text-transform: uppercase; letter-spacing: 0.14em;
-  font-size: 0.62rem; font-weight: 800; color: var(--pulse-deep);
-}
-@media (max-width: 380px) {
-  :root { --page-pad: 16px; --card-pad: 18px; }
-}
-@media (max-width: 520px) {
-  .bib-kicker { letter-spacing: 0.14em; }
-  .bib-identity { gap: 12px; }
-  .bib-avatar { width: 64px; height: 64px; }
-  .bib-number { padding: 8px 12px 6px; }
-  .bib-number span { font-size: 1.6rem; }
+.bib-streak {
+  flex: 0 0 auto; margin: 0; font-size: 0.9375rem; font-weight: 900;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .xp-track {
-  max-width: 760px; margin: 20px auto 0; height: 10px;
-  border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.2); overflow: hidden;
+  position: absolute; left: 0; right: 0; bottom: 0; height: 4px;
+  background: rgba(255, 255, 255, 0.18); overflow: hidden;
 }
 .xp-fill {
-  height: 100%; width: 0%; border-radius: var(--radius-pill);
+  height: 100%; width: 0%;
   background: linear-gradient(90deg, var(--gold), var(--pulse));
   transition: width 600ms var(--ease-out);
 }
-.xp-label {
-  max-width: 760px; margin: 8px auto 0;
-  font-size: 0.8125rem; font-weight: 650; opacity: 0.94;
-}
-.account-status-line {
-  max-width: 760px; margin: 5px auto 0; font-size: 0.75rem; opacity: 0.8;
+@media (max-width: 380px) {
+  :root { --page-pad: 16px; --card-pad: 18px; }
+  .bib-identity { gap: 10px; }
 }
 
 /* ---------- Layout ---------- */
@@ -1357,7 +1331,7 @@ input.sets-count-input {
  * New athletes build their profile in a full-screen step before Today
  * (splash -> welcome -> profile -> Today; sequencing rules are inline
  * in index.html and mirrored here). Afterwards the pencil badge on the
- * hero avatar — persistent across every view — opens the same form in
+ * header avatar — persistent across every view — opens the same form in
  * a sheet. There is no profile card on Today. */
 .profile-onboarding { display: none; }
 html.profile-pending .bib,
@@ -1386,22 +1360,22 @@ html.profile-pending .profile-onboarding { display: block; }
 .profile-onboarding-card .btn { min-height: 48px; }
 .profile-skip { margin-top: 14px; }
 
-/* Pencil badge overlapping the hero avatar. Visual badge is small;
+/* Pencil badge overlapping the header avatar. Visual badge is small;
  * the button hit area is 44px. */
 .bib-avatar-wrap { position: relative; flex: 0 0 auto; }
 .bib-avatar-edit {
-  position: absolute; right: -10px; bottom: -10px;
+  position: absolute; right: -14px; bottom: -14px;
   width: 44px; height: 44px; padding: 0;
   border: 0; background: transparent; cursor: pointer;
   display: grid; place-items: center;
   -webkit-tap-highlight-color: transparent;
 }
 .bib-avatar-pencil {
-  width: 28px; height: 28px; border-radius: 50%;
+  width: 22px; height: 22px; border-radius: 50%;
   display: grid; place-items: center;
   background: var(--pulse); color: #fff;
-  font-size: 0.95rem; line-height: 1;
-  border: 2.5px solid #fff;
+  font-size: 0.75rem; line-height: 1;
+  border: 2px solid #fff;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
   transition: transform var(--motion-fast) var(--ease-out),
     background-color var(--motion-fast) var(--ease-out);

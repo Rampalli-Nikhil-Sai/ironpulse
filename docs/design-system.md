@@ -103,7 +103,7 @@ Adopted:
 - Flat cards, hairline borders, one soft shadow (adidas, Strava, On).
 - Warm off-white canvas instead of clinical white (Strava).
 - Dark mode via `prefers-color-scheme` tokens (Strava, Nike Run Club):
-  the same system inverted, hero and splash stay navy in both.
+  the same system inverted, header and splash stay navy in both.
 - Motion 150–320ms, ease-out entrances, transform/opacity only,
   stagger for lists, full reduced-motion support.
 
@@ -171,7 +171,7 @@ headings. Tokens live in `:root` (`--space-section`, `--space-card-gap`,
 | Role | Size | Weight | Tracking | Case |
 |---|---|---|---|---|
 | View title | 1.25rem (20px) | 900 | -0.015em | Uppercase |
-| Athlete name (hero) | clamp 1.375–1.875rem | 900 | -0.015em | Uppercase |
+| Athlete name (slim header) | 0.9375rem (15px) | 900 | -0.01em | Uppercase, truncates |
 | Session title | clamp 1.25–1.5rem | 900 | -0.015em | Uppercase |
 | Card heading | 1.0625rem (17px) | 850 | 0.07em | Uppercase |
 | Section / field label | 0.75rem (12px) | 800–850 | 0.06–0.16em | Uppercase, muted |
@@ -180,6 +180,15 @@ headings. Tokens live in `:root` (`--space-section`, `--space-card-gap`,
 | Stat number | 1.75rem | 900 | -0.02em | Tabular |
 | Chip / nav label | 0.6875–0.75rem | 750–800 | 0.03–0.04em | Uppercase |
 | Inputs | 16px minimum | 400 | normal | — (prevents iOS focus zoom) |
+
+## Slim header
+
+Every tab shares one compact navy header bar (~62px plus safe area):
+44px avatar with pencil badge, name · level on one truncating line,
+XP-to-next line beneath, streak flame at the right, and the XP
+progress bar as the header's 4px bottom edge. No brand eyebrow, date,
+or streak tile — identity is persistent but small, and Today's rings
+are the visual hero. The sync whisper stays under the Today title.
 
 ## Shape, spacing, elevation
 
@@ -216,7 +225,7 @@ UI chrome — and both respect reduced motion.
 ## Welcome gate
 
 First-time visitors land on a full-screen welcome after the splash:
-navy brand field (same gradient family as splash/hero in both
+navy brand field (same gradient family as splash/header in both
 schemes), pulse motif, uppercase display headline, three value
 points, and a scheme-token form card (Google, then a Sign in /
 Create account segmented toggle, email + password, forgot password).
@@ -244,8 +253,8 @@ cloud sync dismisses it automatically, and existing athletes never
 see it. Sequencing is structural (`html.profile-pending`, decided
 synchronously pre-paint like the welcome gate) so Today never flashes.
 Afterwards the profile leaves Today entirely: a small pulse-orange
-pencil badge overlaps the hero avatar (44px hit area, visible on
-every view because the hero is persistent) and opens the same shared
+pencil badge overlaps the header avatar (44px hit area, visible on
+every view because the slim header is persistent) and opens the same shared
 form in a bottom sheet (centred panel on larger screens, `role=
 "dialog"`, Esc/backdrop close, focus returns to the pencil).
 
@@ -270,7 +279,7 @@ enter the DOM, so they cannot be read, selected, or announced —
 screen readers get one line ("Levels 6 to 10 locked. Finish Level 5
 to unlock."). Finishing a block (e.g. reaching Level 6) reveals it
 with a subtle fade (disabled under reduced motion) and blurs the
-following block. The hero XP label preserves the mystery: when the
+following block. The header XP label preserves the mystery: when the
 next level is in the blurred block it reads "… XP to Level 6 · ???".
 Hidden prestige (Marathoner II+) is unchanged: invisible until
 earned.
@@ -291,9 +300,7 @@ time; blank sets open expanded. The Sets stepper is compact
 (`− [n] +`, 64px input, hint flows after/below — global full-width
 input rules must not stretch it). Date inputs are constrained
 inside their cards on iOS/Android (`min-width: 0`, shrinkable grid
-tracks, 16px inputs). The hero eyebrow "MARATHON TRAINING
-COMPANION" sits on its own full-width line so it never wraps on
-mobile.
+tracks, 16px inputs).
 
 ## Declutter: progressive disclosure
 

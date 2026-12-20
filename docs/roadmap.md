@@ -28,7 +28,7 @@ and derived Personal records. Still future:
 
 - Athlete identity: **built** (2026-12-20) — optional athlete name,
   six animated built-in avatars, or an own photo (cropped/shrunk
-  on-device), shown on the race-bib hero and synced with the profile.
+  on-device), shown on the slim header and synced with the profile.
 - Tap-to-learn exercise guides on Today: **built** (2026-12-20) —
   animated movement pictograms plus plain-English steps for all 61
   library exercises, Today page only, fully offline. Optional external
