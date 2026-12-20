@@ -32,9 +32,12 @@ const UPLOAD_DEBOUNCE_MS = 2500;
 
 export function isEmptyState(state) {
   if (!state || typeof state !== "object") return true;
-  const hasProfile = !!(state.profile &&
-    (state.profile.height_cm || state.profile.current_weekly_km ||
-     state.profile.goal || state.profile.race_date));
+  const profile = state.profile || {};
+  const hasProfile = !!(profile.height_cm || profile.current_weekly_km ||
+    profile.goal || profile.race_date ||
+    /* Athlete identity alone is meaningful data worth syncing. */
+    (typeof profile.name === "string" && profile.name.trim()) ||
+    profile.avatar || profile.avatar_photo);
   return !hasProfile &&
     !(Array.isArray(state.workouts) && state.workouts.length) &&
     !(Array.isArray(state.body_metrics) && state.body_metrics.length) &&
@@ -637,6 +640,13 @@ function listenForRemoteChanges() {
 async function handleUser(user) {
   currentUser = user;
   authError = "";
+  /* Prefill the athlete-name field from the account's display name
+   * (Google sign-in) when no name is saved yet. The app only fills an
+   * empty field; nothing is saved until the athlete saves the profile. */
+  if (user && user.displayName && app() &&
+      typeof app().suggestAthleteName === "function") {
+    app().suggestAthleteName(user.displayName);
+  }
   if (!user) {
     if (unsubscribeSnapshot) { unsubscribeSnapshot(); unsubscribeSnapshot = null; }
     clearTimeout(uploadTimer);

@@ -22,10 +22,14 @@
     <span class="bib-date" id="bib-date"></span>
   </div>
   <div class="bib-main">
-    <div>
-      <p class="bib-kicker">Marathon training companion</p>
-      <h1 id="bib-level">Level 1 · First Steps</h1>
-      <p class="bib-sub" id="bib-sub">Log your first session to start earning XP.</p>
+    <div class="bib-identity">
+      <div class="bib-avatar" id="bib-avatar" aria-hidden="true"></div>
+      <div class="bib-identity-text">
+        <p class="bib-kicker">Marathon training companion</p>
+        <p class="bib-name" id="bib-name">Athlete</p>
+        <h1 id="bib-level">Level 1 · First Steps</h1>
+        <p class="bib-sub" id="bib-sub">Log your first session to start earning XP.</p>
+      </div>
     </div>
     <div class="bib-number" aria-hidden="true">
       <span id="bib-streak">0</span>
@@ -47,8 +51,30 @@
 
     <article class="card" aria-labelledby="profile-heading">
       <h3 id="profile-heading">Athlete profile</h3>
-      <p class="muted">Your height powers the BMI graph; your current weekly kilometres scale the suggested sessions. Until you save this, sessions stay deliberately gentle.</p>
+      <p class="muted">Make it yours: add your name and pick an animated avatar, or use your own photo. Your height powers the BMI graph; your current weekly kilometres scale the suggested sessions. Until you save this, sessions stay deliberately gentle.</p>
+      <div class="identity-preview">
+        <div class="identity-avatar" id="profile-avatar-preview" aria-hidden="true"></div>
+        <div>
+          <strong id="profile-preview-name">Athlete</strong>
+          <p class="muted" id="profile-preview-note">Distance runner avatar</p>
+        </div>
+      </div>
       <form id="profile-form">
+        <label>Athlete name (optional)
+          <input type="text" id="profile-name" maxlength="40" autocomplete="name" placeholder="e.g. Alex">
+        </label>
+        <fieldset class="avatar-fieldset">
+          <legend>Choose your animated avatar</legend>
+          <div class="avatar-grid" id="avatar-picker" role="group" aria-label="Animated avatar choices"></div>
+          <p class="muted">Avatar choices save straight away. Prefer your own picture? Use a photo instead — it is cropped square, shrunk on your device, and syncs with your account.</p>
+          <div class="button-row">
+            <label class="btn btn-ghost file-label">Use your own photo
+              <input type="file" id="profile-photo" accept="image/*" class="visually-hidden">
+            </label>
+            <button type="button" class="btn btn-ghost hidden" id="remove-photo-btn">Remove photo — use animated avatar</button>
+          </div>
+          <p class="account-error hidden" id="photo-error" role="alert"></p>
+        </fieldset>
         <div class="grid-2">
           <label>Height (cm)
             <input type="number" id="profile-height" min="100" max="250" step="0.1" inputmode="decimal" placeholder="e.g. 172">

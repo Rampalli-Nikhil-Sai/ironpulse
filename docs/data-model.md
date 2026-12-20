@@ -14,10 +14,21 @@ One record per athlete.
 
 | Field | Notes |
 | --- | --- |
+| `name` | Optional athlete name (max 40 chars, trimmed). Shown on the race-bib hero; falls back to "Athlete". A Google sign-in display name is only ever prefilled into the form — never saved without the athlete saving the profile. |
+| `avatar` | Optional id of a built-in animated avatar (`distance-runner`, `sprinter`, `trail-runner`, `strength-athlete`, `medal-finisher`, `sunrise-runner`), rendered as inline SVG + CSS animation; no external images. |
+| `avatar_photo` | Optional own photo instead of the animated avatar: a square JPEG data URL, centre-cropped and downscaled on-device to at most 256×256 and ~60 KB so it syncs safely inside the 1 MiB Firestore document. Removing it returns to the chosen animated avatar. |
 | `height_cm` | Used to calculate BMI. |
 | `goal` | Free text, e.g. "first marathon". |
 | `race_date` | Optional; anchors phase timing when set. |
 | `current_weekly_km` | Baseline used to scale suggested sessions. |
+
+Identity fields live inside `profile`, so they sync and export/import
+with the rest of the state and need no Firestore rules change (the
+rules restrict only the top-level `state` keys). Name/avatar/photo
+alone counts as meaningful data for sync decisions. Saving the profile
+form never wipes avatar/photo, and choosing an avatar/photo never
+wipes name or training fields. Invalid identity values from an import
+are dropped on load.
 
 ## Workout
 

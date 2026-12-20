@@ -13,6 +13,9 @@
 
 ## Phase 2 — Make it a daily habit
 
+- Athlete identity: **built** (2026-12-20) — optional athlete name,
+  six animated built-in avatars, or an own photo (cropped/shrunk
+  on-device), shown on the race-bib hero and synced with the profile.
 - Morning session summaries and gentle reminders.
 - Richer stats: strength progression per exercise, tendon-session consistency, effort trends.
 

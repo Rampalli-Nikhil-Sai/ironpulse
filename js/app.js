@@ -81,6 +81,221 @@
     return id;
   }
 
+  /* ---------------- athlete identity (name + avatar) ---------------- */
+
+  var MAX_ATHLETE_NAME = 40;
+  var PHOTO_MAX_DIM = 256;
+  /* ~60 KB cap: the photo rides inside the synced state document, which
+   * Firestore caps at 1 MiB, so it must stay small. */
+  var PHOTO_MAX_BYTES = 60 * 1024;
+
+  var AVATARS = [
+    { id: "distance-runner", label: "Distance runner" },
+    { id: "sprinter", label: "Sprinter" },
+    { id: "trail-runner", label: "Trail runner" },
+    { id: "strength-athlete", label: "Strength athlete" },
+    { id: "medal-finisher", label: "Medal finisher" },
+    { id: "sunrise-runner", label: "Sunrise runner" }
+  ];
+  var DEFAULT_AVATAR_ID = AVATARS[0].id;
+
+  function cleanAthleteName(name) {
+    if (typeof name !== "string") return "";
+    return name.trim().replace(/\s+/g, " ").slice(0, MAX_ATHLETE_NAME);
+  }
+
+  function avatarById(id) {
+    for (var i = 0; i < AVATARS.length; i++) {
+      if (AVATARS[i].id === id) return AVATARS[i];
+    }
+    return AVATARS[0];
+  }
+
+  function isValidAvatarId(id) {
+    return AVATARS.some(function (a) { return a.id === id; });
+  }
+
+  /* Estimated decoded size of a base64 data URL, in bytes. */
+  function photoDataUrlBytes(dataUrl) {
+    if (typeof dataUrl !== "string") return Infinity;
+    var comma = dataUrl.indexOf(",");
+    if (comma < 0) return Infinity;
+    var b64 = dataUrl.slice(comma + 1);
+    var padding = b64.endsWith("==") ? 2 : (b64.endsWith("=") ? 1 : 0);
+    return Math.floor(b64.length * 3 / 4) - padding;
+  }
+
+  function isValidAvatarPhoto(dataUrl) {
+    return typeof dataUrl === "string" &&
+      dataUrl.indexOf("data:image/jpeg;base64,") === 0 &&
+      photoDataUrlBytes(dataUrl) <= PHOTO_MAX_BYTES;
+  }
+
+  /*
+   * Copy a profile, cleaning the identity fields. Unknown fields are
+   * preserved for forward compatibility; an invalid name/avatar/photo
+   * (e.g. from a hand-edited import) is dropped rather than rendered.
+   */
+  function sanitiseProfile(profile) {
+    if (!profile || typeof profile !== "object") return null;
+    var out = Object.assign({}, profile);
+    var name = cleanAthleteName(out.name);
+    if (name) out.name = name; else delete out.name;
+    if (!isValidAvatarId(out.avatar)) delete out.avatar;
+    if (!isValidAvatarPhoto(out.avatar_photo)) delete out.avatar_photo;
+    return out;
+  }
+
+  /*
+   * Merge form/identity fields into the existing profile without wiping
+   * the rest: saving height/goal keeps avatar + photo, and choosing an
+   * avatar or photo keeps name/height/goal.
+   */
+  function mergeProfileFields(existing, fields) {
+    var merged = Object.assign({}, sanitiseProfile(existing) || {}, fields || {});
+    return sanitiseProfile(merged) || {};
+  }
+
+  function profileHasIdentity(profile) {
+    if (!profile || typeof profile !== "object") return false;
+    return !!(cleanAthleteName(profile.name) ||
+      isValidAvatarId(profile.avatar) ||
+      isValidAvatarPhoto(profile.avatar_photo));
+  }
+
+  /*
+   * Built-in animated avatars: inline SVG, no external images. Limbs
+   * swing via CSS classes (see styles.css); prefers-reduced-motion
+   * freezes them. Each scene is drawn in a 100x100 viewBox and shown
+   * inside a circular badge.
+   */
+  function runnerFigure(o) {
+    var lean = o.lean ? ' transform="rotate(' + o.lean + ' 48 56)"' : "";
+    var hair = "";
+    if (o.hairStyle === "ponytail") {
+      hair = '<path d="M52 18 Q40 22 38 36" stroke="' + o.hair + '" stroke-width="6" fill="none" stroke-linecap="round"/>';
+    } else if (o.hairStyle === "bun") {
+      hair = '<circle cx="51" cy="15" r="5" fill="' + o.hair + '"/>';
+    } else if (o.hairStyle === "hijab") {
+      hair = '<path d="M46 30 a13 13 0 1 1 24 -6 l3 16 q-14 7 -26 2 z" fill="' + o.hair + '"/>';
+    } else {
+      hair = '<path d="M50 24 a9.5 9.5 0 0 1 17 -5 l-3 6 a8 8 0 0 0 -12 3 z" fill="' + o.hair + '"/>';
+    }
+    var accessory = "";
+    if (o.accessory === "headband") {
+      accessory = '<path d="M51 21 Q59 15 68 20" stroke="' + o.accent + '" stroke-width="4.5" fill="none" stroke-linecap="round"/>';
+    } else if (o.accessory === "cap") {
+      accessory = '<path d="M50 22 a10 10 0 0 1 19 -3 l9 2 -1 4 -27 1 z" fill="' + o.accent + '"/>';
+    } else if (o.accessory === "backpack") {
+      accessory = '<rect x="34" y="36" width="11" height="17" rx="5" fill="' + o.accent + '" transform="rotate(14 40 44)"/>';
+    }
+    function limb(cls, origin, d, colour, width, extra) {
+      return '<g class="' + cls + '" style="transform-origin:' + origin + '">' +
+        '<path d="' + d + '" stroke="' + colour + '" stroke-width="' + width +
+        '" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' + (extra || "") + "</g>";
+    }
+    return '<g class="av-bob"><g' + lean + ">" +
+      limb("av-swing-b", "46px 56px", "M46 56 L33 67 L24 61", o.skin, 7,
+        '<path d="M24 61 l-6 2" stroke="' + o.accent + '" stroke-width="5" stroke-linecap="round"/>') +
+      limb("av-swing-a", "52px 40px", "M52 40 L41 50 L47 60", o.skin, 6) +
+      '<path d="M55 33 L46 56" stroke="' + o.kit + '" stroke-width="11" stroke-linecap="round"/>' +
+      '<path d="M46 56 L52 50" stroke="' + o.shorts + '" stroke-width="10" stroke-linecap="round"/>' +
+      hair +
+      '<circle cx="59" cy="25" r="9" fill="' + o.skin + '"/>' +
+      accessory +
+      limb("av-swing-a", "46px 56px", "M46 56 L61 65 L57 82", o.skin, 7,
+        '<path d="M57 82 l8 1" stroke="' + o.accent + '" stroke-width="5" stroke-linecap="round"/>') +
+      limb("av-swing-b", "52px 40px", "M52 40 L65 47 L59 58", o.skin, 6) +
+      "</g></g>";
+  }
+
+  function strengthFigure() {
+    return '<g class="av-press">' +
+      '<path d="M18 24 H82" stroke="#e9a13b" stroke-width="5" stroke-linecap="round"/>' +
+      '<rect x="10" y="13" width="9" height="22" rx="3" fill="#f2622e"/>' +
+      '<rect x="81" y="13" width="9" height="22" rx="3" fill="#f2622e"/>' +
+      '<rect x="21" y="16" width="7" height="16" rx="3" fill="#ffc9a8"/>' +
+      '<rect x="72" y="16" width="7" height="16" rx="3" fill="#ffc9a8"/>' +
+      '<path d="M44 46 L34 28 M56 46 L66 28" stroke="#8d5a3b" stroke-width="7" stroke-linecap="round"/>' +
+      "</g>" +
+      '<g class="av-bob">' +
+      '<path d="M46 64 L38 84 M54 64 L62 84" stroke="#8d5a3b" stroke-width="8" stroke-linecap="round"/>' +
+      '<path d="M38 84 h-6 M62 84 h6" stroke="#f2622e" stroke-width="5" stroke-linecap="round"/>' +
+      '<path d="M50 44 L50 65" stroke="#0e7c6b" stroke-width="13" stroke-linecap="round"/>' +
+      '<circle cx="50" cy="34" r="9.5" fill="#8d5a3b"/>' +
+      '<circle cx="50" cy="23" r="5" fill="#1d1712"/>' +
+      '<path d="M41 32 a9.5 9.5 0 0 1 18 -3 l-2 5 a8 8 0 0 0 -14 2 z" fill="#1d1712"/>' +
+      "</g>";
+  }
+
+  function finisherFigure() {
+    return '<g class="av-bob av-bob-big">' +
+      '<path d="M46 58 L36 74 L28 70 M46 58 L58 70 L54 84" stroke="#f1c6a0" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<path d="M54 84 l8 1 M28 70 l-7 2" stroke="#14264c" stroke-width="5" stroke-linecap="round"/>' +
+      '<path d="M52 36 L46 58" stroke="#f2622e" stroke-width="11" stroke-linecap="round"/>' +
+      '<path d="M51 40 L36 26 M52 39 L68 24" stroke="#f1c6a0" stroke-width="6.5" stroke-linecap="round"/>' +
+      '<circle cx="57" cy="27" r="9" fill="#f1c6a0"/>' +
+      '<path d="M48 25 a9.5 9.5 0 0 1 17 -5 l-3 6 a8 8 0 0 0 -12 3 z" fill="#7a4a21"/>' +
+      '<g class="av-medal" style="transform-origin:51px 40px">' +
+      '<path d="M47 38 L51 49 L55 37" stroke="#14264c" stroke-width="3.5" fill="none"/>' +
+      '<circle cx="51" cy="53" r="6" fill="#e9a13b" stroke="#c94a1d" stroke-width="2"/>' +
+      '<path d="M51 49.5 l1.2 2.4 2.6.4 -1.9 1.8.5 2.6 -2.4-1.3 -2.4 1.3.5-2.6 -1.9-1.8 2.6-.4z" fill="#fff3d6"/>' +
+      "</g></g>";
+  }
+
+  function avatarSvg(id) {
+    var scene = "";
+    var figure = "";
+    switch (avatarById(id).id) {
+      case "sprinter":
+        scene = '<rect width="100" height="100" fill="#0e7c6b"/>' +
+          '<g class="av-speed" stroke="#bfe8dd" stroke-width="4" stroke-linecap="round">' +
+          '<path d="M4 34 H26 M0 48 H20 M6 62 H24"/></g>' +
+          '<path d="M0 90 H100" stroke="#0a5c4f" stroke-width="10"/>';
+        figure = runnerFigure({ skin: "#6b4226", hair: "#14100c", hairStyle: "ponytail",
+          kit: "#e9a13b", shorts: "#14264c", accent: "#ffffff", lean: 10 });
+        break;
+      case "trail-runner":
+        scene = '<rect width="100" height="100" fill="#2e6b4f"/>' +
+          '<circle cx="82" cy="18" r="9" fill="#f7d774"/>' +
+          '<path d="M0 78 Q26 62 48 74 T100 70 V100 H0z" fill="#1e4d36"/>' +
+          '<path d="M10 70 l6 -16 6 16z M84 72 l6 -18 6 18z" fill="#173d2a"/>';
+        figure = runnerFigure({ skin: "#e0ac82", hair: "#4a2f1d", hairStyle: "short",
+          kit: "#ffffff", shorts: "#0e7c6b", accent: "#f2622e", accessory: "cap" });
+        break;
+      case "strength-athlete":
+        scene = '<rect width="100" height="100" fill="#14264c"/>' +
+          '<circle cx="50" cy="52" r="38" fill="#1d3a73"/>' +
+          '<path d="M0 92 H100" stroke="#0d1a36" stroke-width="10"/>';
+        figure = strengthFigure();
+        break;
+      case "medal-finisher":
+        scene = '<rect width="100" height="100" fill="#f7c948"/>' +
+          '<g class="av-confetti"><circle cx="16" cy="18" r="3" fill="#f2622e"/>' +
+          '<circle cx="84" cy="14" r="3" fill="#0e7c6b"/><circle cx="70" cy="30" r="2.5" fill="#14264c"/>' +
+          '<circle cx="26" cy="36" r="2.5" fill="#0e7c6b"/><circle cx="90" cy="44" r="3" fill="#f2622e"/></g>' +
+          '<path d="M0 92 H100" stroke="#e9a13b" stroke-width="10"/>';
+        figure = finisherFigure();
+        break;
+      case "sunrise-runner":
+        scene = '<rect width="100" height="100" fill="#fdeadd"/>' +
+          '<circle class="av-sun" cx="72" cy="42" r="17" fill="#f2622e"/>' +
+          '<path d="M0 76 Q30 62 58 72 T100 68 V100 H0z" fill="#14264c"/>';
+        figure = runnerFigure({ skin: "#7a4a2b", hair: "#0e7c6b", hairStyle: "hijab",
+          kit: "#14264c", shorts: "#f2622e", accent: "#e9a13b" });
+        break;
+      default: /* distance-runner */
+        scene = '<rect width="100" height="100" fill="#1d3a73"/>' +
+          '<circle cx="18" cy="16" r="3" fill="#ffc9a8"/><circle cx="86" cy="12" r="2.5" fill="#ffc9a8"/>' +
+          '<path d="M0 90 H100" stroke="#14264c" stroke-width="12"/>' +
+          '<path d="M4 90 H28 M42 90 H66 M80 90 H98" stroke="#f2622e" stroke-width="3.5" stroke-linecap="round"/>';
+        figure = runnerFigure({ skin: "#b07a4f", hair: "#2b2118", hairStyle: "short",
+          kit: "#f2622e", shorts: "#ffffff", accent: "#e9a13b", accessory: "headband" });
+    }
+    return '<svg class="avatar-svg" viewBox="0 0 100 100" aria-hidden="true" focusable="false">' +
+      scene + figure + "</svg>";
+  }
+
   function exerciseByName(state, name) {
     var all = EXERCISES.concat(state.custom_exercises || []);
     for (var i = 0; i < all.length; i++) {
@@ -106,7 +321,9 @@
   function normaliseState(raw) {
     var state = emptyState();
     if (!raw || typeof raw !== "object") return state;
-    if (raw.profile && typeof raw.profile === "object") state.profile = raw.profile;
+    if (raw.profile && typeof raw.profile === "object") {
+      state.profile = sanitiseProfile(raw.profile);
+    }
     if (typeof raw.plan_start === "string") state.plan_start = raw.plan_start;
     if (Array.isArray(raw.workouts)) state.workouts = raw.workouts;
     if (Array.isArray(raw.custom_exercises)) state.custom_exercises = raw.custom_exercises;
@@ -119,7 +336,7 @@
     if (!state) return false;
     var profile = state.profile || {};
     return !!(profile.height_cm || profile.current_weekly_km ||
-      profile.goal || profile.race_date ||
+      profile.goal || profile.race_date || profileHasIdentity(profile) ||
       (state.workouts && state.workouts.length) ||
       (state.body_metrics && state.body_metrics.length) ||
       (state.custom_exercises && state.custom_exercises.length));
@@ -664,6 +881,10 @@
 
   var state = emptyState();
   var todayIso = toISODate(new Date());
+  /* Name suggested by the sync layer (e.g. Google displayName). Only
+   * ever fills an empty name field; never saved without the athlete
+   * pressing Save profile, and never overwrites a saved name. */
+  var nameSuggestion = "";
 
   function loadState() {
     try {
@@ -746,7 +967,21 @@
         }
         return { backupKey: backupKey };
       },
-      toast: toast
+      toast: toast,
+      suggestAthleteName: function (name) {
+        var cleaned = cleanAthleteName(name);
+        if (!cleaned) return false;
+        if (state.profile && cleanAthleteName(state.profile.name)) return false;
+        nameSuggestion = cleaned;
+        if (typeof document !== "undefined") {
+          var input = $("profile-name");
+          if (input && !input.value.trim()) {
+            input.value = cleaned;
+            renderIdentity();
+          }
+        }
+        return true;
+      }
     };
   }
 
@@ -808,6 +1043,151 @@
     return '<div class="session-meta">' + chips.join("") + "</div>";
   }
 
+  /* ---------- athlete identity UI ---------- */
+
+  function identityProfile() {
+    return state.profile || {};
+  }
+
+  function currentAvatarId() {
+    var id = identityProfile().avatar;
+    return isValidAvatarId(id) ? id : DEFAULT_AVATAR_ID;
+  }
+
+  function avatarDisplayHtml(profile) {
+    if (profile && isValidAvatarPhoto(profile.avatar_photo)) {
+      return '<img class="avatar-photo" src="' + escapeHtml(profile.avatar_photo) +
+        '" alt="">';
+    }
+    return avatarSvg(profile ? profile.avatar : null);
+  }
+
+  function buildAvatarPicker() {
+    $("avatar-picker").innerHTML = AVATARS.map(function (avatar) {
+      return '<button type="button" class="avatar-choice" data-avatar="' +
+        avatar.id + '" aria-pressed="false" aria-label="Choose ' +
+        escapeHtml(avatar.label) + ' avatar">' +
+        '<span class="avatar-thumb">' + avatarSvg(avatar.id) + "</span>" +
+        '<span class="avatar-choice-label">' + escapeHtml(avatar.label) +
+        "</span></button>";
+    }).join("");
+    document.querySelectorAll(".avatar-choice").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        selectAvatar(btn.getAttribute("data-avatar"));
+      });
+    });
+  }
+
+  function selectAvatar(id) {
+    if (!isValidAvatarId(id)) return;
+    state.profile = mergeProfileFields(state.profile, { avatar: id });
+    saveState();
+    renderIdentity();
+    toast(identityProfile().avatar_photo
+      ? avatarById(id).label + " avatar saved — it will show when you remove your photo."
+      : avatarById(id).label + " avatar saved.");
+  }
+
+  function renderIdentity() {
+    var profile = identityProfile();
+    var savedName = cleanAthleteName(profile.name);
+    $("bib-avatar").innerHTML = avatarDisplayHtml(profile);
+    $("bib-name").textContent = savedName || "Athlete";
+
+    var nameInput = $("profile-name");
+    var previewName = cleanAthleteName(nameInput ? nameInput.value : "") ||
+      savedName || "Athlete";
+    $("profile-avatar-preview").innerHTML = avatarDisplayHtml(profile);
+    $("profile-preview-name").textContent = previewName;
+    $("profile-preview-note").textContent = profile.avatar_photo
+      ? "Your photo is showing. Remove it to go back to your animated avatar."
+      : avatarById(currentAvatarId()).label + " avatar" +
+        (savedName ? "" : " — add your name and save to make it yours.");
+    $("remove-photo-btn").classList.toggle("hidden", !profile.avatar_photo);
+
+    document.querySelectorAll(".avatar-choice").forEach(function (btn) {
+      var selected = btn.getAttribute("data-avatar") === currentAvatarId() &&
+        isValidAvatarId(profile.avatar);
+      btn.classList.toggle("selected", selected);
+      btn.setAttribute("aria-pressed", selected ? "true" : "false");
+    });
+  }
+
+  function showPhotoError(message) {
+    var el = $("photo-error");
+    el.textContent = message || "";
+    el.classList.toggle("hidden", !message);
+    if (message) toast(message);
+  }
+
+  /*
+   * Downscale/crop an uploaded photo to a square JPEG data URL that
+   * fits PHOTO_MAX_BYTES, so it can sync inside the state document
+   * without threatening Firestore's 1 MiB document cap.
+   */
+  function processPhotoFile(file) {
+    showPhotoError("");
+    if (!file) return;
+    if (file.type && file.type.indexOf("image/") !== 0) {
+      showPhotoError("That file is not an image — choose a photo (JPG, PNG, …).");
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      showPhotoError("That photo is very large — choose one under 15 MB.");
+      return;
+    }
+    var load = (typeof createImageBitmap === "function")
+      ? createImageBitmap(file, { imageOrientation: "from-image" })
+          .catch(function () { return createImageBitmap(file); })
+      : Promise.reject(new Error("no createImageBitmap"));
+    load.catch(function () {
+      return new Promise(function (resolve, reject) {
+        var url = URL.createObjectURL(file);
+        var img = new Image();
+        img.onload = function () { URL.revokeObjectURL(url); resolve(img); };
+        img.onerror = function () {
+          URL.revokeObjectURL(url);
+          reject(new Error("decode failed"));
+        };
+        img.src = url;
+      });
+    }).then(function (bitmap) {
+      var srcW = bitmap.width;
+      var srcH = bitmap.height;
+      if (!srcW || !srcH) throw new Error("empty image");
+      var side = Math.min(srcW, srcH);
+      var sx = Math.floor((srcW - side) / 2);
+      var sy = Math.floor((srcH - side) / 2);
+      var sizes = [PHOTO_MAX_DIM, 224, 192, 160, 128];
+      var qualities = [0.82, 0.72, 0.62, 0.52];
+      var dataUrl = null;
+      for (var s = 0; s < sizes.length && !dataUrl; s++) {
+        var canvas = document.createElement("canvas");
+        canvas.width = sizes[s];
+        canvas.height = sizes[s];
+        var ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, sizes[s], sizes[s]);
+        ctx.drawImage(bitmap, sx, sy, side, side, 0, 0, sizes[s], sizes[s]);
+        for (var q = 0; q < qualities.length; q++) {
+          var candidate = canvas.toDataURL("image/jpeg", qualities[q]);
+          if (isValidAvatarPhoto(candidate)) { dataUrl = candidate; break; }
+        }
+      }
+      if (bitmap.close) bitmap.close();
+      if (!dataUrl) {
+        showPhotoError("That photo could not be shrunk enough to sync — try a simpler image.");
+        return;
+      }
+      state.profile = mergeProfileFields(state.profile, { avatar_photo: dataUrl });
+      saveState();
+      renderIdentity();
+      toast("Photo saved — it syncs with your account.");
+    }).catch(function () {
+      showPhotoError("That photo could not be read — try a JPG or PNG image.");
+    });
+  }
+
   function renderHero() {
     var level = levelForXp(totalXp(state));
     var streak = currentStreak(state, todayIso);
@@ -853,6 +1233,12 @@
     });
 
     var profile = state.profile || {};
+    /* Never clobber a name being typed or suggested from sign-in. */
+    if (cleanAthleteName(profile.name)) {
+      $("profile-name").value = profile.name;
+    } else if (!$("profile-name").value.trim() && nameSuggestion) {
+      $("profile-name").value = nameSuggestion;
+    }
     $("profile-height").value = profile.height_cm || "";
     $("profile-weekly-km").value = profile.current_weekly_km || "";
     $("profile-goal").value = profile.goal || "";
@@ -1224,6 +1610,7 @@
   function renderAll() {
     renderHero();
     renderToday();
+    renderIdentity();
     renderWeek();
     renderHistory();
     renderStats();
@@ -1251,6 +1638,7 @@
 
   function init() {
     loadState();
+    buildAvatarPicker();
     $("custom-category").innerHTML = categoryOptionsHtml("strength");
     buildLogForm(null);
     renderAll();
@@ -1265,14 +1653,33 @@
       addExerciseBlock(null);
     });
 
+    $("profile-name").addEventListener("input", renderIdentity);
+
+    $("profile-photo").addEventListener("change", function (event) {
+      processPhotoFile(event.target.files[0]);
+      event.target.value = "";
+    });
+
+    $("remove-photo-btn").addEventListener("click", function () {
+      var profile = mergeProfileFields(state.profile, {});
+      delete profile.avatar_photo;
+      state.profile = profile;
+      saveState();
+      renderIdentity();
+      toast("Photo removed — your animated avatar is back.");
+    });
+
     $("profile-form").addEventListener("submit", function (event) {
       event.preventDefault();
-      state.profile = {
+      /* Merge, so saving the form never wipes avatar or photo. */
+      state.profile = mergeProfileFields(state.profile, {
+        name: cleanAthleteName($("profile-name").value),
         height_cm: numberOrNull($("profile-height").value),
         current_weekly_km: numberOrNull($("profile-weekly-km").value),
         goal: $("profile-goal").value.trim(),
         race_date: $("profile-race-date").value || null
-      };
+      });
+      nameSuggestion = ""; /* the saved form wins over any suggestion */
       if (!state.plan_start) state.plan_start = todayIso;
       /* Recompute BMI for past weigh-ins now height may be known. */
       if (state.profile.height_cm) {
@@ -1398,6 +1805,19 @@
   }
 
   var api = {
+    AVATARS: AVATARS,
+    PHOTO_MAX_BYTES: PHOTO_MAX_BYTES,
+    PHOTO_MAX_DIM: PHOTO_MAX_DIM,
+    escapeHtml: escapeHtml,
+    cleanAthleteName: cleanAthleteName,
+    avatarById: avatarById,
+    isValidAvatarId: isValidAvatarId,
+    avatarSvg: avatarSvg,
+    photoDataUrlBytes: photoDataUrlBytes,
+    isValidAvatarPhoto: isValidAvatarPhoto,
+    sanitiseProfile: sanitiseProfile,
+    mergeProfileFields: mergeProfileFields,
+    profileHasIdentity: profileHasIdentity,
     computeBmi: computeBmi,
     emptyState: emptyState,
     normaliseState: normaliseState,
