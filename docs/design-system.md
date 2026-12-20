@@ -1,0 +1,215 @@
+# IronPulse design system
+
+A timeless athletic interface: neutrals carry the chrome, one energy
+accent is rationed, typography does the shouting, and motion only
+confirms or orients. This document records the research behind the
+2026 redesign, what was adopted or rejected and why, and the tokens
+that implement it in `css/styles.css`.
+
+Original design throughout: principles were borrowed, never brand
+assets, logos, or trade dress (no swoosh, stripes, or cat motifs).
+
+## Research: how the great athletic brands do it
+
+### Nike — monochrome discipline, one voltage
+Nike's digital surfaces are black (`#111111`) on white with a single
+high-voltage accent (Volt) "held in reserve for moments of energy".
+Display type is condensed, bold, uppercase, tightly tracked; body text
+is a clean grotesque. Buttons are pills. Sections invert black/white
+for editorial rhythm. Nike Run Club goes dark-first: true-black canvas,
+volt progress rings, giant condensed stats, tabular numbers.
+**Lesson:** a view should work in monochrome; accent is the exception
+that creates emphasis. Condensed shouts, grotesque reads.
+
+### adidas — achromatic restraint, one typeface
+adidas chrome is essentially black, white, and greys, with colour
+reserved for functional messaging. One proprietary grotesque carries
+every tier; hierarchy comes from weight, size, and uppercase tracking.
+Almost-square corners, black primary buttons, no shadows or gradients.
+**Lesson:** restraint is what makes a system last decades; hierarchy
+does not need decoration.
+
+### PUMA — near-black, DIN capitals, photography as colour
+PUMA's storefront is near-black (`#191919`) and white with a cool-grey
+ladder; chromatic moments come from campaign imagery, not CSS fills.
+FF DIN capitals with slight tracking, 2px corners, kinetic quick-cut
+motion. Brand red appears generously on campaign banners, scarcely on
+individual elements.
+**Lesson:** if everything is coloured, nothing is. Spend colour on
+moments, not chrome.
+
+### ASICS — navy ink, scarce red
+ASICS inverts the template: inky navy (`#0a1f4f`) is the primary ink
+instead of black, white canvas, hairline dividers, and a single red
+held in scarce reserve. Grotesque-only type, negative tracking on
+display, positive tracking on uppercase labels, small-step radius plus
+pill CTA.
+**Lesson:** navy can be a brand's black — trust and endurance without
+coldness. This is closest to IronPulse's existing equity.
+
+### On — Swiss precision, pill actions
+On pairs bold grotesque headlines and monospaced uppercase utility
+labels with a strict black-and-white palette, pill-shaped actions,
+square media, and flat surfaces separated by whitespace. Colour
+changes settle in ~200ms, content fades ~300ms.
+**Lesson:** whitespace and type scale are the luxury; motion is quick
+and decisive.
+
+### Strava — one orange, warm paper, tabular data
+Strava is an athlete's logbook: warm off-white surfaces, near-black
+text, and a single vivid orange for primary actions, active states,
+and the route line. Flat cards with hairline dividers, big bold
+tabular numerals with quiet unit labels, small corner radius.
+**Lesson:** for a training log, data is the content; one warm accent
+plus disciplined numbers beats a rainbow dashboard.
+
+## Colour psychology for athletes
+
+- **Orange** — energy, enthusiasm, sustained effort; the endurance
+  motivator. It sits between red's aggression and yellow's cheer, so
+  it motivates without spiking anxiety. Ideal for the moments that ask
+  for effort: today's session, XP, pace, streaks.
+- **Deep navy blue** — trust, stability, calm focus, long-term
+  commitment. The coaching/longevity colour; it lowers perceived
+  exertion and suits a tendon-first, injury-free programme that must
+  feel safe to follow for months.
+- **Black / near-black + white** — strength, premium quality,
+  seriousness. The timeless base every brand above converges on.
+- **Green** — health, balance, recovery, sustainable progress. Used
+  semantically (done, healthy range, coach tip), never decoratively.
+- **Gold** — achievement. Reserved for rewards and XP so it keeps its
+  meaning.
+- **Volt yellow-green** — pure performance electricity (Nike). Rejected
+  as a brand colour: it is strongly associated with one competitor and
+  fails text contrast on light surfaces. Its *role* (one rationed
+  voltage) is played by pulse orange instead.
+
+Caveat honoured throughout: colour-psychology claims are associations,
+not physics. Contrast, hierarchy, and consistency do the real work;
+hue sets the emotional temperature.
+
+## Principles adopted / rejected
+
+Adopted:
+- Neutral canvas + ink, one rationed accent (all six brands).
+- Navy as the brand's black (ASICS), keeping IronPulse's existing
+  navy/orange equity and matching the Muse avatar kit.
+- Bold uppercase display type with tight tracking; quiet grotesque
+  body (Nike, PUMA, On).
+- Tabular numbers for every stat (Nike Run Club, Strava).
+- Pill primary buttons with ink fill; colour spent on state, not
+  chrome (Nike, On). Orange-on-white text fails AA, so orange fills
+  are graphic/large only and `--pulse-deep` is the text-safe accent.
+- Flat cards, hairline borders, one soft shadow (adidas, Strava, On).
+- Warm off-white canvas instead of clinical white (Strava).
+- Dark mode via `prefers-color-scheme` tokens (Strava, Nike Run Club):
+  the same system inverted, hero and splash stay navy in both.
+- Motion 150–320ms, ease-out entrances, transform/opacity only,
+  stagger for lists, full reduced-motion support.
+
+Rejected:
+- Volt/neon palettes, gradients-as-decoration, glassmorphism, 3D,
+  parallax — trend markers that date a UI within a few years.
+- Pure-black canvas everywhere — dramatic, but IronPulse is a daily
+  coaching tool read in daylight; light-first with a true dark mode
+  serves more athletes.
+- External display fonts — offline PWA reliability beats a custom
+  face; weight, tracking, and case create the condensed athletic feel
+  from the system stack.
+- Sharp 2–3px corners (PUMA/adidas retail) — IronPulse is a friendly
+  companion, not a storefront; 16–20px card radius with pill actions
+  keeps warmth without softness.
+
+## Palette and contrast (WCAG 2.1, computed)
+
+| Token | Light | Role | Key contrast |
+|---|---|---|---|
+| `--ink-navy` | `#0a1e3c` | Hero, splash, deepest ink | White on it: 16.62:1 |
+| `--navy` | `#12294d` | Headings, links, primary button | White on it: 14.48:1 |
+| `--pulse` | `#f2622e` | Energy accent, graphic/large only | On ink-navy: 5.19:1; on white 3.20:1 (never body text) |
+| `--pulse-deep` | `#b23a12` | Accent as text on light | On white: 5.99:1; on `--pulse-soft`: 5.13:1 |
+| `--paper` | `#f7f5f0` | Canvas | `--ink` on it: 16.02:1 |
+| `--card` | `#ffffff` | Card surface | `--ink` on it: 17.45:1 |
+| `--ink` | `#131a26` | Body text | See above |
+| `--ink-soft` | `#4b5565` | Secondary text | On white: 7.54:1; on paper: 6.92:1 |
+| `--success` | `#0b6b4f` | Done / healthy / recovery | On white: 6.50:1; on soft: 5.62:1 |
+| `--gold-deep` | `#8a5a00` | Rewards text | On `--gold-soft`: 5.51:1 |
+| `--danger` | `#b3261e` | Errors, delete | On `--danger-soft`: 5.58:1 |
+
+Dark scheme (`prefers-color-scheme: dark`): canvas `#0b1220`, card
+`#131c2e`, ink `#f2f5fa` (15.58:1 on card), secondary `#a8b3c5`
+(8.04:1), accent text `#ffb08a` (9.59:1), success `#4cc79a` on
+`#123128` (6.65:1), primary button inverts to white with ink-navy
+text (16.62:1). Hero and splash remain navy in both schemes.
+
+Rule: every text/background pair in the system meets WCAG AA
+(≥4.5:1 body, ≥3:1 large). `--pulse` at full strength is for fills,
+rings, borders, and large display only.
+
+## Typography
+
+System stack only (offline-first):
+`-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica
+Neue", Arial, sans-serif`.
+
+| Role | Size | Weight | Tracking | Case |
+|---|---|---|---|---|
+| View title | 1.72rem | 900 | -0.015em | Uppercase |
+| Athlete name (hero) | clamp 1.5–2.1rem | 900 | -0.015em | Uppercase |
+| Session title | clamp 1.45–1.8rem | 900 | -0.015em | Uppercase |
+| Card heading | 1.02rem | 850 | 0.07em | Uppercase |
+| Section label | 0.86rem | 850 | 0.16em | Uppercase |
+| Body | 1rem / 1.55 | 400 | normal | Sentence |
+| Secondary | 0.92rem | 400 | normal | Sentence |
+| Stat number | 1.55rem | 900 | -0.02em | Tabular |
+| Chip / nav label | 0.74–0.8rem | 750–800 | 0.03–0.04em | Uppercase |
+| Inputs | 16px minimum | 400 | normal | — (prevents iOS focus zoom) |
+
+## Shape, spacing, elevation
+
+- Radius: cards 20px, panels 16px, inputs 12px, actions/chips pill.
+- Spacing: 4px base; card padding 20px; section rhythm 16–26px;
+  content column max 760px.
+- Elevation: one soft shadow token, one lift token for hover/primary
+  actions. Borders do most of the separation work.
+- Touch targets ≥44px; bottom nav respects safe-area insets; focus
+  is a visible 3px accent ring (`:focus-visible`).
+
+## Motion tokens
+
+| Token | Value | Use |
+|---|---|---|
+| `--motion-fast` | 150ms | Press, hover, colour/state change |
+| `--motion-base` | 240ms | Toast, badge lift, tab feedback |
+| `--motion-slow` | 320ms | View entrance (staggered 40ms steps) |
+| Progress fills | 600ms | XP / quest / distance bars (earned, not UI chrome) |
+| `--ease-out` | `cubic-bezier(0.2, 0, 0, 1)` | Entrances, settles |
+| `--ease-in` | `cubic-bezier(0.4, 0, 1, 1)` | Exits |
+
+Rules: transform/opacity only; entrances ease-out, exits ease-in;
+stagger top-to-bottom; nothing interactive over ~500ms;
+`prefers-reduced-motion` collapses all animation/transition to
+near-zero and freezes avatar/splash motion. The splash and animated
+avatars keep their character motion, which is brand expression, not
+UI chrome — and both respect reduced motion.
+
+## Sources
+
+Brand design analyses (third-party measurements of public surfaces):
+- Nike: https://oh-my-design.kr/design-systems/nike
+- Nike Run Club: https://www.aiwebstyle.com/styles/nike-run-club.html
+- adidas: https://www.shadcn.io/design/adidas
+- adidas palette: https://www.colorpalettegenerator.ai/brands/adidas
+- PUMA: https://www.shadcn.io/design/puma
+- PUMA measured tokens: https://getappdesign.md/designs/puma
+- ASICS: https://www.shadcn.io/design/asics
+- On: https://www.designmdpro.app/websites/on-running
+- Strava: https://github.com/meliwat/awesome-ios-design-md/blob/HEAD/design-md/fitness/strava/DESIGN.md
+- Strava web: https://stylr.dev/styles/strava
+
+Colour psychology and motion:
+- https://designdeluxe.in/fitness-brand-color-psychology/
+- https://kawasaki-sports.com/guides/team-color-theory-sports-branding/
+- https://coloracci.ai/blog/sports-fitness-color-psychology-gym-motivation-energy-design
+- https://github.com/eneryleen/ai-web-design-codex/blob/HEAD/07-aesthetics-and-trends/micro-interactions-and-motion.md
+- https://github.com/cgallic/design-os/blob/HEAD/design_os/canon/motion-design.md

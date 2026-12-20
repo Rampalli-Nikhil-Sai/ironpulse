@@ -26,7 +26,8 @@ IronPulse is built around that gap:
 5. **Body-mass tracking** — log body weight daily or weekly; BMI is calculated from height and graphed over time on the stats page, alongside weekly distance and training mix.
 6. **Athlete identity** — an optional athlete name on the race-bib hero, a choice of six built-in animated avatars (distance runner, sprinter, trail runner, strength athlete, medal finisher, sunrise runner; inline SVG, reduced-motion friendly), or your own photo, cropped and shrunk on-device so it syncs with your account.
 7. **Motivational loading splash** — an animated pulse-line loader with a rotating endurance slogan (personalised with the athlete's name when saved) that fades once the app renders, can be tapped to skip, respects reduced-motion, and always clears itself within 2.5 seconds even offline.
-8. **Account & cross-device sync** — sign in with Google or email/password and your profile, workouts, and weigh-ins follow you between phone, tablet, and computer (Firebase Authentication + Firestore, owner-only security rules). New email accounts receive a verification link; cloud sync switches on once the address is verified, and the app works fully local-only until then. Sync is live, connected to the owner's Firebase project `iron-pulse-with-muse`; signed-out use remains fully local-only. See [Firebase setup](docs/firebase-setup.md).
+8. **Timeless athletic design** — a research-backed design system (deep ink-navy, warm off-white, one rationed pulse-orange accent, bold uppercase display type, tabular stats, purposeful 150–320ms motion, light + dark schemes) distilled from how Nike, adidas, PUMA, ASICS, On, and Strava build interfaces that last. See [Design system](docs/design-system.md).
+9. **Account & cross-device sync** — sign in with Google or email/password and your profile, workouts, and weigh-ins follow you between phone, tablet, and computer (Firebase Authentication + Firestore, owner-only security rules). New email accounts receive a verification link; cloud sync switches on once the address is verified, and the app works fully local-only until then. Sync is live, connected to the owner's Firebase project `iron-pulse-with-muse`; signed-out use remains fully local-only. See [Firebase setup](docs/firebase-setup.md).
 
 ## Project status
 
@@ -58,6 +59,7 @@ Because there is no build step, the repository root is published as-is via GitHu
 - [Training system](docs/training-system.md) — the weekly structure, adaptation rules, and tendon-first principles.
 - [Data model](docs/data-model.md) — the entities the app stores and how they relate.
 - [Firebase setup](docs/firebase-setup.md) — how the owner enables sign-in and cross-device sync on the free plan, and how the data stays secure.
+- [Design system](docs/design-system.md) — brand research, colour rationale, palette/contrast, type, and motion tokens.
 - [Roadmap](docs/roadmap.md) — the path from prototype to standalone app and beyond.
 
 ## Training philosophy in one line

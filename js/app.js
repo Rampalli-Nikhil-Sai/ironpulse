@@ -1714,29 +1714,29 @@
     }
     var band = '<rect x="' + pad.left + '" y="' + y(24.9) + '" width="' +
       (width - pad.left - pad.right) + '" height="' + (y(18.5) - y(24.9)) +
-      '" fill="#dcefe8"></rect>' +
+      '" fill="var(--success-soft)"></rect>' +
       '<text x="' + (width - pad.right - 4) + '" y="' + (y(24.9) + 14) +
-      '" text-anchor="end" font-size="11" fill="#0e7c6b">healthy range 18.5–24.9</text>';
+      '" text-anchor="end" font-size="11" fill="var(--success)">healthy range 18.5–24.9</text>';
     var grid = [minY + 1, 18.5, 24.9, maxY - 1].map(function (value) {
       return '<line x1="' + pad.left + '" x2="' + (width - pad.right) + '" y1="' + y(value) +
-        '" y2="' + y(value) + '" stroke="#e3ddcf"></line>' +
+        '" y2="' + y(value) + '" stroke="var(--line)"></line>' +
         '<text x="' + (pad.left - 6) + '" y="' + (y(value) + 4) +
-        '" text-anchor="end" font-size="11" fill="#44506b">' + round1(value) + "</text>";
+        '" text-anchor="end" font-size="11" fill="var(--ink-soft)">' + round1(value) + "</text>";
     }).join("");
     var line = points.length > 1
       ? '<polyline fill="none" stroke="#f2622e" stroke-width="3" stroke-linejoin="round" points="' +
         points.map(function (p, i) { return x(i) + "," + y(p.bmi); }).join(" ") + '"></polyline>'
       : "";
     var dots = points.map(function (p, i) {
-      return '<circle cx="' + x(i) + '" cy="' + y(p.bmi) + '" r="5" fill="#14264c">' +
+      return '<circle cx="' + x(i) + '" cy="' + y(p.bmi) + '" r="5" fill="var(--pulse-deep)">' +
         "<title>" + escapeHtml(formatDate(p.date)) + ": BMI " + p.bmi +
         " (" + p.weight_kg + " kg)</title></circle>";
     }).join("");
     var labels = '<text x="' + x(0) + '" y="' + (height - 10) +
-      '" text-anchor="middle" font-size="11" fill="#44506b">' + escapeHtml(formatDate(points[0].date)) + "</text>";
+      '" text-anchor="middle" font-size="11" fill="var(--ink-soft)">' + escapeHtml(formatDate(points[0].date)) + "</text>";
     if (points.length > 1) {
       labels += '<text x="' + x(points.length - 1) + '" y="' + (height - 10) +
-        '" text-anchor="middle" font-size="11" fill="#44506b">' +
+        '" text-anchor="middle" font-size="11" fill="var(--ink-soft)">' +
         escapeHtml(formatDate(points[points.length - 1].date)) + "</text>";
     }
     var latest = points[points.length - 1];
