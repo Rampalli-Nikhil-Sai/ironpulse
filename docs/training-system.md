@@ -60,12 +60,19 @@ road lengthens later. The hero and Rewards always read
 Rewards shows the arithmetic: Session XP + Badge XP (each unlocked
 badge named, +50 XP) = total XP gained.
 
-- **Extra-workout cap.** The first session each day earns full XP —
-  the suggested session takes that slot even if an extra was logged
-  first. Additional same-day workouts earn 25% XP, capped at +30 XP
-  of extras per day. Double-session athletes still gain; farming ten
-  logs in a day does not. Awards are derived from current logs, so
-  deleting and re-adding a session keeps totals exact.
+- **Extra-workout cap.** Only the day's suggested session earns full
+  XP — matched by `session_key` against that date's
+  suggested/adapted session, or by exact suggested title for legacy
+  logs saved before `session_key` existed. Every other workout that
+  day is an extra earning 25% XP, capped at +30 XP of extras per
+  day, even if it is logged first or is the only workout that day;
+  logging the suggested session later upgrades it to full XP while
+  extras stay capped. Double-session athletes still gain; farming
+  ten logs in a day does not. Awards are derived from current logs,
+  so deleting and re-adding a session keeps totals exact. An
+  untouched default session category also follows the dominant
+  exercise category at save (a strength gym day no longer saves as
+  Run); an explicit category choice always wins.
 - **16 visible levels**, with race-distance identity before the
   marathon: First Steps (0), Warm-Up Act (250), Habit Builder (600),
   Base Builder (1,100), Tendon Guardian (1,800), Iron Legs (2,700),

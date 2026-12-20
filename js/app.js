@@ -1212,16 +1212,17 @@
   }
 
   function latestWorkoutBefore(state, isoDate) {
-    var breakdown = xpBreakdown(state);
-    var sorted = state.workouts.map(function (w, index) {
-      return { workout: w, award: breakdown.awards[index] };
-    }).sort(function (a, b) {
-      return a.workout.date < b.workout.date ? 1 : -1;
+    var latest = null;
+    (state.workouts || []).forEach(function (w, index) {
+      if (!w || !w.date || w.date >= isoDate) return;
+      if (!latest || w.date > latest.workout.date ||
+          (w.date === latest.workout.date &&
+            workoutOrderKey(w, index) >
+              workoutOrderKey(latest.workout, latest.index))) {
+        latest = { workout: w, index: index };
+      }
     });
-    for (var i = 0; i < sorted.length; i++) {
-      if (sorted[i].date < isoDate) return sorted[i];
-    }
-    return null;
+    return latest ? latest.workout : null;
   }
 
   /*
@@ -1564,6 +1565,33 @@
     return base + exerciseBonus;
   }
 
+  /* Dominant exercise category, used to correct an untouched default
+   * session category (e.g. a strength gym day logged while the form
+   * still said Run). A clear plurality is required: at least two
+   * exercises and more than the workout's stated category. */
+  function dominantExerciseCategory(workout) {
+    var counts = {};
+    ((workout && workout.exercises) || []).forEach(function (ex) {
+      if (ex && ex.category) counts[ex.category] = (counts[ex.category] || 0) + 1;
+    });
+    var best = null;
+    Object.keys(counts).forEach(function (cat) {
+      if (!best || counts[cat] > counts[best]) best = cat;
+    });
+    return best ? { category: best, count: counts[best], counts: counts } : null;
+  }
+
+  function effectiveWorkoutCategory(workout) {
+    if (!workout) return null;
+    var dominant = dominantExerciseCategory(workout);
+    if (dominant && dominant.category !== workout.category &&
+        dominant.count >= 2 &&
+        dominant.count > (dominant.counts[workout.category] || 0)) {
+      return dominant.category;
+    }
+    return workout.category;
+  }
+
   function sessionCategories(workout) {
     var cats = {};
     if (workout.category) cats[workout.category] = true;
@@ -1637,15 +1665,19 @@
     });
   }
 
-  /* Extra-workout XP cap: the first session each day earns full XP
-   * (the suggested session, identified by session_key, wins that slot
-   * even if an extra was logged first). Additional same-day workouts
-   * earn 25% of their base XP, capped at +30 XP of extras per day, so
-   * genuine double sessions still count but logging ten sessions in a
-   * day cannot farm levels. Awards are derived from the current logs
-   * every render — delete a workout and its XP goes with it, re-add
-   * it and it returns exactly once. Stored xp_awarded is the base;
-   * it is sanity-capped so an edited import cannot inflate it. */
+  /* Extra-workout XP cap: only the day's suggested session earns
+   * full XP. It is identified by session_key matching that date's
+   * suggested/adapted session (legacy logs without a key match by
+   * exact suggested title). Every other workout that day — even if
+   * it is logged first or is the only workout — is an extra earning
+   * 25% of its base XP, capped at +30 XP of extras per day, so
+   * genuine double sessions still count but logging ten sessions in
+   * a day cannot farm levels. Awards are derived from the current
+   * logs every render — delete a workout and its XP goes with it,
+   * re-add it and it returns exactly once; logging the suggested
+   * session later the same day upgrades it to full XP while extras
+   * stay capped. Stored xp_awarded is the base; it is sanity-capped
+   * so an edited import cannot inflate it. */
   var EXTRA_XP_RATE = 0.25;
   var EXTRA_XP_DAILY_CAP = 30;
   var MAX_BASE_XP = 150;
@@ -1663,8 +1695,19 @@
     return match ? Number(match[1]) : index;
   }
 
+  /* The suggested session for a date, including adaptation (a
+   * recovery swap changes the key/title). Computed standalone for
+   * that date — the same session Today showed that morning. */
+  function suggestedSessionForDate(state, isoDate) {
+    var safeState = Object.assign({}, state, {
+      workouts: (state && state.workouts) || [],
+      profile: (state && state.profile) || {}
+    });
+    return sessionForDate(safeState, isoDate, isoDate, null);
+  }
+
   function xpBreakdown(state) {
-    var workouts = state.workouts || [];
+    var workouts = (state && state.workouts) || [];
     var byDate = {};
     workouts.forEach(function (w, index) {
       (byDate[w.date] = byDate[w.date] || []).push({ workout: w, index: index });
@@ -1676,22 +1719,30 @@
         return workoutOrderKey(a.workout, a.index) -
           workoutOrderKey(b.workout, b.index) || a.index - b.index;
       });
-      /* Suggested session (session_key) takes the full-XP slot. */
-      var fullIndex = 0;
+      /* Full XP only for the first workout matching that date's
+       * suggested session. No match means no full-XP workout that
+       * day — everything logged is an extra. */
+      var suggested = suggestedSessionForDate(state, date);
+      var fullIndex = -1;
       for (var i = 0; i < entries.length; i++) {
-        if (cleanSessionKey(entries[i].workout.session_key)) { fullIndex = i; break; }
+        if (workoutMatchesSession(entries[i].workout, suggested)) {
+          fullIndex = i;
+          break;
+        }
       }
       var extraUsed = 0;
       entries.forEach(function (entry, position) {
         var base = baseXpForWorkout(entry.workout);
         var award;
         if (position === fullIndex) {
-          award = { xp: base, baseXp: base, extra: false, capped: false };
+          award = { xp: base, baseXp: base, extra: false,
+            suggested: true, capped: false };
         } else {
           var reduced = Math.round(base * EXTRA_XP_RATE);
           var granted = Math.max(0, Math.min(reduced, EXTRA_XP_DAILY_CAP - extraUsed));
           extraUsed += granted;
-          award = { xp: granted, baseXp: base, extra: true, capped: granted < reduced };
+          award = { xp: granted, baseXp: base, extra: true,
+            suggested: false, capped: granted < reduced };
         }
         awards[entry.index] = award;
         sessionXp += award.xp;
@@ -1896,6 +1947,10 @@
   /* Suggested-session key the log form was prefilled from, if any.
    * Stamped onto the workout at save time; cleared by a blank form. */
   var pendingLogSessionKey = null;
+  /* True once the athlete manually picks a session category. While
+   * untouched, Quick Entry / save may correct the default (Run) to
+   * the dominant exercise category; an explicit choice always wins. */
+  var logCategoryTouched = false;
 
   function loadState() {
     try {
@@ -2863,6 +2918,7 @@
 
   function buildLogForm(session) {
     pendingLogSessionKey = session ? cleanSessionKey(session.key) : null;
+    logCategoryTouched = false;
     $("log-date").value = session ? session.date : todayIso;
     $("log-title").value = session ? session.title : "";
     $("log-category").innerHTML = categoryOptionsHtml(session ? session.category : "run");
@@ -3053,13 +3109,30 @@
         .filter(function (set) { return Object.keys(set).length > 0; });
       if (!onlySets.length && !$("log-title").value.trim()) {
         blocks[0].remove();
-        $("log-category").innerHTML =
-          categoryOptionsHtml(result.entries[0].category);
       }
     }
     result.entries.forEach(function (entry) {
       addExerciseBlock({ name: entry.name, sets: entry.sets });
     });
+    /* Correct an untouched default category to what was actually
+     * trained (e.g. a strength gym day while the form said Run).
+     * An explicit category choice or a suggested-session prefill
+     * is never overridden. */
+    if (!pendingLogSessionKey && !logCategoryTouched) {
+      var formExercises = [];
+      document.querySelectorAll("#log-exercises .log-exercise")
+        .forEach(function (block) {
+          var name = block.querySelector(".exercise-select").value;
+          var known = exerciseByName(state, name);
+          if (known) formExercises.push({ category: known.category });
+        });
+      var effective = effectiveWorkoutCategory({
+        category: $("log-category").value, exercises: formExercises
+      });
+      if (effective && effective !== $("log-category").value) {
+        $("log-category").innerHTML = categoryOptionsHtml(effective);
+      }
+    }
     /* Parsed lines leave the box; unparsed lines stay for fixing. */
     $("quick-entry").value = result.errors.map(function (e) {
       return e.line;
@@ -3205,6 +3278,7 @@
     var last = lastWorkout();
     if (!last) return;
     pendingLogSessionKey = null;
+    logCategoryTouched = false;
     var createdCustom = false;
     (last.exercises || []).forEach(function (ex) {
       createdCustom = ensureCustomExercise(
@@ -3255,11 +3329,25 @@
       }
     });
     var feltEl = document.querySelector('input[name="felt"]:checked');
+    /* Untouched default category follows the exercises actually
+     * logged; an explicit pick or suggested prefill wins. A title
+     * that is just the old default ("Run session") follows too. */
+    var selectedCategory = $("log-category").value;
+    var finalCategory = (!pendingLogSessionKey && !logCategoryTouched)
+      ? effectiveWorkoutCategory({
+          category: selectedCategory, exercises: exercises
+        })
+      : selectedCategory;
+    var typedTitle = $("log-title").value.trim();
+    if (finalCategory !== selectedCategory &&
+        typedTitle === categoryLabel(selectedCategory) + " session") {
+      typedTitle = "";
+    }
     var workout = {
       id: "w" + Date.now() + "-" + Math.floor(Math.random() * 100000),
       date: $("log-date").value || todayIso,
-      title: $("log-title").value.trim() || categoryLabel($("log-category").value) + " session",
-      category: $("log-category").value,
+      title: typedTitle || categoryLabel(finalCategory) + " session",
+      category: finalCategory,
       felt: feltEl ? feltEl.value : "just_right",
       soreness: Number($("log-soreness").value),
       distance_km: cleanSetNumber($("log-distance").value, 500, 2),
@@ -3349,12 +3437,14 @@
     $("history-list").innerHTML = sorted.map(function (entry) {
       var w = entry.workout;
       var award = entry.award || { xp: baseXpForWorkout(w), extra: false, capped: false };
-      var meta = [formatDate(w.date), categoryLabel(w.category), feltLabel(w.felt)];
+      var meta = [formatDate(w.date),
+        categoryLabel(effectiveWorkoutCategory(w)), feltLabel(w.felt)];
       if (w.duration_min) meta.push(w.duration_min + " min");
       if (w.distance_km) meta.push(w.distance_km + " km");
       meta.push("+" + award.xp + " XP" + (award.extra
-        ? " · extra session" + (award.capped ? " (daily extra cap reached)" : "")
-        : ""));
+        ? " · extra session (25% XP" +
+          (award.capped ? ", daily extra cap reached" : "") + ")"
+        : " · suggested session"));
       var sets = (w.exercises || []).map(function (ex) {
         return "<li>" + escapeHtml(ex.exercise_name) + ": " +
           ex.sets.map(setSummary).join(", ") + "</li>";
@@ -3607,8 +3697,9 @@
       "</span><span>" + breakdown.badgeXp + " XP</span></div>" +
       '<div class="xp-row xp-total"><span>' + breakdown.sessionXp + " + " +
       breakdown.badgeXp + '</span><span>= ' + breakdown.totalXp + " XP gained</span></div>" +
-      '<p class="muted">Your first session each day earns full XP. Extra same-day ' +
-      "sessions earn 25% XP, up to +" + EXTRA_XP_DAILY_CAP +
+      '<p class="muted">Only the day\'s suggested session earns full XP. ' +
+      "Every other workout that day is an extra earning 25% XP, up to +" +
+      EXTRA_XP_DAILY_CAP +
       " XP of extras per day — consistency beats farming.</p></article>";
 
     $("quest-list").innerHTML = weeklyQuests(state, todayIso).map(function (quest) {
@@ -3762,6 +3853,9 @@
       event.preventDefault();
       acceptQuickSuggestion(Number(btn.getAttribute("data-index")));
     });
+    $("log-category").addEventListener("change", function () {
+      logCategoryTouched = true;
+    });
     $("quick-add").addEventListener("click", addQuickEntry);
     $("repeat-last").addEventListener("click", repeatLastWorkout);
     updateRepeatButton();
@@ -3850,9 +3944,10 @@
       buildLogForm(null);
       renderAll();
       var message = "Logged: +" + award.xp + " XP" + (award.extra
-        ? " (extra session — extras earn 25%, capped at +" +
+        ? " (extra session — only the day's suggested session earns " +
+          "full XP; extras earn 25%, capped at +" +
           EXTRA_XP_DAILY_CAP + " XP/day)"
-        : "") + ".";
+        : " (suggested session — full XP)") + ".";
       newBadges.forEach(function (badge) {
         message += " New badge unlocked: " + badge.name +
           " (+" + BADGE_XP + " XP) — see Rewards.";
@@ -4021,6 +4116,9 @@
     adaptSession: adaptSession,
     SUBSTITUTIONS: SUBSTITUTIONS,
     xpForWorkout: xpForWorkout,
+    dominantExerciseCategory: dominantExerciseCategory,
+    effectiveWorkoutCategory: effectiveWorkoutCategory,
+    suggestedSessionForDate: suggestedSessionForDate,
     baseXpForWorkout: baseXpForWorkout,
     xpBreakdown: xpBreakdown,
     xpGainedLabel: xpGainedLabel,
