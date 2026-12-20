@@ -1,0 +1,147 @@
+# IronPulse — Firebase Setup (owner guide)
+
+IronPulse ships with complete sign-in and cross-device sync code, but it
+stays in **local-only mode** until the app owner connects a Firebase
+project. This guide is the one-time setup. It takes about 10 minutes,
+costs nothing on the free Spark plan, and needs no code changes beyond
+pasting one config object.
+
+## What you get
+
+- Sign in with Google or email/password, with password-reset emails.
+- Each athlete's data (profile, workouts, custom exercises, weigh-ins)
+  syncs automatically between their phone, tablet, and computer.
+- Data stays available offline (browser storage + Firestore cache) and
+  syncs when a connection returns.
+- Every account is private: Firestore rules allow each user to read and
+  write **only their own document**. Nobody can list users or peek at
+  someone else's training data.
+
+## Step 1 — Create the Firebase project (free)
+
+1. Go to the [Firebase console](https://console.firebase.google.com/)
+   and sign in with your Google account.
+2. **Create a project** (name it e.g. `ironpulse`). Google Analytics is
+   optional — you can leave it off.
+3. Stay on the **Spark plan**: it is free, needs **no credit card**, and
+   includes Authentication plus Cloud Firestore with generous quotas
+   (below). Do not upgrade to Blaze unless you outgrow it.
+
+## Step 2 — Register the web app and copy the config
+
+1. In the project overview, click the **Web** icon (`</>`) to add a web
+   app. Nickname it `ironpulse-web`. You do **not** need Firebase
+   Hosting — the app already lives on GitHub Pages.
+2. Firebase shows a `firebaseConfig` object. Copy it.
+3. Paste it into [`js/firebase-config.js`](../js/firebase-config.js),
+   replacing `null`, and push. That single change activates sync —
+   no other code changes are needed.
+
+> **Is it safe to commit the config?** Yes. The `apiKey` in a web
+> config is a public project identifier, not a secret — every visitor's
+> browser needs it to reach Firebase. Security comes from three other
+> things, all covered below: Authentication (who you are), Firestore
+> rules (what you may touch), and authorized domains (where sign-in is
+> allowed from). Never commit a *service account* key or Admin SDK
+> credential — IronPulse never needs one.
+
+## Step 3 — Enable sign-in methods
+
+1. Firebase console → **Authentication** → **Get started**.
+2. **Sign-in method** tab → enable **Google** (pick a support email).
+3. Enable **Email/Password** as well (leave "email link" off).
+4. **Settings** tab → **Authorized domains** → **Add domain**:
+   `rampalli-nikhil-sai.github.io`
+   (`localhost` is already allowed for local testing.)
+
+Without the authorized domain, Google sign-in on the live site fails
+with an "unauthorized domain" error; the app surfaces that message
+plainly if it happens.
+
+## Step 4 — Create the Firestore database
+
+1. Firebase console → **Firestore Database** → **Create database**.
+2. Choose **production mode** (locked down by default — the rules in
+   Step 5 open exactly one door per user).
+3. Pick a location close to your users. For India, `asia-south1`
+   (Mumbai) is the natural choice. **This cannot be changed later**
+   without creating a new project, so choose deliberately.
+
+## Step 5 — Paste the security rules
+
+1. Firestore Database → **Rules** tab.
+2. Replace the contents with [`firestore.rules`](../firestore.rules)
+   from this repository and click **Publish**.
+
+The rules enforce the whole security model:
+
+- Each user owns one document, `users/{uid}`.
+- Only that user (`request.auth.uid == uid`) may get, create, update,
+  or delete it. Listing the `users` collection is denied outright.
+- Writes must match the app's document shape
+  (`schemaVersion`, `updatedAt`, `deviceId`, `state`) — the database
+  cannot be abused as free arbitrary storage.
+- Everything else is denied.
+
+You can sanity-check in the console's Rules Playground: simulate a
+`get` on `/users/someone-else` while authenticated as another user —
+it must deny.
+
+## Step 6 — Verify
+
+1. Push the config change and wait a minute for GitHub Pages.
+2. Open the live app → Today tab → **Account & sync** should now offer
+   Google and email sign-in instead of "not set up yet".
+3. Sign in, log a session, then open the app on another device/browser,
+   sign in with the same account, and watch the data arrive.
+4. In the Firebase console → Firestore → Data, you should see
+   `users/<your-uid>` with your state. Sign in as a second account and
+   confirm it gets its own separate document.
+
+## Free quotas (Spark plan)
+
+At the time of writing, Spark includes per day: **50,000 document
+reads, 20,000 writes, 20,000 deletes**, plus **1 GiB** of stored data,
+and Authentication is free for email/password and Google sign-in.
+IronPulse writes one small document per change (debounced) and reads it
+on sign-in and on change, so a single athlete uses a tiny fraction of
+that; even hundreds of daily users fit comfortably.
+
+If a quota is ever exceeded on Spark, Firestore simply stops serving
+until the daily reset — the app keeps working offline from local
+storage and syncs again afterwards. There is no surprise bill, because
+Spark has no payment method attached.
+
+## How sync resolves conflicts
+
+- localStorage is the instant, offline copy; Firestore is the shared
+  copy. Every change stamps `state.updated_at`.
+- On sign-in: no cloud document → upload local. Empty local + cloud
+  data → download. Both have data → **newer `updated_at` wins**, and
+  before cloud data overwrites local data, the local copy is backed up
+  in the browser as `ironpulse-backup-<timestamp>`.
+- While signed in, edits upload after a short debounce, and changes
+  from other devices arrive live via a Firestore listener.
+- Signing out never deletes data from the device.
+
+This is last-write-wins at whole-state level, which suits one athlete
+training on a few devices. It is not designed for two people editing
+the same account simultaneously.
+
+## Scaling up later
+
+- **Blaze (pay-as-you-go)** if you outgrow Spark: set a budget alert in
+  Google Cloud Billing on day one, and keep an eye on reads/writes in
+  the Firebase console usage tab.
+- **App Check** (reCAPTCHA / Play Integrity) to ensure only your real
+  app talks to the project — worth adding before promoting publicly.
+- **Email verification** and stronger password policy in Authentication
+  settings when strangers start signing up.
+- **Account deletion + privacy policy**: before a public launch, add a
+  "delete my account and data" flow (delete `users/{uid}`, then the
+  Auth user) and publish a short privacy policy. Health-adjacent data
+  (weight, BMI) deserves explicit consent and care.
+- **Backups**: JSON export in the app covers individual athletes;
+  scheduled Firestore exports (Blaze) cover the whole project.
+- **Data model evolution**: `schemaVersion` on the sync document lets
+  future app versions migrate state safely.

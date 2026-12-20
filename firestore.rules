@@ -1,0 +1,60 @@
+rules_version = '2';
+
+// IronPulse production rules.
+//
+// Security model: every athlete owns exactly one document,
+// users/{uid}, holding their whole app state. A signed-in user may read
+// and write ONLY their own document. Nobody — signed in or not — can
+// read, list, or modify anyone else's data, and every other path in the
+// database is denied by default.
+//
+// Paste this into Firebase console -> Firestore Database -> Rules ->
+// Publish. See docs/firebase-setup.md.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    // The only document shape the app writes:
+    //   { schemaVersion: 1, updatedAt: "<ISO string>",
+    //     deviceId: "<string>", state: { ...app state... } }
+    // Reject anything else so the database cannot be used as free
+    // arbitrary storage by a signed-in account.
+    function isValidSyncDocument() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(
+               ['schemaVersion', 'updatedAt', 'deviceId', 'state'])
+        && data.keys().hasAll(
+               ['schemaVersion', 'updatedAt', 'deviceId', 'state'])
+        && data.schemaVersion is int
+        && data.schemaVersion >= 1
+        && data.schemaVersion <= 10
+        && data.updatedAt is string
+        && data.updatedAt.size() <= 40
+        && data.deviceId is string
+        && data.deviceId.size() <= 100
+        && data.state is map
+        // Whole-document size guard. A document is capped at 1 MiB by
+        // Firestore itself; the app state (profile, workout logs,
+        // weigh-ins) stays far below that for years of training.
+        && data.state.keys().hasOnly(
+             ['profile', 'plan_start', 'workouts',
+              'custom_exercises', 'body_metrics', 'updated_at']);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      // No listing/querying of the users collection, ever.
+      allow list: if false;
+      allow create, update: if isOwner(userId) && isValidSyncDocument();
+      allow delete: if isOwner(userId);
+    }
+
+    // Deny everything else.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

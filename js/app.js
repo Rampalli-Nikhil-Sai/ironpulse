@@ -1,8 +1,10 @@
 /*
  * IronPulse standalone app.
- * Dependency-free: data lives in browser localStorage, shaped like
- * docs/data-model.md. Pure logic (schedule, adaptation, XP, BMI) is kept
- * separate from DOM rendering so it can be unit-tested in Node.
+ * Local-first: data lives in browser localStorage, shaped like
+ * docs/data-model.md, and optionally syncs across devices through
+ * Firebase when js/firebase-config.js is filled in (js/firebase-sync.js).
+ * Pure logic (schedule, adaptation, XP, BMI) is kept separate from DOM
+ * rendering so it can be unit-tested in Node.
  */
 (function (global) {
   "use strict";
@@ -95,7 +97,9 @@
       plan_start: null,
       workouts: [],
       custom_exercises: [],
-      body_metrics: []
+      body_metrics: [],
+      /* ISO timestamp of the last change; drives cloud-sync conflicts. */
+      updated_at: null
     };
   }
 
@@ -107,7 +111,18 @@
     if (Array.isArray(raw.workouts)) state.workouts = raw.workouts;
     if (Array.isArray(raw.custom_exercises)) state.custom_exercises = raw.custom_exercises;
     if (Array.isArray(raw.body_metrics)) state.body_metrics = raw.body_metrics;
+    if (typeof raw.updated_at === "string") state.updated_at = raw.updated_at;
     return state;
+  }
+
+  function stateHasData(state) {
+    if (!state) return false;
+    var profile = state.profile || {};
+    return !!(profile.height_cm || profile.current_weekly_km ||
+      profile.goal || profile.race_date ||
+      (state.workouts && state.workouts.length) ||
+      (state.body_metrics && state.body_metrics.length) ||
+      (state.custom_exercises && state.custom_exercises.length));
   }
 
   /* ---------------- BMI ---------------- */
@@ -657,10 +672,82 @@
     } catch (err) {
       state = emptyState();
     }
+    /*
+     * Backfill updated_at for states saved before cloud sync existed.
+     * Use an old timestamp (plan start, else epoch) rather than "now",
+     * so real cloud data from another device wins the first comparison
+     * instead of stale local data looking brand new. The local copy is
+     * backed up before any cloud overwrite (see applyRemoteState).
+     */
+    if (stateHasData(state) && !state.updated_at) {
+      state.updated_at = state.plan_start
+        ? state.plan_start + "T00:00:00.000Z"
+        : "1970-01-01T00:00:00.000Z";
+      try {
+        global.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) { /* storage unavailable; app still runs in memory */ }
+    }
   }
 
-  function saveState() {
-    global.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  /*
+   * Persist state. Every local mutation bumps updated_at and notifies
+   * the sync layer; saves that apply cloud data pass
+   * { keepTimestamp: true, fromSync: true } so they neither look like
+   * new local edits nor echo back to the cloud.
+   */
+  function saveState(options) {
+    options = options || {};
+    if (!options.keepTimestamp) {
+      state.updated_at = new Date().toISOString();
+    }
+    try {
+      global.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (err) { /* storage full/blocked; keep running in memory */ }
+    if (!options.fromSync && global.IronPulseSync &&
+        typeof global.IronPulseSync.onLocalSave === "function") {
+      global.IronPulseSync.onLocalSave();
+    }
+  }
+
+  /* Bridge used by js/firebase-sync.js (and only by it). */
+  function syncBridge() {
+    return {
+      getState: function () {
+        return JSON.parse(JSON.stringify(state));
+      },
+      hasData: function () { return stateHasData(state); },
+      touchState: function () {
+        state.updated_at = new Date().toISOString();
+        try {
+          global.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) { /* ignore */ }
+      },
+      applyRemoteState: function (remoteState, options) {
+        options = options || {};
+        var backupKey = null;
+        if (options.backup && stateHasData(state)) {
+          backupKey = "ironpulse-backup-" +
+            new Date().toISOString().replace(/[:.]/g, "-");
+          try {
+            global.localStorage.setItem(backupKey, JSON.stringify({
+              app: "ironpulse",
+              version: 1,
+              backed_up_at: new Date().toISOString(),
+              reason: "replaced by newer cloud data during sync",
+              data: state
+            }));
+          } catch (err) { backupKey = null; }
+        }
+        state = normaliseState(remoteState);
+        saveState({ keepTimestamp: true, fromSync: true });
+        if (typeof document !== "undefined") {
+          buildLogForm(null);
+          renderAll();
+        }
+        return { backupKey: backupKey };
+      },
+      toast: toast
+    };
   }
 
   function $(id) { return document.getElementById(id); }
@@ -1314,6 +1401,7 @@
     computeBmi: computeBmi,
     emptyState: emptyState,
     normaliseState: normaliseState,
+    stateHasData: stateHasData,
     schedule: schedule,
     sessionForDate: sessionForDate,
     adaptationFor: adaptationFor,
@@ -1329,6 +1417,7 @@
   };
 
   global.IronPulse = api;
+  global.IronPulseApp = syncBridge();
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 
   if (typeof document !== "undefined") {

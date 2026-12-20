@@ -24,7 +24,13 @@
 
 ## Phase 4 — Sync and beyond
 
-- Optional account and cloud sync so logs follow the athlete across devices.
+- Account and cloud sync so logs follow the athlete across devices:
+  **built, awaiting activation.** Google + email/password sign-in and
+  per-user Firestore sync (`users/{uid}`, owner-only rules) ship in the
+  app and switch on when the owner adds the Firebase config — see
+  [firebase-setup.md](firebase-setup.md). Free Spark plan first; Blaze
+  with budget alerts, App Check, email verification, account deletion,
+  and a privacy policy before any public launch.
 - Wearable/health-platform import (e.g. Apple Health) to pre-fill runs, sleep, and weight.
 - Only consider social features once the solo experience is excellent.
 

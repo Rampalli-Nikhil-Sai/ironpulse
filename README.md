@@ -24,12 +24,17 @@ IronPulse is built around that gap:
 3. **Effort feedback** — after each session the athlete rates it *easy*, *just right*, or *hard* and notes soreness. That feedback trims, holds, or progresses upcoming sessions and can swap in recovery.
 4. **Game-style rewards** — XP for every log, 12 levels from *First Steps* to *Marathoner*, weekly quests, streaks, and badges for strength, tendon, plyometric, mobility, and consistency milestones.
 5. **Body-mass tracking** — log body weight daily or weekly; BMI is calculated from height and graphed over time on the stats page, alongside weekly distance and training mix.
+6. **Account & cross-device sync** — sign in with Google or email/password and your profile, workouts, and weigh-ins follow you between phone, tablet, and computer (Firebase Authentication + Firestore, owner-only security rules). Sync activates once the app owner adds the Firebase project config; until then the app runs local-only. See [Firebase setup](docs/firebase-setup.md).
 
 ## Project status
 
-The standalone app now lives in this repository: a dependency-free static web app (`index.html`, `css/styles.css`, `js/library.js`, `js/app.js`) with no build step and no external assets. It implements the daily adaptive schedule, set-by-set logging with a 50+ exercise library and custom exercises, easy / just right / hard feedback with soreness, XP, 12 levels, weekly quests, streaks, badges, and BMI graphing.
+The standalone app now lives in this repository: a static web app (`index.html`, `css/styles.css`, `js/library.js`, `js/app.js`) with no build step. It implements the daily adaptive schedule, set-by-set logging with a 50+ exercise library and custom exercises, easy / just right / hard feedback with soreness, XP, 12 levels, weekly quests, streaks, badges, and BMI graphing. Optional Firebase sign-in and cross-device sync live in `js/firebase-sync.js` (SDK loaded from Google's CDN only when configured).
 
-Data is stored in the browser's `localStorage`, shaped like the [data model](docs/data-model.md), with JSON export/import on the Stats tab so logs are never trapped. Browser-local data is separate from the earlier Muse prototype — the two do not sync.
+Data is stored in the browser's `localStorage` for instant, offline use, shaped like the [data model](docs/data-model.md), with JSON export/import on the Stats tab so logs are never trapped. When signed in, the same state syncs to a private per-user Firestore document (`users/{uid}`, owner-only rules in [`firestore.rules`](firestore.rules)); conflicts resolve by newest change, with a local backup taken before cloud data overwrites a device. Browser-local data is separate from the earlier Muse prototype — the two do not sync.
+
+### Account & sync setup (owner)
+
+Sync is **ready but not yet activated**: [`js/firebase-config.js`](js/firebase-config.js) ships as `null`, so the app runs local-only and the Account card says so. The owner activates it by creating a free Firebase project and pasting its web config — full step-by-step in [docs/firebase-setup.md](docs/firebase-setup.md). The Firebase web `apiKey` is a public identifier, not a secret; data is protected by Authentication, owner-only Firestore rules, and authorized domains.
 
 ### Run it locally
 
@@ -50,6 +55,7 @@ Because there is no build step, the repository root is published as-is via GitHu
 - [Product requirements](docs/product-requirements.md) — who it is for, what it must do, and what success looks like.
 - [Training system](docs/training-system.md) — the weekly structure, adaptation rules, and tendon-first principles.
 - [Data model](docs/data-model.md) — the entities the app stores and how they relate.
+- [Firebase setup](docs/firebase-setup.md) — how the owner enables sign-in and cross-device sync on the free plan, and how the data stays secure.
 - [Roadmap](docs/roadmap.md) — the path from prototype to standalone app and beyond.
 
 ## Training philosophy in one line

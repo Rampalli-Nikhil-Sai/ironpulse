@@ -1,10 +1,12 @@
-const CACHE = 'ironpulse-v1';
+const CACHE = 'ironpulse-v2';
 const ASSETS = [
   './',
   'index.html',
   'css/styles.css',
   'js/library.js',
   'js/app.js',
+  'js/firebase-config.js',
+  'js/firebase-sync.js',
   'manifest.webmanifest',
   'icons/icon.svg'
 ];

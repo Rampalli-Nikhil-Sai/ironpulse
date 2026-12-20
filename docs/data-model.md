@@ -1,6 +1,12 @@
 # IronPulse — Data Model
 
-The prototype stores five kinds of records. The standalone build should keep the same shape so data can move across.
+The app stores five kinds of records in one state object, kept in the
+browser's `localStorage` (`ironpulse.v1`) for instant offline use. When
+the athlete signs in, the same state object syncs to Cloud Firestore as
+one private document per user (see "Cloud sync document" below). The
+state also carries `updated_at`, an ISO timestamp bumped on every
+change, which decides sync conflicts (newest wins, with a local backup
+taken before cloud data overwrites a device).
 
 ## Profile
 
@@ -67,3 +73,21 @@ One weigh-in.
 - **Badges** — milestone checks over history (session counts by category, total distance, streaks, weigh-ins, variety).
 - **Stats** — weekly distance, sessions per week, training mix by category, BMI series for the graph.
 - **Schedule** — the next seven days of suggested sessions, generated from the weekly structure, profile baseline, training week (including deload weeks), and recent feedback.
+
+## Cloud sync document
+
+When Firebase is configured (see [firebase-setup.md](firebase-setup.md)),
+each signed-in athlete has exactly one Firestore document,
+`users/{uid}`, readable and writable only by that athlete under
+[`firestore.rules`](../firestore.rules):
+
+| Field | Notes |
+| --- | --- |
+| `schemaVersion` | Integer, currently `1`; lets future versions migrate state safely. |
+| `updatedAt` | ISO timestamp of the state's last change (mirrors `state.updated_at`). |
+| `deviceId` | Random per-browser id, used to ignore echoes of a device's own writes. |
+| `state` | The entire app state object: `profile`, `plan_start`, `workouts`, `custom_exercises`, `body_metrics`, `updated_at`. |
+
+Local backups taken before a cloud overwrite live in the browser as
+`ironpulse-backup-<timestamp>` and can be restored through the normal
+JSON import on the Stats tab.

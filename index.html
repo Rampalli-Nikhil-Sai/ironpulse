@@ -36,6 +36,7 @@
     <div class="xp-fill" id="xp-fill"></div>
   </div>
   <p class="xp-label" id="xp-label"></p>
+  <p class="account-status-line" id="account-status-line">☁ Local only — data stays in this browser</p>
 </header>
 
 <main id="main">
@@ -66,6 +67,13 @@
         </div>
         <button type="submit" class="btn btn-primary">Save profile</button>
       </form>
+    </article>
+
+    <article class="card" aria-labelledby="account-heading">
+      <h3 id="account-heading">Account &amp; sync</h3>
+      <div id="account-body">
+        <p class="muted">Checking sync…</p>
+      </div>
     </article>
   </section>
 
@@ -184,7 +192,7 @@
 
     <article class="card" aria-labelledby="data-heading">
       <h3 id="data-heading">Your data</h3>
-      <p class="muted">Everything is stored only in this browser (localStorage), separately from any other IronPulse prototype. Export regularly so your logs are never trapped.</p>
+      <p class="muted">Your data is stored in this browser (localStorage) so the app works offline. When you sign in on the Today tab, it also syncs privately to your account across devices. Export regularly as an extra backup so your logs are never trapped.</p>
       <div class="button-row">
         <button type="button" class="btn btn-ghost" id="export-btn">Export JSON</button>
         <label class="btn btn-ghost file-label">Import JSON
@@ -223,6 +231,7 @@
 
 <script src="js/library.js"></script>
 <script src="js/app.js"></script>
+<script type="module" src="js/firebase-sync.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
