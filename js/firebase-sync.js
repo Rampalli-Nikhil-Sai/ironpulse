@@ -27,7 +27,7 @@
  * With no config (the default), nothing here touches the network and the
  * Account card simply explains that cloud sync is not set up yet.
  */
-import { firebaseConfig } from "./firebase-config.js?v=19";
+import { firebaseConfig } from "./firebase-config.js?v=20";
 
 const SDK_VERSION = "12.18.0";
 const CDN = "https://www.gstatic.com/firebasejs/" + SDK_VERSION + "/";
@@ -900,7 +900,10 @@ function applyGate(decision) {
     document.body.classList.remove("gate-active");
     renderAccount();
     if (welcome) welcome.setAttribute("aria-hidden", "true");
-    if (previous && previous !== "inside") {
+    if (previous === "welcome" || previous === "welcome-offline") {
+      /* Only a real sign-in transition moves focus. On a plain refresh
+       * the gate passes through "checking" first; focusing the Today
+       * heading then left a visible outline box around TODAY. */
       /* New athlete with an empty profile lands on build-your-profile
        * next (splash -> welcome -> profile -> Today), so focus there. */
       const heading = rootEl.classList.contains("profile-pending")

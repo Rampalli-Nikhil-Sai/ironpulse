@@ -484,6 +484,14 @@ input:focus, select:focus {
 button:focus-visible, summary:focus-visible, .avatar-choice:focus-visible {
   outline: 3px solid var(--focus); outline-offset: 2px;
 }
+/* Headings focused programmatically for screen-reader context
+ * (welcome / onboarding / sheet / Today after sign-in) are not
+ * interactive, so they must never paint a focus box. Keyboard users
+ * still get the clear ring above on every interactive element. */
+h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus,
+h3[tabindex="-1"]:focus {
+  outline: none;
+}
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .grid-2 > * { min-width: 0; }
 @media (max-width: 520px) { .grid-2 { grid-template-columns: minmax(0, 1fr); } }
