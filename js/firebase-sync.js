@@ -27,7 +27,7 @@
  * With no config (the default), nothing here touches the network and the
  * Account card simply explains that cloud sync is not set up yet.
  */
-import { firebaseConfig } from "./firebase-config.js?v=15";
+import { firebaseConfig } from "./firebase-config.js?v=16";
 
 const SDK_VERSION = "12.18.0";
 const CDN = "https://www.gstatic.com/firebasejs/" + SDK_VERSION + "/";
@@ -130,6 +130,13 @@ export function decideWelcomeGate(input) {
   return "checking";
 }
 
+/* Welcome default tab: first-time visitors land on Create account;
+ * a returning athlete who explicitly signed out lands on Sign in.
+ * Toggling is respected across re-renders (welcomeMode persists). */
+export function defaultWelcomeMode(signedOutGate) {
+  return signedOutGate ? "signin" : "signup";
+}
+
 export function friendlyAuthError(err) {
   const code = (err && err.code) || "";
   const messages = {
@@ -191,7 +198,7 @@ let lastVerificationCheckAt = 0;
 let authResolved = false;      // onAuthStateChanged has answered once
 let authUnavailable = false;   // SDK load failed / decision timed out
 let gateMode = null;           // last applied decideWelcomeGate result
-let welcomeMode = "signin";    // welcome toggle: "signin" | "signup"
+let welcomeMode = defaultWelcomeMode(signedOutGateFlag());
 let gateTimer = null;
 let initInFlight = false;
 let authListenerAttached = false;
@@ -574,6 +581,7 @@ async function signOutUser() {
    * during signOut and must already see the explicit-sign-out intent.
    * Data stays on the device; signing back in restores it. */
   try { localStorage.setItem(SIGNED_OUT_GATE_KEY, "1"); } catch (e) {}
+  welcomeMode = "signin"; /* returning athlete: Sign in tab */
   try {
     await fb.authMod.signOut(fb.auth);
     evaluateGate();
