@@ -16,13 +16,18 @@
     { id: "recovery", label: "Recovery" }
   ];
 
-  /* timed: true means the natural way to log it is seconds, not reps. */
+  /* timed: true means the natural way to log it is seconds, not reps.
+   * distance: true means a continuous run logged as minutes + kilometres
+   * (with pace). Short run-category reps (strides, hill repeats) and the
+   * sprints category stay in seconds/reps — kilometres make no sense for
+   * a 20-second pickup. Custom exercises in the run category are treated
+   * as distance runs. */
   var EXERCISES = [
     /* Run */
-    { name: "Easy run (conversational)", category: "run", timed: true, cue: "You should be able to speak in full sentences." },
-    { name: "Run–walk intervals", category: "run", timed: true, cue: "Run easy, walk before form breaks down." },
-    { name: "Long slow run", category: "run", timed: true, cue: "Slowest run of the week. Time on feet is the point." },
-    { name: "Tempo run", category: "run", timed: true, cue: "Comfortably hard — short phrases only." },
+    { name: "Easy run (conversational)", category: "run", timed: true, distance: true, cue: "You should be able to speak in full sentences." },
+    { name: "Run–walk intervals", category: "run", timed: true, distance: true, cue: "Run easy, walk before form breaks down." },
+    { name: "Long slow run", category: "run", timed: true, distance: true, cue: "Slowest run of the week. Time on feet is the point." },
+    { name: "Tempo run", category: "run", timed: true, distance: true, cue: "Comfortably hard — short phrases only." },
     { name: "Strides (20s pickups)", category: "run", timed: true, cue: "Smooth acceleration, full walk-back recovery." },
     { name: "Hill repeats", category: "run", timed: true, cue: "Strong drive up, easy jog or walk down." },
 

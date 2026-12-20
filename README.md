@@ -20,7 +20,7 @@ IronPulse is built around that gap:
 ## What it does
 
 1. **Daily adaptive sessions** — easy runs, a long slow run, strides and hill work, two strength days, tendon/isometric work, mobility, and small plyometric doses, each with a plain-English explanation.
-2. **Set-by-set workout logging** — pick exercises from a library of 50+ movements (for example, incline bench press: 12 reps × 10 kg, then 13 reps × 7.5 kg), or add a custom exercise when it is not listed. Sets can be logged as reps × weight or as timed holds.
+2. **Set-by-set workout logging** — pick exercises from a library of 50+ movements (for example, incline bench press: 12 reps × 10 kg, then 13 reps × 7.5 kg), or add a custom exercise when it is not listed. Sets can be logged as reps × weight or as timed holds; runs (easy, long, tempo…) log as minutes + kilometres with pace shown, and blank overall duration/distance totals fill in automatically from the run entries.
 3. **Effort feedback** — after each session the athlete rates it *easy*, *just right*, or *hard* and notes soreness. That feedback trims, holds, or progresses upcoming sessions and can swap in recovery.
 4. **Game-style rewards** — XP for every log, 12 levels from *First Steps* to *Marathoner*, weekly quests, streaks, and badges for strength, tendon, plyometric, mobility, and consistency milestones.
 5. **Body-mass tracking** — log body weight daily or weekly; BMI is calculated from height and graphed over time on the stats page, alongside weekly distance and training mix.

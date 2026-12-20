@@ -41,8 +41,8 @@ One logged session.
 | `category` | run, strength, tendon, isometrics, plyometrics, mobility, sprints, or recovery. |
 | `felt` | `easy`, `just_right`, or `hard`. |
 | `soreness` | Athlete-reported soreness note/score. |
-| `distance_km` | For runs; nullable otherwise. |
-| `duration_min` | Session length. |
+| `distance_km` | For runs; nullable otherwise. If left blank, it is derived from the run exercises' kilometres; a typed value always wins and run kilometres are never added on top (no double counting). |
+| `duration_min` | Session length. Same rule: blank inherits the run exercises' minutes; a typed value wins. |
 | `xp_awarded` | XP granted for this log. |
 
 ## Workout exercise (set log)
@@ -54,7 +54,7 @@ The set-by-set detail inside a workout.
 | `workout_id` | Parent workout. |
 | `exercise_name` | From the library or a custom exercise. |
 | `category` | Category of the exercise. |
-| `sets` | Ordered list of sets. Each set is either reps × weight in kg, or a duration in seconds for holds. Example: incline bench press — 12 × 10 kg, 13 × 7.5 kg. |
+| `sets` | Ordered list of sets. Each set is reps × weight in kg (`reps`, `weight_kg`), a duration in seconds for holds/short reps (`duration_sec`), or — for continuous runs — minutes + kilometres (`duration_min`, `distance_km`), from which pace (min/km) is derived for display. Example: incline bench press — 12 × 10 kg, 13 × 7.5 kg; long slow run — 32 min, 4.6 km (6:57/km). |
 
 ## Custom exercise
 
@@ -63,8 +63,16 @@ Movements the athlete adds when the library does not have them.
 | Field | Notes |
 | --- | --- |
 | `name` | Display name; appears in log dropdowns. |
-| `category` | Chosen at creation. |
+| `category` | Chosen at creation. A custom exercise in the `run` category logs as minutes + kilometres, like the built-in continuous runs (easy, run–walk, long slow, tempo). Short run reps (strides, hill repeats) and sprints stay in seconds. |
 | `cue` | Optional short form cue. |
+
+Sets are sanitised on load/import/cloud-sync: unknown fields are dropped,
+values must be positive and within sane caps (e.g. run minutes ≤ 1440,
+kilometres ≤ 300), and legacy run sets stored as `duration_sec` still
+display (as minutes) and count toward derived totals. Weekly distance,
+the 100 km badge, XP, and the long-run quest all read the workout-level
+`distance_km` / `duration_min`, which the derivation above keeps correct
+whether the athlete typed them or only filled in the run rows.
 
 ## Body metric
 

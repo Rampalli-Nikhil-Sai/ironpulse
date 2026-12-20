@@ -159,18 +159,46 @@ main { max-width: 760px; margin: 0 auto; padding: 18px 16px 8px; }
 .day-card details summary { cursor: pointer; font-weight: 650; color: var(--navy-2); padding: 6px 0; }
 
 /* ---------- Forms ---------- */
-label { display: block; font-weight: 650; font-size: 0.92rem; margin: 0 0 12px; }
+/*
+ * iOS Safari date inputs carry an intrinsic minimum width and their own
+ * appearance; inside a grid track sized by content (1fr = minmax(auto,1fr))
+ * that pushed the field out of the white card. The defences, applied to
+ * every input/select so Android Chrome is covered too:
+ *  - width:100% with min-width:0 / max-width:100% (border-box is global),
+ *  - grid tracks as minmax(0, 1fr) so tracks can shrink below content,
+ *  - font-size:16px, which also stops iOS zooming in on focus,
+ *  - appearance:none for date inputs on iOS only (below), keeping the
+ *    native picker tappable and the value visible.
+ */
+label { display: block; font-weight: 650; font-size: 0.92rem; margin: 0 0 12px; min-width: 0; }
 input[type="text"], input[type="number"], input[type="date"],
 input[type="email"], input[type="password"], select {
-  display: block; width: 100%; margin-top: 5px; padding: 11px 12px;
+  display: block; width: 100%; min-width: 0; max-width: 100%;
+  margin-top: 5px; padding: 11px 12px;
   border: 1.5px solid #c9c2ae; border-radius: 10px; font: inherit;
+  font-size: 16px;
   background: #fff; color: var(--ink);
 }
+input[type="date"] {
+  /* Keep the value left-aligned and vertically centred like other fields. */
+  line-height: 1.25; min-height: 48px; text-align: left;
+}
+@supports (-webkit-touch-callout: none) {
+  /* iOS Safari only: drop the native date chrome that ignores width. */
+  input[type="date"] {
+    -webkit-appearance: none; appearance: none;
+  }
+  input[type="date"]::-webkit-date-and-time-value {
+    text-align: left; margin: 0; min-height: 1.25em;
+  }
+}
+select { text-overflow: ellipsis; }
 input:focus, select:focus, button:focus-visible, summary:focus-visible {
   outline: 3px solid rgba(242, 98, 46, 0.45); outline-offset: 1px;
 }
-.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-@media (max-width: 520px) { .grid-2 { grid-template-columns: 1fr; } }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.grid-2 > * { min-width: 0; }
+@media (max-width: 520px) { .grid-2 { grid-template-columns: minmax(0, 1fr); } }
 
 .btn {
   display: inline-block; border: 0; border-radius: 12px; cursor: pointer;
@@ -201,16 +229,27 @@ input:focus, select:focus, button:focus-visible, summary:focus-visible {
   padding: 14px; margin: 0 0 14px; background: #fdfcf8;
 }
 .log-exercise-head { display: flex; gap: 10px; align-items: flex-start; }
-.log-exercise-head label { flex: 1; margin-bottom: 4px; }
+.log-exercise-head label { flex: 1 1 auto; min-width: 0; margin-bottom: 4px; }
 .set-row {
-  display: grid; grid-template-columns: 34px 1fr 1fr 1fr auto;
+  display: grid;
+  grid-template-columns: 34px repeat(3, minmax(0, 1fr)) auto;
   gap: 8px; align-items: end; margin: 8px 0;
 }
+/* Run sets: Minutes + Kilometres + live pace. */
+.set-row-run {
+  grid-template-columns: 34px repeat(2, minmax(0, 1fr)) auto auto;
+}
 .set-row .set-label { font-weight: 800; color: var(--ink-soft); padding-bottom: 12px; }
-.set-row label { margin: 0; font-size: 0.78rem; color: var(--ink-soft); }
+.set-row label { margin: 0; font-size: 0.78rem; color: var(--ink-soft); min-width: 0; }
 .set-row input { padding: 9px 8px; }
+.set-pace {
+  font-weight: 800; color: var(--navy); white-space: nowrap;
+  padding-bottom: 12px; font-size: 0.92rem;
+}
 @media (max-width: 520px) {
-  .set-row { grid-template-columns: 26px 1fr 1fr 1fr auto; gap: 6px; }
+  .set-row { grid-template-columns: 26px repeat(3, minmax(0, 1fr)) auto; gap: 6px; }
+  .set-row-run { grid-template-columns: 26px repeat(2, minmax(0, 1fr)) auto auto; }
+  .set-pace { font-size: 0.84rem; }
 }
 
 /* ---------- History / lists ---------- */
@@ -228,8 +267,8 @@ input:focus, select:focus, button:focus-visible, summary:focus-visible {
 }
 
 /* ---------- Stats ---------- */
-.stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 16px; }
-@media (min-width: 640px) { .stat-grid { grid-template-columns: repeat(4, 1fr); } }
+.stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+@media (min-width: 640px) { .stat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .stat-tile {
   background: var(--card); border: 1px solid var(--line); border-radius: 14px;
   padding: 14px; text-align: center; box-shadow: var(--shadow);
@@ -237,7 +276,7 @@ input:focus, select:focus, button:focus-visible, summary:focus-visible {
 .stat-tile strong { display: block; font-size: 1.45rem; color: var(--navy); line-height: 1.15; }
 .stat-tile span { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-soft); font-weight: 700; }
 .chart { width: 100%; height: auto; display: block; }
-.bar-row { display: grid; grid-template-columns: 118px 1fr 64px; gap: 10px; align-items: center; margin: 7px 0; font-size: 0.9rem; }
+.bar-row { display: grid; grid-template-columns: 118px minmax(0, 1fr) 64px; gap: 10px; align-items: center; margin: 7px 0; font-size: 0.9rem; }
 .bar-track { background: #ece7d8; border-radius: 999px; height: 14px; overflow: hidden; }
 .bar-fill { height: 100%; background: linear-gradient(90deg, var(--teal), #35a58d); border-radius: 999px; }
 .bar-value { text-align: right; font-weight: 700; }
@@ -252,8 +291,8 @@ input:focus, select:focus, button:focus-visible, summary:focus-visible {
 .quest.done { border-color: #9fd3c6; background: #f0f8f5; }
 .progress-track { background: #ece7d8; height: 10px; border-radius: 999px; overflow: hidden; margin-top: 8px; }
 .progress-fill { height: 100%; background: linear-gradient(90deg, var(--gold), var(--orange)); }
-.badge-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-@media (min-width: 640px) { .badge-grid { grid-template-columns: repeat(3, 1fr); } }
+.badge-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 640px) { .badge-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .badge {
   background: var(--card); border: 1px solid var(--line); border-radius: 14px;
   padding: 14px; text-align: center; box-shadow: var(--shadow); opacity: 0.62;
@@ -271,7 +310,7 @@ input:focus, select:focus, button:focus-visible, summary:focus-visible {
 /* ---------- Bottom nav & toast ---------- */
 .bottom-nav {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
-  display: grid; grid-template-columns: repeat(5, 1fr);
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
   background: rgba(255,255,255,0.97); border-top: 1px solid var(--line);
   padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
   box-shadow: 0 -4px 18px rgba(20,38,76,0.10);
@@ -338,7 +377,7 @@ input:focus, select:focus, button:focus-visible, summary:focus-visible {
 }
 .avatar-fieldset legend { font-weight: 750; padding: 0 6px; }
 .avatar-grid {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;
 }
 .avatar-choice {
   border: 2px solid var(--line); background: #fdfcf8; border-radius: 14px;
@@ -356,7 +395,7 @@ input:focus, select:focus, button:focus-visible, summary:focus-visible {
 }
 .avatar-choice-label { font-size: 0.8rem; font-weight: 700; color: var(--navy); text-align: center; line-height: 1.2; }
 @media (max-width: 380px) {
-  .avatar-grid { grid-template-columns: repeat(2, 1fr); }
+  .avatar-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* Avatar animation: subtle limb swing, bob, and scene motion. */

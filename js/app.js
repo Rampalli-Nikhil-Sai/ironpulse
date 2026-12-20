@@ -304,6 +304,117 @@
     return null;
   }
 
+  /* ---------------- run logging (minutes + kilometres) ---------------- */
+
+  /*
+   * Continuous runs log as minutes + kilometres; everything else logs as
+   * reps × kg and/or seconds. Library runs carry `distance: true` except
+   * short reps (strides, hill repeats), which stay in seconds. A custom
+   * exercise in the run category counts as a distance run, since the
+   * athlete created it to log a run.
+   */
+  function isDistanceRun(exercise) {
+    if (!exercise) return false;
+    if (typeof exercise.distance === "boolean") return exercise.distance;
+    var name = exercise.name || exercise.exercise_name;
+    for (var i = 0; i < EXERCISES.length; i++) {
+      if (EXERCISES[i].name === name) return !!EXERCISES[i].distance;
+    }
+    return exercise.category === "run";
+  }
+
+  var SET_CAPS = {
+    reps: 1000, weight_kg: 500, duration_sec: 86400,
+    duration_min: 1440, distance_km: 300
+  };
+
+  function cleanSetNumber(value, cap, decimals) {
+    var n = Number(value);
+    if (!isFinite(n) || n <= 0) return null;
+    n = Math.min(n, cap);
+    var factor = Math.pow(10, decimals);
+    return Math.round(n * factor) / factor;
+  }
+
+  /* Keep only known, sane set fields. Empty/invalid values are dropped,
+   * so a half-filled row never stores junk. Legacy {duration_sec} sets
+   * survive untouched for history display. */
+  function sanitiseSet(set) {
+    var out = {};
+    if (!set || typeof set !== "object") return out;
+    var reps = cleanSetNumber(set.reps, SET_CAPS.reps, 0);
+    if (reps != null) out.reps = reps;
+    var weight = cleanSetNumber(set.weight_kg, SET_CAPS.weight_kg, 2);
+    if (weight != null) out.weight_kg = weight;
+    var sec = cleanSetNumber(set.duration_sec, SET_CAPS.duration_sec, 0);
+    if (sec != null) out.duration_sec = sec;
+    var min = cleanSetNumber(set.duration_min, SET_CAPS.duration_min, 1);
+    if (min != null) out.duration_min = min;
+    var km = cleanSetNumber(set.distance_km, SET_CAPS.distance_km, 2);
+    if (km != null) out.distance_km = km;
+    return out;
+  }
+
+  /* Minutes/kilometres contributed by distance-run exercises in a list.
+   * Legacy run sets stored as duration_sec convert to minutes. */
+  function runTotals(exercises) {
+    var minutes = 0, km = 0;
+    (exercises || []).forEach(function (ex) {
+      if (!isDistanceRun(ex)) return;
+      (ex.sets || []).forEach(function (set) {
+        if (set.duration_min != null) minutes += Number(set.duration_min) || 0;
+        else if (set.duration_sec != null) minutes += (Number(set.duration_sec) || 0) / 60;
+        if (set.distance_km != null) km += Number(set.distance_km) || 0;
+      });
+    });
+    return { durationMin: round1(minutes), distanceKm: Math.round(km * 100) / 100 };
+  }
+
+  /*
+   * Fill blank overall duration/distance from the run entries. Values the
+   * athlete typed into the overall fields always win, and run entries are
+   * never added on top of them — so totals can never double-count.
+   */
+  function deriveWorkoutTotals(workout) {
+    var totals = runTotals(workout.exercises);
+    if (workout.duration_min == null && totals.durationMin > 0) {
+      workout.duration_min = totals.durationMin;
+    }
+    if (workout.distance_km == null && totals.distanceKm > 0) {
+      workout.distance_km = totals.distanceKm;
+    }
+    return workout;
+  }
+
+  function sanitiseWorkout(workout) {
+    if (!workout || typeof workout !== "object") return null;
+    var out = Object.assign({}, workout);
+    out.duration_min = cleanSetNumber(workout.duration_min, 1440, 1);
+    out.distance_km = cleanSetNumber(workout.distance_km, 500, 2);
+    out.exercises = (Array.isArray(workout.exercises) ? workout.exercises : [])
+      .map(function (ex) {
+        if (!ex || typeof ex !== "object") return null;
+        var sets = (Array.isArray(ex.sets) ? ex.sets : [])
+          .map(sanitiseSet)
+          .filter(function (set) { return Object.keys(set).length > 0; });
+        if (!sets.length) return null;
+        return {
+          exercise_name: String(ex.exercise_name || ex.name || ""),
+          category: ex.category || "run",
+          sets: sets
+        };
+      })
+      .filter(Boolean);
+    return deriveWorkoutTotals(out);
+  }
+
+  function formatPace(durationMin, distanceKm) {
+    var min = Number(durationMin), km = Number(distanceKm);
+    if (!isFinite(min) || !isFinite(km) || min <= 0 || km <= 0) return null;
+    var paceSec = Math.round(min * 60 / km);
+    return Math.floor(paceSec / 60) + ":" + pad2(paceSec % 60) + "/km";
+  }
+
   /* ---------------- state ---------------- */
 
   function emptyState() {
@@ -325,7 +436,11 @@
       state.profile = sanitiseProfile(raw.profile);
     }
     if (typeof raw.plan_start === "string") state.plan_start = raw.plan_start;
-    if (Array.isArray(raw.workouts)) state.workouts = raw.workouts;
+    if (Array.isArray(raw.workouts)) {
+      /* Sanitise sets (incl. run minutes/km) and backfill blank overall
+       * totals from run entries, whatever the source: local, import, cloud. */
+      state.workouts = raw.workouts.map(sanitiseWorkout).filter(Boolean);
+    }
     if (Array.isArray(raw.custom_exercises)) state.custom_exercises = raw.custom_exercises;
     if (Array.isArray(raw.body_metrics)) state.body_metrics = raw.body_metrics;
     if (typeof raw.updated_at === "string") state.updated_at = raw.updated_at;
@@ -356,7 +471,7 @@
    * Session templates in rotation order. Durations are functions of the
    * scaled context so beginner-safe defaults stay gentle.
    * Each exercise: [name, prescription, sets] where a set is
-   * {reps} or {duration_sec}.
+   * {reps}, {duration_sec}, or {duration_min, distance_km} for runs.
    */
   function setsOf(count, set) {
     var out = [];
@@ -380,7 +495,7 @@
           distanceKm: round1(ctx.longRunMin / 7),
           xp: 95,
           exercises: [
-            { name: "Long slow run", prescription: ctx.longRunMin + " min very easy, run–walk as needed", sets: [{ duration_sec: ctx.longRunMin * 60 }] },
+            { name: "Long slow run", prescription: ctx.longRunMin + " min very easy, run–walk as needed", sets: [{ duration_min: ctx.longRunMin, distance_km: round1(ctx.longRunMin / 7) }] },
             { name: "Single-leg balance reach", prescription: "2 × 6 / side afterwards", sets: setsOf(2, { reps: 6 }) }
           ]
         };
@@ -445,7 +560,7 @@
           distanceKm: round1(ctx.easyRunMin / 7),
           xp: 90,
           exercises: [
-            { name: "Easy run (conversational)", prescription: ctx.easyRunMin + " min easy, run–walk as needed", sets: [{ duration_sec: ctx.easyRunMin * 60 }] },
+            { name: "Easy run (conversational)", prescription: ctx.easyRunMin + " min easy, run–walk as needed", sets: [{ duration_min: ctx.easyRunMin, distance_km: round1(ctx.easyRunMin / 7) }] },
             { name: "Strides (20s pickups)", prescription: "4 × 20s, walk back fully", sets: setsOf(4, { duration_sec: 20 }) }
           ]
         };
@@ -609,6 +724,10 @@
         if (s.duration_sec && s.duration_sec >= 300) {
           s.duration_sec = Math.round(s.duration_sec * factor / 60) * 60;
         }
+        if (s.duration_min && s.duration_min >= 5) {
+          s.duration_min = Math.max(5, Math.round(s.duration_min * factor));
+        }
+        if (s.distance_km) s.distance_km = round1(s.distance_km * factor);
         return s;
       });
       return copy;
@@ -1269,8 +1388,25 @@
 
   /* ---------- log form ---------- */
 
-  function setRowHtml(set, index) {
+  function setRowHtml(set, index, isRun) {
     set = set || {};
+    if (isRun) {
+      /* Prefill minutes from a legacy/template duration_sec if needed. */
+      var minutes = set.duration_min != null ? set.duration_min
+        : (set.duration_sec != null ? round1(set.duration_sec / 60) : "");
+      var pace = formatPace(minutes, set.distance_km);
+      return '<div class="set-row set-row-run">' +
+        '<span class="set-label">' + (index + 1) + "</span>" +
+        '<label>Minutes<input type="number" data-field="duration_min" min="0" max="1440" step="1" inputmode="decimal" placeholder="e.g. 32" value="' +
+          minutes + '"></label>' +
+        '<label>Kilometres<input type="number" data-field="distance_km" min="0" max="300" step="0.01" inputmode="decimal" placeholder="e.g. 4.6" value="' +
+          (set.distance_km != null ? set.distance_km : "") + '"></label>' +
+        '<span class="set-pace" aria-label="Pace">' + (pace || "— /km") + "</span>" +
+        '<button type="button" class="btn btn-danger btn-small remove-set" aria-label="Remove set">✕</button>' +
+        "</div>";
+    }
+    var seconds = set.duration_sec != null ? set.duration_sec
+      : (set.duration_min != null ? Math.round(set.duration_min * 60) : "");
     return '<div class="set-row">' +
       '<span class="set-label">' + (index + 1) + "</span>" +
       '<label>Reps<input type="number" data-field="reps" min="0" max="1000" step="1" inputmode="numeric" value="' +
@@ -1278,21 +1414,45 @@
       '<label>Weight (kg)<input type="number" data-field="weight_kg" min="0" max="500" step="0.5" inputmode="decimal" value="' +
         (set.weight_kg != null ? set.weight_kg : "") + '"></label>' +
       '<label>Seconds<input type="number" data-field="duration_sec" min="0" max="86400" step="1" inputmode="numeric" value="' +
-        (set.duration_sec != null ? set.duration_sec : "") + '"></label>' +
+        seconds + '"></label>' +
       '<button type="button" class="btn btn-danger btn-small remove-set" aria-label="Remove set">✕</button>' +
       "</div>";
+  }
+
+  function blockIsRun(block) {
+    var name = block.querySelector(".exercise-select").value;
+    return isDistanceRun(exerciseByName(state, name) || { name: name });
+  }
+
+  /* Read the raw set values currently typed into a block, so switching
+   * exercise can re-render rows in the other shape without losing them. */
+  function readBlockSets(block) {
+    var sets = [];
+    block.querySelectorAll(".set-row").forEach(function (row) {
+      var set = {};
+      row.querySelectorAll("input[data-field]").forEach(function (input) {
+        if (input.value !== "") {
+          set[input.getAttribute("data-field")] = Number(input.value);
+        }
+      });
+      sets.push(set);
+    });
+    return sets.length ? sets : [{}];
   }
 
   function exerciseBlockHtml(exercise) {
     exercise = exercise || {};
     var known = exercise.name ? exerciseByName(state, exercise.name) : null;
+    var isRun = isDistanceRun(known || exercise);
     var sets = exercise.sets && exercise.sets.length ? exercise.sets : [{}];
     return '<div class="log-exercise">' +
       '<div class="log-exercise-head"><label>Exercise' +
       '<select class="exercise-select">' + exerciseOptionsHtml(exercise.name) + "</select></label>" +
       '<button type="button" class="btn btn-danger btn-small remove-exercise" aria-label="Remove exercise">✕</button></div>' +
       '<p class="muted exercise-cue-text">' + escapeHtml(known && known.cue ? known.cue : "") + "</p>" +
-      '<div class="sets">' + sets.map(setRowHtml).join("") + "</div>" +
+      '<div class="sets">' + sets.map(function (set, i) {
+        return setRowHtml(set, i, isRun);
+      }).join("") + "</div>" +
       '<button type="button" class="btn btn-ghost btn-small add-set">+ Add set</button>' +
       "</div>";
   }
@@ -1304,14 +1464,46 @@
     });
   }
 
+  /*
+   * Live overall totals: while the overall Duration/Distance fields are
+   * blank or were auto-filled from run entries (data-auto), keep them in
+   * step with the run minutes/kilometres typed below. The moment the
+   * athlete edits an overall field by hand it stops auto-updating and
+   * their value wins at save time (see deriveWorkoutTotals).
+   */
+  function refreshAutoTotals() {
+    var exercises = [];
+    document.querySelectorAll("#log-exercises .log-exercise").forEach(function (block) {
+      var name = block.querySelector(".exercise-select").value;
+      var known = exerciseByName(state, name);
+      exercises.push({
+        exercise_name: name,
+        category: known ? known.category : null,
+        distance: known ? known.distance : undefined,
+        sets: readBlockSets(block)
+      });
+    });
+    var totals = runTotals(exercises);
+    [["log-duration", totals.durationMin], ["log-distance", totals.distanceKm]]
+      .forEach(function (pair) {
+        var input = $(pair[0]);
+        if (!input) return;
+        if (input.value === "" || input.getAttribute("data-auto") === "1") {
+          input.value = pair[1] > 0 ? pair[1] : "";
+          input.setAttribute("data-auto", "1");
+        }
+      });
+  }
+
   function wireExerciseBlock(block) {
     block.querySelector(".remove-exercise").addEventListener("click", function () {
       block.remove();
+      refreshAutoTotals();
     });
     block.querySelector(".add-set").addEventListener("click", function () {
       var setsEl = block.querySelector(".sets");
       var wrapper = document.createElement("div");
-      wrapper.innerHTML = setRowHtml({}, setsEl.children.length);
+      wrapper.innerHTML = setRowHtml({}, setsEl.children.length, blockIsRun(block));
       var row = wrapper.firstChild;
       setsEl.appendChild(row);
       wireSetRow(block, row);
@@ -1321,6 +1513,18 @@
       var known = exerciseByName(state, event.target.value);
       block.querySelector(".exercise-cue-text").textContent =
         known && known.cue ? known.cue : "";
+      /* Re-render this block's rows in the new exercise's shape
+       * (minutes+km for runs, reps/kg/seconds otherwise), converting
+       * durations so typed values carry across. Other blocks untouched. */
+      var isRun = isDistanceRun(known || { name: event.target.value });
+      var sets = readBlockSets(block);
+      block.querySelector(".sets").innerHTML = sets.map(function (set, i) {
+        return setRowHtml(set, i, isRun);
+      }).join("");
+      block.querySelectorAll(".set-row").forEach(function (row) {
+        wireSetRow(block, row);
+      });
+      refreshAutoTotals();
     });
     block.querySelectorAll(".set-row").forEach(function (row) {
       wireSetRow(block, row);
@@ -1331,6 +1535,19 @@
     row.querySelector(".remove-set").addEventListener("click", function () {
       if (block.querySelectorAll(".set-row").length > 1) row.remove();
       renumberSets(block);
+      refreshAutoTotals();
+    });
+    row.querySelectorAll("input[data-field]").forEach(function (input) {
+      input.addEventListener("input", function () {
+        var paceEl = row.querySelector(".set-pace");
+        if (paceEl) {
+          var min = row.querySelector('input[data-field="duration_min"]');
+          var km = row.querySelector('input[data-field="distance_km"]');
+          paceEl.textContent =
+            formatPace(min && min.value, km && km.value) || "— /km";
+        }
+        refreshAutoTotals();
+      });
     });
   }
 
@@ -1349,12 +1566,31 @@
     $("log-category").innerHTML = categoryOptionsHtml(session ? session.category : "run");
     $("log-duration").value = session ? session.durationMin : "";
     $("log-distance").value = session && session.distanceKm ? session.distanceKm : "";
+    /* Session-prefilled overall values count as the athlete's own: run
+     * entries below must not overwrite them (no double counting). */
+    $("log-duration").removeAttribute("data-auto");
+    $("log-distance").removeAttribute("data-auto");
     $("log-soreness").value = "0";
     var felt = document.querySelector('input[name="felt"][value="just_right"]');
     if (felt) felt.checked = true;
     $("log-exercises").innerHTML = "";
     if (session && session.exercises.length) {
-      session.exercises.forEach(function (ex) { addExerciseBlock(ex); });
+      session.exercises.forEach(function (ex) {
+        /* Prefill the run's kilometres from the session estimate when
+         * the template set does not already carry it. */
+        var copy = ex;
+        if (session.distanceKm && isDistanceRun(exerciseByName(state, ex.name) || ex) &&
+            ex.sets && ex.sets.length && ex.sets[0].distance_km == null) {
+          copy = Object.assign({}, ex, {
+            sets: ex.sets.map(function (set, i) {
+              return i === 0
+                ? Object.assign({}, set, { distance_km: session.distanceKm })
+                : set;
+            })
+          });
+        }
+        addExerciseBlock(copy);
+      });
     } else {
       addExerciseBlock(null);
     }
@@ -1365,15 +1601,9 @@
     document.querySelectorAll("#log-exercises .log-exercise").forEach(function (block) {
       var name = block.querySelector(".exercise-select").value;
       var known = exerciseByName(state, name);
-      var sets = [];
-      block.querySelectorAll(".set-row").forEach(function (row) {
-        var set = {};
-        row.querySelectorAll("input[data-field]").forEach(function (input) {
-          var value = input.value === "" ? null : Number(input.value);
-          if (value != null && value > 0) set[input.getAttribute("data-field")] = value;
-        });
-        if (Object.keys(set).length) sets.push(set);
-      });
+      var sets = readBlockSets(block)
+        .map(sanitiseSet)
+        .filter(function (set) { return Object.keys(set).length > 0; });
       if (name && sets.length) {
         exercises.push({
           exercise_name: name,
@@ -1390,15 +1620,27 @@
       category: $("log-category").value,
       felt: feltEl ? feltEl.value : "just_right",
       soreness: Number($("log-soreness").value),
-      distance_km: $("log-distance").value === "" ? null : Number($("log-distance").value),
-      duration_min: $("log-duration").value === "" ? null : Number($("log-duration").value),
+      distance_km: cleanSetNumber($("log-distance").value, 500, 2),
+      duration_min: cleanSetNumber($("log-duration").value, 1440, 1),
       exercises: exercises
     };
+    /* Blank overall fields inherit the run minutes/kilometres; typed
+     * overall values win and are never added to (no double counting). */
+    deriveWorkoutTotals(workout);
     workout.xp_awarded = xpForWorkout(workout);
     return workout;
   }
 
   function setSummary(set) {
+    /* Run set: "32 min · 4.6 km · 6:57/km" (pace only when both known). */
+    if (set.duration_min != null || set.distance_km != null) {
+      var runParts = [];
+      if (set.duration_min != null) runParts.push(set.duration_min + " min");
+      if (set.distance_km != null) runParts.push(set.distance_km + " km");
+      var pace = formatPace(set.duration_min, set.distance_km);
+      if (pace) runParts.push(pace);
+      return runParts.join(" · ");
+    }
     var parts = [];
     if (set.reps != null) parts.push(set.reps + " reps");
     if (set.weight_kg != null) parts.push(set.weight_kg + " kg");
@@ -1660,6 +1902,13 @@
       addExerciseBlock(null);
     });
 
+    /* Hand-editing an overall total stops it auto-following run entries. */
+    ["log-duration", "log-distance"].forEach(function (id) {
+      $(id).addEventListener("input", function (event) {
+        event.target.removeAttribute("data-auto");
+      });
+    });
+
     $("profile-name").addEventListener("input", renderIdentity);
 
     $("profile-photo").addEventListener("change", function (event) {
@@ -1840,7 +2089,14 @@
     currentStreak: currentStreak,
     weeklyDistance: weeklyDistance,
     trainingMix: trainingMix,
-    totalDistanceKm: totalDistanceKm
+    totalDistanceKm: totalDistanceKm,
+    isDistanceRun: isDistanceRun,
+    sanitiseSet: sanitiseSet,
+    sanitiseWorkout: sanitiseWorkout,
+    runTotals: runTotals,
+    deriveWorkoutTotals: deriveWorkoutTotals,
+    formatPace: formatPace,
+    setSummary: setSummary
   };
 
   global.IronPulse = api;
