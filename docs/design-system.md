@@ -232,31 +232,31 @@ every view because the hero is persistent) and opens the same shared
 form in a bottom sheet (centred panel on larger screens, `role=
 "dialog"`, Esc/backdrop close, focus returns to the pencil).
 
-## Rewards system window (level ladder)
+## Rewards level ladder
 
-The Rewards level ladder is a Solo-Leveling-inspired "system window"
-(original styling, no borrowed assets): a dark translucent panel with
-a glowing system-blue frame, corner accents, subtle scanlines and
-uppercase system typography, dark in both colour schemes like the
-hero. System blue (`#4dc3ff` / cyan `#8fe3ff` on ink-navy) is a
-Rewards-only accent; IronPulse pulse orange marks the current level
-and the lock warning, so the panel still reads as IronPulse. Readable
-text (`#eaf4ff`, secondary `#aecbea`) sits on near-black navy at AA
-contrast or better.
+One theme across the whole app (decision 2026-12-20): no screen
+gets its own visual language. The Rewards level ladder is a classic
+IronPulse card on the shared tokens — card surface in both colour
+schemes, ink-navy headings, hairline-separated rows, tabular
+numbers, pulse-orange current level and XP bar, standard radius,
+shadow, and motion tokens. A short-lived anime-inspired "system
+window" variant was retired the same day in favour of the classic
+setup: restraint lasts, trends date.
 
-Levels reveal in blocks of five. The athlete's current block is fully
-visible (cleared / current / next / ahead, with XP thresholds); the
-next block renders as blurred placeholder rows behind a centred
-"⚠ LEVEL NOT ENOUGH — Finish Level N to unlock" overlay (N = last visible level); blocks beyond
-that are not rendered at all. Locked titles and thresholds never enter
-the DOM, so they cannot be read, selected or announced — screen
-readers get one line ("Levels 6 to 10 locked. Finish Level 5 to
-unlock."). Finishing a block (e.g. reaching Level 6) reveals it with a
-brief glow/blur-settle animation (disabled under reduced motion) and
-blurs the following block. The hero XP label preserves the mystery:
-when the next level is in the blurred block it reads "… XP to Level 6
-· ???". Hidden prestige (Marathoner II+) is unchanged: invisible
-until earned.
+The reveal mechanic stays. Levels reveal in blocks of five: the
+athlete's current block is fully visible (cleared / current / next /
+ahead, with XP thresholds); the next block renders as blurred
+placeholder rows behind a centred lock note, "🔒 Level not enough —
+Finish Level N to unlock" (N = last visible level); blocks beyond
+that are not rendered at all. Locked titles and thresholds never
+enter the DOM, so they cannot be read, selected, or announced —
+screen readers get one line ("Levels 6 to 10 locked. Finish Level 5
+to unlock."). Finishing a block (e.g. reaching Level 6) reveals it
+with a subtle fade (disabled under reduced motion) and blurs the
+following block. The hero XP label preserves the mystery: when the
+next level is in the blurred block it reads "… XP to Level 6 · ???".
+Hidden prestige (Marathoner II+) is unchanged: invisible until
+earned.
 
 ## Sources
 

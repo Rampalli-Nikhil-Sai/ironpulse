@@ -1299,8 +1299,8 @@
     };
   }
 
-  /* Level reveal blocks (Solo-Leveling-inspired system window):
-   * levels are revealed five at a time. The athlete sees their current
+  /* Level reveal blocks: levels are revealed five at a time.
+   * The athlete sees their current
    * block in full; the next block is present but blurred behind a
    * "Level not enough" lock; anything beyond is not rendered at all.
    * Finishing a block (reaching its first next level, e.g. Level 6)
@@ -2476,16 +2476,14 @@
 
   /* ---------- rewards ---------- */
 
-  /* Solo-Leveling-inspired "system window" for the level ladder.
-   * Original styling: a dark translucent panel with a glowing system
-   * blue frame, corner accents and uppercase system typography,
-   * harmonised with IronPulse ink-navy (dark in both colour schemes,
-   * like the hero). Locked rows are placeholders only — real titles
-   * and XP thresholds of the blurred block never enter the DOM, so
-   * they cannot be read, selected, or announced. */
+  /* Classic IronPulse level ladder — one theme across the whole app
+   * (2026-12-20): a standard card on the shared design tokens.
+   * Locked rows are placeholders only — real titles and XP thresholds
+   * of the blurred block never enter the DOM, so they cannot be read,
+   * selected, or announced. */
   var lastVisibleThrough = null;
 
-  function renderLevelSystem(level) {
+  function renderLevelLadder(level) {
     var reveal = levelReveal(level);
     var justUnlocked = lastVisibleThrough !== null &&
       reveal.visibleThrough > lastVisibleThrough;
@@ -2505,8 +2503,8 @@
         : entry.level < level.level || level.prestige ? "Cleared"
         : entry.level === level.nextLevel ? "Next" : "Ahead";
       return '<div class="level-row' + cls + '">' +
-        '<span class="level-row-main"><span class="level-row-no">Lv ' +
-        pad2(entry.level) + '</span><span class="level-row-title">' +
+        '<span class="level-row-main"><span class="level-row-no">Level ' +
+        entry.level + '</span><span class="level-row-title">' +
         escapeHtml(entry.title) + '</span></span>' +
         '<span class="level-row-meta"><span class="level-status">' + status +
         '</span><span class="level-xp">' + entry.xp + " XP</span></span></div>";
@@ -2515,8 +2513,8 @@
     if (level.prestige > 0) {
       var top = LEVELS[LEVELS.length - 1];
       rows.push('<div class="level-row current">' +
-        '<span class="level-row-main"><span class="level-row-no">Lv ' +
-        pad2(top.level) + '</span><span class="level-row-title">' +
+        '<span class="level-row-main"><span class="level-row-no">Level ' +
+        top.level + '</span><span class="level-row-title">' +
         escapeHtml(level.title) + " (prestige)</span></span>" +
         '<span class="level-row-meta"><span class="level-status">Current</span>' +
         '<span class="level-xp">' +
@@ -2528,7 +2526,7 @@
       var placeholders = "";
       for (var n = reveal.lockedFrom; n <= reveal.lockedTo; n++) {
         placeholders += '<div class="level-row locked-row" aria-hidden="true">' +
-          '<span class="level-row-main"><span class="level-row-no">Lv ??</span>' +
+          '<span class="level-row-main"><span class="level-row-no">Level ??</span>' +
           '<span class="level-row-title">????????????</span></span>' +
           '<span class="level-row-meta"><span class="level-status">Locked</span>' +
           '<span class="level-xp">???? XP</span></span></div>';
@@ -2543,22 +2541,22 @@
         '<div class="level-locked-rows" aria-hidden="true">' + placeholders +
         "</div>" +
         '<div class="level-lock-overlay" aria-hidden="true">' +
-        '<span class="level-lock-icon">⚠</span>' +
+        '<span class="level-lock-note">' +
+        '<span class="level-lock-icon">🔒</span>' +
         '<span class="level-lock-title">Level not enough</span>' +
         '<span class="level-lock-sub">Finish Level ' + reveal.visibleThrough +
-        " to unlock</span></div></div>";
+        " to unlock</span></span></div></div>";
     }
 
     $("level-list").innerHTML =
-      '<div class="system-head" aria-hidden="true">' +
-      '<span class="system-head-tag">System</span>' +
-      '<span class="system-head-title">Player Levels</span>' +
-      '<span class="system-head-level">Lv ' + pad2(level.level) + "</span></div>" +
-      '<div class="system-xp" aria-hidden="true">' +
-      '<div class="system-xp-track"><div class="system-xp-fill" style="width:' +
-      level.percent + '%"></div></div>' +
-      '<span class="system-xp-label">' + escapeHtml(xpGainedLabel(level)) +
+      '<div class="level-ladder-head" aria-hidden="true">' +
+      '<span class="level-ladder-current">Level ' + level.level + " · " +
+      escapeHtml(level.title) + "</span>" +
+      '<span class="level-ladder-xp">' + escapeHtml(xpGainedLabel(level)) +
       "</span></div>" +
+      '<div class="progress-track" aria-hidden="true">' +
+      '<div class="progress-fill" style="width:' + level.percent +
+      '%"></div></div>' +
       rows.join("") + lockedHtml;
   }
 
@@ -2607,7 +2605,7 @@
           : badge.progress + " / " + badge.target) + "</p></article>";
     }).join("");
 
-    renderLevelSystem(level);
+    renderLevelLadder(level);
   }
 
   function renderAll() {
