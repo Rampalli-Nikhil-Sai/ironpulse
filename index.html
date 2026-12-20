@@ -62,7 +62,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 .ip-splash-bar i{width:100%}
 }
 </style>
-<link rel="stylesheet" href="css/styles.css?v=37">
+<link rel="stylesheet" href="css/styles.css?v=38">
 </head>
 <body>
 <div id="ip-splash" role="status" aria-label="IronPulse is loading" title="Tap to skip">
@@ -431,10 +431,16 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
           <button type="button" class="btn btn-ghost" id="repeat-last" disabled>Repeat last workout</button>
         </div>
       </article>
-      <article class="card">
-        <h3>Exercises</h3>
-        <p class="muted">Each set is a chip — tap it to edit reps × kg, seconds for holds, or minutes + kilometres for runs. Use Quick Entry above for a full gym day.</p>
-        <div id="log-exercises"></div>
+      <article class="card exercises-card">
+        <div class="exercises-head">
+          <h3 id="exercises-heading">Exercises</h3>
+          <span class="muted exercises-summary" id="exercises-summary">No exercises yet</span>
+          <button type="button" class="exercises-toggle" id="exercises-toggle" aria-expanded="false" aria-controls="exercises-body" aria-label="Show exercises"><span class="exercises-chevron" aria-hidden="true">▾</span></button>
+        </div>
+        <div id="exercises-body" hidden>
+          <p class="muted">Each set is a chip — tap it to edit reps × kg, seconds for holds, or minutes + kilometres for runs. Use Quick Entry above for a full gym day.</p>
+          <div id="log-exercises"></div>
+        </div>
         <button type="button" class="btn btn-ghost" id="add-exercise">+ Add exercise</button>
 
         <fieldset class="felt">
@@ -571,10 +577,10 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/library.js?v=37"></script>
-<script src="js/guides.js?v=37"></script>
-<script src="js/app.js?v=37"></script>
-<script type="module" src="js/firebase-sync.js?v=37"></script>
+<script src="js/library.js?v=38"></script>
+<script src="js/guides.js?v=38"></script>
+<script src="js/app.js?v=38"></script>
+<script type="module" src="js/firebase-sync.js?v=38"></script>
 <script>
 if ('serviceWorker' in navigator) {
   /* Cache-skew guard (Android Chrome / installed PWA): when a new

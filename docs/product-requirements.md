@@ -25,6 +25,11 @@ The product should feel like a knowledgeable senior athlete in their corner: dir
 
 - Log every workout set by set. Log page order: session fields
   (date/category/title/duration/distance) → Quick Entry → exercises.
+  The Exercises section is collapsed by default behind a summary
+  header (Quick Entry is the main path); Add exercise, Quick Entry
+  add, session prefill, Repeat, or a library suggestion expands it,
+  and felt/soreness/Save stay visible so a Quick Entry workout can
+  be saved without expanding.
 - Exercises are chosen from dropdowns backed by a library of 61 movements, grouped by category, each with a tap-to-learn guide on Today.
 - Gym days can be typed as Quick Entry shorthand (one exercise per line, live preview, exercise-name autocomplete) and edited as compact set chips; a Sets stepper clones identical sets; Repeat last workout clones the previous session.
 - If an exercise is not in the library, the athlete can add it manually; typing a custom name suggests existing library/custom exercises and exact/near duplicates are blocked, while genuine variations are allowed. Custom exercises then appear in the dropdowns.

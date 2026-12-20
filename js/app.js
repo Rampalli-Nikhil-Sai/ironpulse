@@ -3356,6 +3356,7 @@
     if (inc) inc.disabled = count >= MAX_SETS;
     var add = block.querySelector(".add-set");
     if (add) add.disabled = count >= MAX_SETS;
+    updateExercisesSummary();
   }
 
   /* Apply a Sets count: clone last row when growing, trim the end
@@ -3413,6 +3414,7 @@
   function wireExerciseBlock(block) {
     block.querySelector(".remove-exercise").addEventListener("click", function () {
       block.remove();
+      updateExercisesSummary();
       refreshAutoTotals();
     });
     block.querySelector(".add-set").addEventListener("click", function () {
@@ -3525,12 +3527,54 @@
       });
   }
 
+  /*
+   * Exercises section collapse: Quick Entry is the main logging path,
+   * so the exercise blocks stay hidden behind a summary header until
+   * the athlete asks for them (Add exercise, Quick Entry add, session
+   * prefill, repeat, library suggestion). Collapsing only hides the
+   * blocks — values stay in the DOM, so save/totals read them exactly
+   * as before and a Quick Entry workout saves without expanding.
+   * Felt/soreness/Save live outside the collapsible body.
+   */
+  var exercisesExpanded = false;
+
+  function exercisesSummaryLabel(exerciseCount, setCount) {
+    if (!exerciseCount) return "No exercises yet";
+    return exerciseCount + (exerciseCount === 1 ? " exercise" : " exercises") +
+      " · " + setCount + (setCount === 1 ? " set" : " sets");
+  }
+
+  function updateExercisesSummary() {
+    var el = $("exercises-summary");
+    if (!el) return;
+    var blocks = document.querySelectorAll("#log-exercises .log-exercise");
+    var sets = document.querySelectorAll("#log-exercises .set-row").length;
+    el.textContent = exercisesSummaryLabel(blocks.length, sets);
+  }
+
+  function setExercisesExpanded(expanded) {
+    exercisesExpanded = !!expanded;
+    var body = $("exercises-body");
+    if (body) body.hidden = !exercisesExpanded;
+    var toggle = $("exercises-toggle");
+    if (toggle) {
+      toggle.setAttribute("aria-expanded",
+        exercisesExpanded ? "true" : "false");
+      toggle.setAttribute("aria-label",
+        exercisesExpanded ? "Hide exercises" : "Show exercises");
+    }
+    updateExercisesSummary();
+  }
+
   function addExerciseBlock(exercise) {
     var wrapper = document.createElement("div");
     wrapper.innerHTML = exerciseBlockHtml(exercise);
     var block = wrapper.firstChild;
     $("log-exercises").appendChild(block);
     wireExerciseBlock(block);
+    /* Any block arriving means the athlete is working with exercises:
+     * show the section (prefill, Quick Entry, repeat, suggestion). */
+    setExercisesExpanded(true);
     return block;
   }
 
@@ -3574,7 +3618,9 @@
         addExerciseBlock(copy);
       });
     } else {
-      addExerciseBlock(null);
+      /* Blank log: no phantom default block. The Exercises section
+       * stays collapsed until Add exercise / Quick Entry creates one. */
+      setExercisesExpanded(false);
     }
   }
 
@@ -3927,7 +3973,7 @@
         });
       });
     } else {
-      addExerciseBlock(null);
+      setExercisesExpanded(false);
     }
     refreshAutoTotals();
     toast("Cloned “" + last.title + "” — edit what changed, then save.");
@@ -4768,7 +4814,18 @@
     });
 
     $("add-exercise").addEventListener("click", function () {
-      addExerciseBlock(null);
+      var block = addExerciseBlock(null);
+      var select = block.querySelector(".exercise-select");
+      if (select) select.focus({ preventScroll: true });
+      if (block.scrollIntoView) {
+        var reduced = window.matchMedia &&
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        block.scrollIntoView({ behavior: reduced ? "auto" : "smooth",
+          block: "center" });
+      }
+    });
+    $("exercises-toggle").addEventListener("click", function () {
+      setExercisesExpanded(!exercisesExpanded);
     });
     $("quick-entry").addEventListener("input", function () {
       quickSuggestIndex = 0;
@@ -5134,7 +5191,8 @@
     quickLineContext: quickLineContext,
     applyQuickSuggestion: applyQuickSuggestion,
     isPartialQuickName: isPartialQuickName,
-    setChipLabel: setChipLabel
+    setChipLabel: setChipLabel,
+    exercisesSummaryLabel: exercisesSummaryLabel
   };
 
   global.IronPulse = api;

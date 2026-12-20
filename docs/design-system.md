@@ -267,7 +267,12 @@ earned.
 
 ## Logging surfaces
 
-Log order is session fields → Quick Entry → exercises. Quick Entry
+Log order is session fields → Quick Entry → exercises. The
+Exercises card is collapsed by default: header with summary
+("No exercises yet" / "N exercises · M sets"), a 44px chevron
+toggle (`aria-expanded`, rotates when open), and Add exercise;
+felt/soreness/Save sit below the collapse so saving never requires
+expanding. Quick Entry
 and custom-exercise name fields share autocomplete suggestion chips
 (classic tokens, 44px targets, overlay/in-flow so nothing jumps or
 overlaps); a partial exercise name shows suggestions, not a parse

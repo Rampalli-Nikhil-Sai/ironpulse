@@ -564,6 +564,33 @@ h3[tabindex="-1"]:focus {
 .felt-options input { accent-color: var(--pulse); }
 
 /* ---------- Log exercise blocks ---------- */
+/* Exercises card collapses by default (Quick Entry is the main path);
+ * the header summary + Add exercise stay visible, felt/save below too. */
+.exercises-head {
+  display: flex; align-items: center; gap: 10px; min-width: 0;
+}
+.exercises-head h3 { margin: 0; flex: 0 0 auto; }
+.exercises-summary {
+  flex: 1 1 auto; min-width: 0; text-align: right;
+  font-size: 0.86rem; font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.exercises-toggle {
+  flex: 0 0 44px; width: 44px; min-height: 44px; padding: 0;
+  border: 1.5px solid var(--line-strong); border-radius: var(--radius-pill);
+  background: var(--chip-bg); color: var(--chip-fg);
+  font: inherit; cursor: pointer;
+  display: grid; place-items: center;
+}
+.exercises-chevron {
+  display: inline-block; font-size: 1rem; line-height: 1;
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+.exercises-toggle[aria-expanded="true"] .exercises-chevron {
+  transform: rotate(180deg);
+}
+#exercises-body[hidden] { display: none; }
+.exercises-card #add-exercise { margin-top: 12px; }
 .log-exercise {
   border: 1.5px solid var(--line); border-radius: var(--radius-panel);
   padding: 16px; margin: 0 0 14px; background: var(--card-soft);

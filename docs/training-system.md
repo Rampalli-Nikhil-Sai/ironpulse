@@ -167,6 +167,14 @@ is too much typing between sets. Three logging aids fix that:
   "Squats!") are blocked with a warning, while genuine variations
   ("Squat (pause)") can still be created.
 
+The Exercises section itself is collapsed by default — a summary
+header ("No exercises yet" / "N exercises · M sets") plus Add
+exercise — since most logging goes through Quick Entry. It expands
+on Add exercise, Quick Entry add, session prefill, Repeat last
+workout, or a library suggestion, and can be re-collapsed with the
+chevron without losing typed values; felt/soreness/Save remain
+visible outside the collapse.
+
 Save, history, XP, and totals are unchanged; failure/each-side/hold
 are optional boolean set flags (see data-model.md).
 
