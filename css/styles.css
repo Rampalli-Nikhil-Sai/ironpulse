@@ -127,13 +127,25 @@ main { max-width: 760px; margin: 0 auto; padding: 18px 16px 8px; }
 }
 .exercise-list { list-style: none; margin: 12px 0; padding: 0; }
 .exercise-list li {
-  display: flex; justify-content: space-between; gap: 14px;
+  display: flex; flex-wrap: wrap; justify-content: space-between;
+  align-items: baseline; column-gap: 14px; row-gap: 2px;
   padding: 9px 0; border-bottom: 1px dashed var(--line);
 }
 .exercise-list li:last-child { border-bottom: 0; }
-.exercise-name { font-weight: 650; }
+/* Name + cue description get first claim on the row and may use the full
+   card width; a long prescription wraps underneath instead of squeezing
+   the description into a narrow side column. */
+.exercise-name { font-weight: 650; flex: 1 1 240px; min-width: 0; }
 .exercise-cue { display: block; font-weight: 400; color: var(--ink-soft); font-size: 0.86rem; }
-.prescription { flex: 0 0 auto; font-weight: 700; color: var(--navy); text-align: right; font-size: 0.92rem; }
+.prescription {
+  flex: 0 1 auto; margin-left: auto; max-width: 100%;
+  font-weight: 700; color: var(--navy); text-align: right; font-size: 0.92rem;
+}
+@media (max-width: 640px) {
+  .exercise-list li { flex-direction: column; align-items: stretch; }
+  .exercise-name { flex: none; width: 100%; }
+  .prescription { margin-left: 0; text-align: left; }
+}
 .logged-banner {
   background: #e2f2ee; color: var(--teal); font-weight: 700;
   border-radius: 12px; padding: 10px 12px; margin: 12px 0;
@@ -206,7 +218,8 @@ input:focus, select:focus, button:focus-visible, summary:focus-visible {
   background: var(--card); border: 1px solid var(--line); border-radius: 14px;
   padding: 14px 16px; margin: 0 0 10px; box-shadow: var(--shadow);
 }
-.history-head, .weigh-item { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.history-head, .weigh-item { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.history-head > div, .weigh-item > span { flex: 1 1 200px; min-width: 0; }
 .history-item h4 { margin: 0; font-size: 1rem; }
 .history-sets { margin: 8px 0 0; padding-left: 18px; color: var(--ink-soft); font-size: 0.92rem; }
 .empty {
@@ -234,7 +247,8 @@ input:focus, select:focus, button:focus-visible, summary:focus-visible {
   background: var(--card); border: 1px solid var(--line); border-radius: 14px;
   padding: 13px 16px; margin: 0 0 10px; box-shadow: var(--shadow);
 }
-.quest-head { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; }
+.quest-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-weight: 700; }
+.quest-head > span:first-child { flex: 1 1 200px; min-width: 0; }
 .quest.done { border-color: #9fd3c6; background: #f0f8f5; }
 .progress-track { background: #ece7d8; height: 10px; border-radius: 999px; overflow: hidden; margin-top: 8px; }
 .progress-fill { height: 100%; background: linear-gradient(90deg, var(--gold), var(--orange)); }
@@ -249,7 +263,8 @@ input:focus, select:focus, button:focus-visible, summary:focus-visible {
 .badge h4 { margin: 7px 0 3px; font-size: 0.98rem; }
 .badge p { margin: 0; font-size: 0.84rem; color: var(--ink-soft); }
 .badge .badge-progress { font-weight: 800; color: var(--navy); margin-top: 6px; }
-.level-row { display: flex; justify-content: space-between; gap: 12px; }
+.level-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.level-row > span:first-child { flex: 1 1 200px; min-width: 0; }
 .level-row.current { border-color: var(--orange); background: #fff4ec; font-weight: 750; }
 .level-row.reached { color: var(--ink-soft); }
 
