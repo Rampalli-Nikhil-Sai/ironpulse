@@ -50,7 +50,7 @@ The product should feel like a knowledgeable senior athlete in their corner: dir
 - Record body weight daily or weekly, at the athlete's choice.
 - Calculate BMI from the profile height.
 - Show a BMI graph over time on the stats page, with the healthy-range reference band.
-- The stats page also shows weekly distance and the training mix by category.
+- The stats page also shows a distance graph with a Weekly (last 8 weeks) / Monthly (last 6 months) / 6M (last 26 weeks) / 1Y (last 12 months) toggle, per-range metrics (total, average per period, best period, runs, longest run, average pace), the current period highlighted, and the training mix by category. The chosen range is remembered on the device.
 
 ### 6. Account, onboarding, and sync
 

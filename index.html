@@ -62,7 +62,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 .ip-splash-bar i{width:100%}
 }
 </style>
-<link rel="stylesheet" href="css/styles.css?v=34">
+<link rel="stylesheet" href="css/styles.css?v=35">
 </head>
 <body>
 <div id="ip-splash" role="status" aria-label="IronPulse is loading" title="Tap to skip">
@@ -505,9 +505,16 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
       <div id="weigh-list"></div>
     </article>
 
-    <article class="card" aria-labelledby="weekly-heading">
-      <h3 id="weekly-heading">Weekly distance</h3>
-      <div id="weekly-chart"></div>
+    <article class="card" aria-labelledby="distance-heading">
+      <h3 id="distance-heading">Distance</h3>
+      <div class="dist-toggle" role="group" aria-label="Distance graph range">
+        <button type="button" class="dist-toggle-btn active" data-distance-range="weekly" aria-pressed="true">Weekly</button>
+        <button type="button" class="dist-toggle-btn" data-distance-range="monthly" aria-pressed="false">Monthly</button>
+        <button type="button" class="dist-toggle-btn" data-distance-range="6m" aria-pressed="false">6M</button>
+        <button type="button" class="dist-toggle-btn" data-distance-range="1y" aria-pressed="false">1Y</button>
+      </div>
+      <div class="dist-metrics" id="distance-metrics"></div>
+      <div id="distance-chart"></div>
     </article>
 
     <article class="card" aria-labelledby="mix-heading">
@@ -554,10 +561,10 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/library.js?v=34"></script>
-<script src="js/guides.js?v=34"></script>
-<script src="js/app.js?v=34"></script>
-<script type="module" src="js/firebase-sync.js?v=34"></script>
+<script src="js/library.js?v=35"></script>
+<script src="js/guides.js?v=35"></script>
+<script src="js/app.js?v=35"></script>
+<script type="module" src="js/firebase-sync.js?v=35"></script>
 <script>
 if ('serviceWorker' in navigator) {
   /* Cache-skew guard (Android Chrome / installed PWA): when a new

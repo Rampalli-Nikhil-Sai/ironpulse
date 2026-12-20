@@ -750,6 +750,81 @@ input.sets-count-input {
 }
 .bar-value { text-align: right; font-weight: 800; }
 
+/* Distance graph (Stats): range toggle, metrics, column chart. */
+.dist-toggle {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px; padding: 4px; margin: 0 0 14px;
+  background: var(--card-soft); border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+}
+.dist-toggle-btn {
+  border: 0; background: transparent; font: inherit; cursor: pointer;
+  min-height: 44px; padding: 9px 4px; border-radius: var(--radius-pill);
+  font-weight: 800; font-size: 0.88rem; color: var(--ink-soft);
+  transition: background-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
+}
+.dist-toggle-btn:active { transform: scale(0.97); }
+.dist-toggle-btn.active {
+  background: var(--btn-bg); color: var(--btn-fg); box-shadow: var(--shadow);
+}
+.dist-metrics {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px; margin-bottom: 16px;
+}
+.dist-metric {
+  background: var(--card-soft); border: 1px solid var(--line);
+  border-radius: var(--radius-panel); padding: 10px 8px; text-align: center;
+  min-width: 0;
+}
+.dist-metric strong {
+  display: block; font-size: 1.12rem; font-weight: 900;
+  color: var(--navy); line-height: 1.15; letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.dist-metric span {
+  display: block; margin-top: 2px; font-size: 0.66rem;
+  text-transform: uppercase; letter-spacing: 0.08em;
+  color: var(--ink-soft); font-weight: 800; overflow-wrap: break-word;
+}
+.dist-chart {
+  display: flex; align-items: stretch; gap: 3px;
+  border-bottom: 2px solid var(--line-strong); padding-top: 4px;
+}
+.dist-col {
+  flex: 1 1 0; min-width: 0; display: flex; flex-direction: column;
+  align-items: center; gap: 4px;
+}
+.dist-value {
+  min-height: 1.1em; font-size: 0.72rem; font-weight: 800;
+  color: var(--ink-soft); font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dist-col.current .dist-value { color: var(--pulse-deep); }
+.dist-bar-wrap {
+  flex: 1; width: 100%; max-width: 44px; height: 132px;
+  display: flex; align-items: flex-end;
+}
+.dist-bar {
+  width: 100%; min-height: 0; border-radius: 6px 6px 0 0;
+  background: linear-gradient(180deg, #35a58d, var(--success));
+  transition: height 600ms var(--ease-out);
+}
+.dist-col.current .dist-bar {
+  background: linear-gradient(180deg, #ff8a50, var(--pulse));
+}
+.dist-label {
+  min-height: 1.2em; font-size: 0.68rem; font-weight: 700;
+  color: var(--ink-soft); text-align: center; white-space: nowrap;
+  font-variant-numeric: tabular-nums; padding-bottom: 6px;
+}
+.dist-col.current .dist-label { color: var(--pulse-deep); font-weight: 900; }
+.dist-note { margin: 10px 0 0; }
+@media (prefers-reduced-motion: reduce) {
+  .dist-bar, .dist-toggle-btn { transition: none; }
+}
+
 /* ---------- Rewards ---------- */
 .quest, .level-row {
   background: var(--card); border: 1px solid var(--line);

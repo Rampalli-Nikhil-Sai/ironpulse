@@ -98,7 +98,7 @@ One weigh-in.
 - **Streak** — consecutive days with a logged session.
 - **Weekly quests** — progress within the current week (sessions completed, tendon/isometric session, long/easy run, weigh-in).
 - **Badges** — milestone checks over history (session counts by category, total distance, streaks, weigh-ins, variety).
-- **Stats** — weekly distance, sessions per week, training mix by category, BMI series for the graph.
+- **Stats** — distance series bucketed by week (Monday-start) or calendar month for the Weekly/Monthly/6M/1Y graph, derived only from `workout.distance_km` (itself derived from run entries when blank, so set kilometres are never double-counted; future-dated workouts excluded), sessions per week, training mix by category, BMI series for the graph. The selected graph range is a device-local preference (`ironpulse.distanceRange`), not synced state.
 - **Schedule** — the next seven days of suggested sessions, generated from the weekly structure, profile baseline, training week (including deload weeks), and recent feedback.
 
 ## Cloud sync document

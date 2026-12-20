@@ -1914,6 +1914,110 @@
     return out;
   }
 
+  /* Distance graph ranges (Stats): Weekly = last 8 Monday-start
+   * weeks, Monthly = last 6 calendar months, 6M = last 26 weeks,
+   * 1Y = last 12 calendar months. Distance comes only from
+   * workout.distance_km, which is derived from run entries at save /
+   * sanitise time when blank (hand-typed totals win), so a run logged
+   * with both set kilometres and an overall distance is never counted
+   * twice. Future-dated workouts are excluded. */
+  var DISTANCE_RANGES = [
+    { id: "weekly", label: "Weekly", bucket: "week", count: 8 },
+    { id: "monthly", label: "Monthly", bucket: "month", count: 6 },
+    { id: "6m", label: "6M", bucket: "week", count: 26 },
+    { id: "1y", label: "1Y", bucket: "month", count: 12 }
+  ];
+
+  function distanceRangeById(id) {
+    for (var i = 0; i < DISTANCE_RANGES.length; i++) {
+      if (DISTANCE_RANGES[i].id === id) return DISTANCE_RANGES[i];
+    }
+    return DISTANCE_RANGES[0];
+  }
+
+  function monthStartOf(iso) { return iso.slice(0, 8) + "01"; }
+
+  function addMonths(iso, months) {
+    var d = parseISODate(monthStartOf(iso));
+    d.setMonth(d.getMonth() + months);
+    return toISODate(d);
+  }
+
+  function monthLabel(iso, withYear) {
+    return parseISODate(iso).toLocaleDateString("en-GB",
+      withYear ? { month: "short", year: "numeric" } : { month: "short" });
+  }
+
+  function dayMonthLabel(iso) {
+    return parseISODate(iso).toLocaleDateString("en-GB",
+      { day: "numeric", month: "short" });
+  }
+
+  function distanceSeries(state, todayIso, rangeId) {
+    var range = distanceRangeById(rangeId);
+    var buckets = [];
+    var i, start, end;
+    for (i = range.count - 1; i >= 0; i--) {
+      if (range.bucket === "week") {
+        start = addDays(mondayOf(todayIso), -7 * i);
+        end = addDays(start, 6);
+      } else {
+        start = addMonths(todayIso, -i);
+        end = addDays(addMonths(start, 1), -1);
+      }
+      buckets.push({
+        start: start,
+        end: end,
+        current: i === 0,
+        km: 0,
+        runs: 0,
+        label: range.bucket === "week"
+          ? "Week of " + formatDate(start)
+          : monthLabel(start, true),
+        shortLabel: range.bucket === "week"
+          ? dayMonthLabel(start)
+          : monthLabel(start, start.slice(5, 7) === "01")
+      });
+    }
+    var rangeStart = buckets[0].start;
+    var totalKm = 0, runs = 0, longestKm = 0, longestDate = null;
+    var paceMin = 0, paceKm = 0;
+    (state.workouts || []).forEach(function (w) {
+      var km = Number(w.distance_km) || 0;
+      if (!w.date || w.date < rangeStart || w.date > todayIso || km <= 0) return;
+      for (var b = 0; b < buckets.length; b++) {
+        if (w.date >= buckets[b].start && w.date <= buckets[b].end) {
+          buckets[b].km += km;
+          buckets[b].runs++;
+          break;
+        }
+      }
+      totalKm += km;
+      runs++;
+      if (km > longestKm) { longestKm = km; longestDate = w.date; }
+      var dur = Number(w.duration_min) || 0;
+      if (dur > 0) { paceMin += dur; paceKm += km; }
+    });
+    buckets.forEach(function (b) { b.km = round1(b.km); });
+    var best = buckets.reduce(function (top, b) {
+      return b.km > top.km ? b : top;
+    }, buckets[0]);
+    return {
+      range: range,
+      buckets: buckets,
+      metrics: {
+        totalKm: round1(totalKm),
+        avgPerBucket: round1(totalKm / range.count),
+        bestKm: best.km,
+        bestLabel: best.shortLabel,
+        runs: runs,
+        longestKm: round1(longestKm),
+        longestDate: longestDate,
+        avgPace: formatPace(paceMin, paceKm)
+      }
+    };
+  }
+
   function trainingMix(state) {
     var counts = {};
     state.workouts.forEach(function (w) {
@@ -3526,6 +3630,83 @@
       band + grid + line + dots + labels + "</svg>";
   }
 
+  var DISTANCE_RANGE_KEY = "ironpulse.distanceRange";
+  var distanceRange = "weekly";
+  try {
+    var savedRange = global.localStorage.getItem(DISTANCE_RANGE_KEY);
+    if (savedRange) distanceRange = distanceRangeById(savedRange).id;
+  } catch (err) { /* private mode: keep the default */ }
+
+  function renderDistanceChart() {
+    var series = distanceSeries(state, todayIso, distanceRange);
+    var range = series.range;
+    var m = series.metrics;
+    var unit = range.bucket === "week" ? "week" : "month";
+
+    document.querySelectorAll("[data-distance-range]").forEach(function (btn) {
+      var active = btn.getAttribute("data-distance-range") === range.id;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+
+    var tiles = [
+      { value: m.totalKm + " km", label: "Total" },
+      { value: m.avgPerBucket + " km", label: "Avg / " + unit },
+      { value: m.bestKm + " km", label: "Best " + unit + " · " + m.bestLabel },
+      { value: String(m.runs), label: m.runs === 1 ? "Run" : "Runs" },
+      { value: m.longestKm > 0 ? m.longestKm + " km" : "—",
+        label: "Longest run" + (m.longestDate ? " · " + dayMonthLabel(m.longestDate) : "") },
+      { value: m.avgPace || "—", label: "Avg pace" }
+    ];
+    $("distance-metrics").innerHTML = tiles.map(function (tile) {
+      return '<div class="dist-metric"><strong>' + escapeHtml(tile.value) +
+        "</strong><span>" + escapeHtml(tile.label) + "</span></div>";
+    }).join("");
+
+    if (m.totalKm <= 0) {
+      $("distance-chart").innerHTML =
+        '<div class="empty">No distance logged in this range yet. ' +
+        "Log a run with kilometres and your graph will grow here.</div>";
+      return;
+    }
+
+    var maxKm = Math.max.apply(null,
+      series.buckets.map(function (b) { return b.km; }).concat([1]));
+    var labelStep = range.id === "6m" ? 4 : range.id === "1y" ? 2 : 1;
+    var showValues = series.buckets.length <= 8;
+    var cols = series.buckets.map(function (b, idx) {
+      var isLast = idx === series.buckets.length - 1;
+      var showLabel = idx % labelStep === 0 || isLast;
+      var showValue = b.km > 0 &&
+        (showValues || b.current || b.km === m.bestKm);
+      var tip = b.label + ": " + b.km + " km" +
+        (b.runs ? " · " + b.runs + (b.runs === 1 ? " run" : " runs") : "") +
+        (b.current ? " (current " + unit + ")" : "");
+      return '<div class="dist-col' + (b.current ? " current" : "") +
+        '" title="' + escapeHtml(tip) + '">' +
+        '<span class="dist-value">' + (showValue ? b.km : "") + "</span>" +
+        '<div class="dist-bar-wrap"><div class="dist-bar" style="height:' +
+        Math.max(b.km > 0 ? 4 : 0, Math.round(b.km / maxKm * 100)) +
+        '%"></div></div>' +
+        '<span class="dist-label">' +
+        (showLabel ? escapeHtml(b.shortLabel) : "") + "</span></div>";
+    }).join("");
+    var srList = series.buckets.map(function (b) {
+      return "<li>" + escapeHtml(b.label) + ": " + b.km + " km</li>";
+    }).join("");
+    $("distance-chart").innerHTML =
+      '<div class="dist-chart" role="img" aria-label="' +
+      escapeHtml("Distance per " + unit + ", " + range.label +
+        " view. Total " + m.totalKm + " km, best " + unit + " " +
+        m.bestKm + " km.") + '">' + cols + "</div>" +
+      '<ul class="visually-hidden">' + srList + "</ul>" +
+      '<p class="muted dist-note">' +
+      (range.bucket === "week"
+        ? "Kilometres per week, weeks starting Monday."
+        : "Kilometres per calendar month.") +
+      " Current " + unit + " highlighted in orange.</p>";
+  }
+
   function renderStats() {
     var level = levelForXp(totalXp(state));
     var tiles = [
@@ -3564,14 +3745,7 @@
       });
     });
 
-    var weeks = weeklyDistance(state, todayIso, 8);
-    var maxKm = Math.max.apply(null, weeks.map(function (w) { return w.km; }).concat([1]));
-    $("weekly-chart").innerHTML = weeks.map(function (week) {
-      return '<div class="bar-row"><span>' + escapeHtml(formatDate(week.weekStart)) +
-        '</span><div class="bar-track"><div class="bar-fill" style="width:' +
-        Math.round(week.km / maxKm * 100) + '%"></div></div>' +
-        '<span class="bar-value">' + week.km + " km</span></div>";
-    }).join("") + '<p class="muted">Week starting each Monday; distance from logged runs.</p>';
+    renderDistanceChart();
 
     var mix = trainingMix(state);
     if (!mix.length) {
@@ -4051,6 +4225,17 @@
         : "Weigh-in logged. Add your height in the profile to see BMI.");
     });
 
+    document.querySelectorAll("[data-distance-range]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        distanceRange = distanceRangeById(
+          btn.getAttribute("data-distance-range")).id;
+        try {
+          global.localStorage.setItem(DISTANCE_RANGE_KEY, distanceRange);
+        } catch (err) { /* private mode: choice lasts this session */ }
+        renderDistanceChart();
+      });
+    });
+
     $("export-btn").addEventListener("click", function () {
       var payload = JSON.stringify({
         app: "ironpulse",
@@ -4135,6 +4320,8 @@
     weeklyQuests: weeklyQuests,
     currentStreak: currentStreak,
     weeklyDistance: weeklyDistance,
+    distanceSeries: distanceSeries,
+    DISTANCE_RANGES: DISTANCE_RANGES,
     trainingMix: trainingMix,
     totalDistanceKm: totalDistanceKm,
     isDistanceRun: isDistanceRun,
