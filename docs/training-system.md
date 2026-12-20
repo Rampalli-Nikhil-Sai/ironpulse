@@ -54,3 +54,15 @@ Progression is capped: weekly running volume and long-run duration grow in small
 - Plyometrics and sprints are skipped entirely if anything hurts.
 - Sharp pain, pain that worsens during a session, or pain that changes running form means stop and reassess — the app suggests recovery and, if it persists, seeing a clinician.
 - Strength sets stop with about two reps in reserve; form failure is not the goal for a marathon runner.
+
+## Exercise guides
+
+Beginners should not need a search engine open next to the app. On the
+Today page only, each exercise shows an animated movement pictogram
+(original inline SVG, 18 movement patterns in `js/guides.js`) and expands
+into a short guide: set-up, movement, breathing/tempo, what the athlete
+should feel, and the one common mistake to avoid. All 59 library
+exercises have specific guides; custom exercises fall back to a
+category guide. Coaching language stays tendon-safe and makes no medical
+claims. Optional external video links are a possible future addition,
+deliberately not included yet so the app stays fully offline.

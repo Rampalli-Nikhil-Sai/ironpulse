@@ -1052,6 +1052,9 @@
    * re-renders and sync updates never fight the athlete. */
   var profilePanelOpen = false;
   var profilePanelTouched = false;
+  /* Exercise guide accordion on Today: name of the open guide, kept
+   * across re-renders (e.g. sync updates) so it never slams shut. */
+  var openGuideName = null;
 
   function loadState() {
     try {
@@ -1188,14 +1191,82 @@
     }).join("");
   }
 
-  function sessionExercisesHtml(session) {
-    return '<ul class="exercise-list">' + session.exercises.map(function (ex) {
+  /* Exercise rows. Guides (animated pictogram + tap-to-learn panel)
+   * render on the Today page only; Week passes withGuides=false and
+   * stays a plain list. */
+  function sessionExercisesHtml(session, withGuides) {
+    return '<ul class="exercise-list">' + session.exercises.map(function (ex, index) {
       var known = exerciseByName(state, ex.name);
       var cue = known && known.cue
         ? '<span class="exercise-cue">' + escapeHtml(known.cue) + "</span>" : "";
-      return "<li><span class=\"exercise-name\">" + escapeHtml(ex.name) + cue +
-        '</span><span class="prescription">' + escapeHtml(ex.prescription) + "</span></li>";
+      var nameHtml = '<span class="exercise-name">' + escapeHtml(ex.name) + cue + "</span>";
+      var prescriptionHtml = '<span class="prescription">' +
+        escapeHtml(ex.prescription) + "</span>";
+      if (!withGuides || !global.IronPulseGuides) {
+        return "<li>" + nameHtml + prescriptionHtml + "</li>";
+      }
+      var guide = global.IronPulseGuides.guideFor(
+        ex.name, known ? known.category : session.category);
+      var svg = global.IronPulseGuides.patternSvg(guide.pattern);
+      var open = openGuideName === ex.name;
+      var panelId = "guide-panel-" + index;
+      var steps = guide.steps.map(function (step) {
+        return "<li>" + escapeHtml(step) + "</li>";
+      }).join("");
+      return '<li class="exercise-item">' +
+        '<button type="button" class="exercise-row" data-guide="' +
+          escapeHtml(ex.name) + '" aria-expanded="' + open +
+          '" aria-controls="' + panelId + '">' +
+          '<span class="exercise-thumb" aria-hidden="true">' + svg + "</span>" +
+          nameHtml + prescriptionHtml +
+          '<span class="exercise-howto">How to' +
+            '<span class="exercise-chevron" aria-hidden="true">▾</span></span>' +
+        "</button>" +
+        '<div class="guide-panel' + (open ? " open" : "") + '" id="' + panelId +
+          '" role="region" aria-label="How to do ' + escapeHtml(ex.name) + '"' +
+          (open ? "" : " hidden") + ">" +
+          '<div class="guide-panel-inner"><div class="guide-body">' +
+            '<div class="guide-figure" aria-hidden="true">' + svg + "</div>" +
+            '<div class="guide-text">' +
+              '<ol class="guide-steps">' + steps + "</ol>" +
+              '<p class="guide-feel"><strong>You should feel:</strong> ' +
+                escapeHtml(guide.feel) + "</p>" +
+              '<p class="guide-avoid"><strong>Avoid:</strong> ' +
+                escapeHtml(guide.avoid) + "</p>" +
+            "</div>" +
+          "</div></div>" +
+        "</div></li>";
     }).join("") + "</ul>";
+  }
+
+  /* Accordion: one guide open at a time on Today. */
+  function wireExerciseGuides() {
+    var rows = document.querySelectorAll("#today-session .exercise-row");
+    Array.prototype.forEach.call(rows, function (row) {
+      row.addEventListener("click", function () {
+        var name = row.getAttribute("data-guide");
+        var opening = openGuideName !== name;
+        openGuideName = opening ? name : null;
+        Array.prototype.forEach.call(rows, function (other) {
+          var isThis = other === row;
+          var panel = document.getElementById(
+            other.getAttribute("aria-controls"));
+          var shouldOpen = isThis && opening;
+          other.setAttribute("aria-expanded", String(shouldOpen));
+          if (panel) {
+            if (shouldOpen) {
+              panel.hidden = false;
+              /* Force reflow so the grid-rows transition runs. */
+              void panel.offsetHeight;
+              panel.classList.add("open");
+            } else {
+              panel.classList.remove("open");
+              panel.hidden = true;
+            }
+          }
+        });
+      });
+    });
   }
 
   function sessionMetaHtml(session) {
@@ -1424,7 +1495,7 @@
         (session.swappedFrom ? " Swapped from: " + escapeHtml(session.swappedFrom) + "." : "") + "</p>";
     }
     html += "<p><strong>Why today:</strong> " + escapeHtml(session.why) + "</p>" +
-      sessionExercisesHtml(session) +
+      sessionExercisesHtml(session, true) +
       '<p class="coach-tip"><strong>Coach tip:</strong> ' + escapeHtml(session.coachTip) + "</p>";
     if (loggedToday) {
       html += '<p class="logged-banner">Logged today — nicely done. Tomorrow adapts to how it felt.</p>';
@@ -1437,6 +1508,8 @@
       switchView("log");
       toast("Prefilled from today's suggestion — adjust the sets to what you actually did.");
     });
+
+    wireExerciseGuides();
 
     var profile = state.profile || {};
     /* Never clobber a name being typed or suggested from sign-in. */
@@ -1467,7 +1540,7 @@
         (logged ? '<p class="logged-banner">Logged ✓</p>' : "") +
         "<details><summary>Session details</summary>" +
         "<p><strong>Why:</strong> " + escapeHtml(session.why) + "</p>" +
-        sessionExercisesHtml(session) +
+        sessionExercisesHtml(session, false) +
         '<p class="coach-tip"><strong>Coach tip:</strong> ' + escapeHtml(session.coachTip) + "</p>" +
         "</details></article>";
     }).join("");
