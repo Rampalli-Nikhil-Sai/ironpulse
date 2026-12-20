@@ -76,6 +76,13 @@ badge named, +50 XP) = total XP gained.
   full suggested week that is about 6–7 months logging daily, 7–8
   months at five days a week. Existing athletes keep their XP; their
   level/title simply remaps onto the new ladder.
+- **Levels reveal in blocks of five** in a Solo-Leveling-inspired
+  system window on Rewards: the current block is fully visible, the
+  next block is blurred behind a "Level not enough" lock (locked
+  titles/thresholds never enter the DOM), and later blocks are not
+  rendered at all. Reaching Level 6 reveals 6–10 and blurs 11–15, and
+  so on; the hero XP label shows "???" for a next level inside the
+  blurred block.
 - **Hidden prestige.** Beyond Marathoner, Marathoner II, III, …
   every +6,000 XP. Prestige is never listed or hinted at before it is
   earned — Marathoner reads as the top level — then it appears in the

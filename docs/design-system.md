@@ -232,6 +232,32 @@ every view because the hero is persistent) and opens the same shared
 form in a bottom sheet (centred panel on larger screens, `role=
 "dialog"`, Esc/backdrop close, focus returns to the pencil).
 
+## Rewards system window (level ladder)
+
+The Rewards level ladder is a Solo-Leveling-inspired "system window"
+(original styling, no borrowed assets): a dark translucent panel with
+a glowing system-blue frame, corner accents, subtle scanlines and
+uppercase system typography, dark in both colour schemes like the
+hero. System blue (`#4dc3ff` / cyan `#8fe3ff` on ink-navy) is a
+Rewards-only accent; IronPulse pulse orange marks the current level
+and the lock warning, so the panel still reads as IronPulse. Readable
+text (`#eaf4ff`, secondary `#aecbea`) sits on near-black navy at AA
+contrast or better.
+
+Levels reveal in blocks of five. The athlete's current block is fully
+visible (cleared / current / next / ahead, with XP thresholds); the
+next block renders as blurred placeholder rows behind a centred
+"⚠ LEVEL NOT ENOUGH — reach Level N to reveal" overlay; blocks beyond
+that are not rendered at all. Locked titles and thresholds never enter
+the DOM, so they cannot be read, selected or announced — screen
+readers get one line ("Levels 6 to 10 locked. Reach Level 6 to
+reveal."). Finishing a block (e.g. reaching Level 6) reveals it with a
+brief glow/blur-settle animation (disabled under reduced motion) and
+blurs the following block. The hero XP label preserves the mystery:
+when the next level is in the blurred block it reads "… XP to Level 6
+· ???". Hidden prestige (Marathoner II+) is unchanged: invisible
+until earned.
+
 ## Sources
 
 Brand design analyses (third-party measurements of public surfaces):

@@ -1299,15 +1299,45 @@
     };
   }
 
-  /* "<total> XP gained · <remaining> XP to Level <n> · <Title>" */
+  /* Level reveal blocks (Solo-Leveling-inspired system window):
+   * levels are revealed five at a time. The athlete sees their current
+   * block in full; the next block is present but blurred behind a
+   * "Level not enough" lock; anything beyond is not rendered at all.
+   * Finishing a block (reaching its first next level, e.g. Level 6)
+   * reveals that block and blurs the one after. Prestige stays hidden
+   * until earned, exactly as before. */
+  var LEVEL_BLOCK_SIZE = 5;
+
+  function levelReveal(level) {
+    var topLevel = LEVELS[LEVELS.length - 1].level;
+    if (level.prestige > 0) {
+      return { visibleThrough: topLevel, lockedFrom: null, lockedTo: null };
+    }
+    var block = Math.ceil(level.level / LEVEL_BLOCK_SIZE);
+    var visibleThrough = Math.min(topLevel, block * LEVEL_BLOCK_SIZE);
+    var lockedFrom = visibleThrough < topLevel ? visibleThrough + 1 : null;
+    return {
+      visibleThrough: visibleThrough,
+      lockedFrom: lockedFrom,
+      lockedTo: lockedFrom
+        ? Math.min(topLevel, visibleThrough + LEVEL_BLOCK_SIZE) : null
+    };
+  }
+
+  /* "<total> XP gained · <remaining> XP to Level <n> · <Title>".
+   * When the next level sits in the blurred block its title stays a
+   * mystery ("???") so the lock is not spoiled by the hero. */
   function xpGainedLabel(level) {
     if (level.prestige > 0) {
       return level.xp + " XP gained · " + level.xpForNextLevel +
         " XP to " + level.nextTitle;
     }
     if (level.nextTitle) {
+      var reveal = levelReveal(level);
+      var nextTitle = level.nextLevel > reveal.visibleThrough
+        ? "???" : level.nextTitle;
       return level.xp + " XP gained · " + level.xpForNextLevel +
-        " XP to Level " + level.nextLevel + " · " + level.nextTitle;
+        " XP to Level " + level.nextLevel + " · " + nextTitle;
     }
     return level.xp + " XP gained · " + level.title +
       " — top level reached";
@@ -2446,6 +2476,92 @@
 
   /* ---------- rewards ---------- */
 
+  /* Solo-Leveling-inspired "system window" for the level ladder.
+   * Original styling: a dark translucent panel with a glowing system
+   * blue frame, corner accents and uppercase system typography,
+   * harmonised with IronPulse ink-navy (dark in both colour schemes,
+   * like the hero). Locked rows are placeholders only — real titles
+   * and XP thresholds of the blurred block never enter the DOM, so
+   * they cannot be read, selected, or announced. */
+  var lastVisibleThrough = null;
+
+  function renderLevelSystem(level) {
+    var reveal = levelReveal(level);
+    var justUnlocked = lastVisibleThrough !== null &&
+      reveal.visibleThrough > lastVisibleThrough;
+    var previousVisibleThrough = lastVisibleThrough;
+    lastVisibleThrough = reveal.visibleThrough;
+
+    var rows = LEVELS.filter(function (entry) {
+      return entry.level <= reveal.visibleThrough;
+    }).map(function (entry) {
+      var isCurrent = entry.level === level.level && !level.prestige;
+      var cls = isCurrent ? " current"
+        : entry.level < level.level || level.prestige ? " reached" : " upcoming";
+      if (justUnlocked && entry.level > previousVisibleThrough) {
+        cls += " just-unlocked";
+      }
+      var status = isCurrent ? "Current"
+        : entry.level < level.level || level.prestige ? "Cleared"
+        : entry.level === level.nextLevel ? "Next" : "Ahead";
+      return '<div class="level-row' + cls + '">' +
+        '<span class="level-row-main"><span class="level-row-no">Lv ' +
+        pad2(entry.level) + '</span><span class="level-row-title">' +
+        escapeHtml(entry.title) + '</span></span>' +
+        '<span class="level-row-meta"><span class="level-status">' + status +
+        '</span><span class="level-xp">' + entry.xp + " XP</span></span></div>";
+    });
+
+    if (level.prestige > 0) {
+      var top = LEVELS[LEVELS.length - 1];
+      rows.push('<div class="level-row current">' +
+        '<span class="level-row-main"><span class="level-row-no">Lv ' +
+        pad2(top.level) + '</span><span class="level-row-title">' +
+        escapeHtml(level.title) + " (prestige)</span></span>" +
+        '<span class="level-row-meta"><span class="level-status">Current</span>' +
+        '<span class="level-xp">' +
+        (top.xp + level.prestige * PRESTIGE_XP_STEP) + " XP</span></span></div>");
+    }
+
+    var lockedHtml = "";
+    if (reveal.lockedFrom) {
+      var placeholders = "";
+      for (var n = reveal.lockedFrom; n <= reveal.lockedTo; n++) {
+        placeholders += '<div class="level-row locked-row" aria-hidden="true">' +
+          '<span class="level-row-main"><span class="level-row-no">Lv ??</span>' +
+          '<span class="level-row-title">????????????</span></span>' +
+          '<span class="level-row-meta"><span class="level-status">Locked</span>' +
+          '<span class="level-xp">???? XP</span></span></div>';
+      }
+      var rangeLabel = reveal.lockedFrom === reveal.lockedTo
+        ? "Level " + reveal.lockedFrom
+        : "Levels " + reveal.lockedFrom + " to " + reveal.lockedTo;
+      lockedHtml =
+        '<div class="level-locked-block">' +
+        '<p class="visually-hidden">' + rangeLabel +
+        " locked. Reach Level " + reveal.lockedFrom + " to reveal.</p>" +
+        '<div class="level-locked-rows" aria-hidden="true">' + placeholders +
+        "</div>" +
+        '<div class="level-lock-overlay" aria-hidden="true">' +
+        '<span class="level-lock-icon">⚠</span>' +
+        '<span class="level-lock-title">Level not enough</span>' +
+        '<span class="level-lock-sub">Reach Level ' + reveal.lockedFrom +
+        " to reveal " + rangeLabel.toLowerCase() + "</span></div></div>";
+    }
+
+    $("level-list").innerHTML =
+      '<div class="system-head" aria-hidden="true">' +
+      '<span class="system-head-tag">System</span>' +
+      '<span class="system-head-title">Player Levels</span>' +
+      '<span class="system-head-level">Lv ' + pad2(level.level) + "</span></div>" +
+      '<div class="system-xp" aria-hidden="true">' +
+      '<div class="system-xp-track"><div class="system-xp-fill" style="width:' +
+      level.percent + '%"></div></div>' +
+      '<span class="system-xp-label">' + escapeHtml(xpGainedLabel(level)) +
+      "</span></div>" +
+      rows.join("") + lockedHtml;
+  }
+
   function renderRewards() {
     var breakdown = xpBreakdown(state);
     var level = levelForXp(breakdown.totalXp);
@@ -2491,20 +2607,7 @@
           : badge.progress + " / " + badge.target) + "</p></article>";
     }).join("");
 
-    /* Visible levels only — prestige tiers join the list once earned. */
-    var levelRows = LEVELS.map(function (entry) {
-      var cls = entry.level === level.level && !level.prestige ? " current"
-        : entry.level < level.level || level.prestige ? " reached" : "";
-      return '<div class="level-row' + cls + '"><span>Level ' + entry.level +
-        " · " + escapeHtml(entry.title) + "</span><span>" + entry.xp + " XP</span></div>";
-    });
-    if (level.prestige > 0) {
-      var top = LEVELS[LEVELS.length - 1];
-      levelRows.push('<div class="level-row current"><span>Level ' + top.level +
-        " · " + escapeHtml(level.title) + " (prestige)</span><span>" +
-        (top.xp + level.prestige * PRESTIGE_XP_STEP) + " XP</span></div>");
-    }
-    $("level-list").innerHTML = levelRows.join("");
+    renderLevelSystem(level);
   }
 
   function renderAll() {
@@ -2824,6 +2927,8 @@
     baseXpForWorkout: baseXpForWorkout,
     xpBreakdown: xpBreakdown,
     xpGainedLabel: xpGainedLabel,
+    levelReveal: levelReveal,
+    LEVEL_BLOCK_SIZE: LEVEL_BLOCK_SIZE,
     totalXp: totalXp,
     levelForXp: levelForXp,
     badges: badges,
