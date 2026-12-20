@@ -125,6 +125,12 @@ is too much typing between sets. Three logging aids fix that:
   are all chip-based, and the Sets stepper still clones/trims.
 - **Repeat last workout**: clones the most recent session's
   exercises and sets into the form for today — edit what changed.
+- **Custom exercise duplicate prevention**: typing a new custom
+  name suggests existing library/custom exercises ("Already in
+  your library?"); tapping one adds it to the workout instead.
+  Exact/near duplicates (case/punctuation/plural-insensitive, e.g.
+  "Squats!") are blocked with a warning, while genuine variations
+  ("Squat (pause)") can still be created.
 
 Save, history, XP, and totals are unchanged; failure/each-side/hold
 are optional boolean set flags (see data-model.md).

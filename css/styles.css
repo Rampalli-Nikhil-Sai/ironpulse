@@ -679,6 +679,25 @@ input.sets-count-input {
 .quick-preview li { margin: 4px 0; font-variant-numeric: tabular-nums; }
 .quick-preview .quick-error { color: var(--danger); font-weight: 700; }
 .quick-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+/* Custom exercise duplicate prevention: in-flow (never overlays the
+ * form), classic tokens, chips reuse .quick-suggest. */
+.custom-suggestions {
+  margin: 4px 0 12px; padding: 12px;
+  background: var(--card-soft); border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+}
+.custom-suggestions.hidden { display: none; }
+.custom-suggestions-title {
+  margin: 0 0 10px; font-weight: 800; color: var(--ink);
+}
+.custom-suggestions-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.custom-suggestions-hint { margin: 10px 0 0; font-size: 0.86rem; }
+.custom-duplicate {
+  margin: 0 0 12px; padding: 10px 12px; font-weight: 700;
+  color: var(--danger); background: var(--danger-soft);
+  border: 1px solid var(--line-strong); border-radius: var(--radius-panel);
+}
+.custom-duplicate.hidden { display: none; }
 
 /* ---------- History / lists ---------- */
 .history-item, .weigh-item {

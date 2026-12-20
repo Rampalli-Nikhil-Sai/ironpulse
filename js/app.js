@@ -524,7 +524,10 @@
       .replace(/[^a-z0-9]+/g, " ")
       .trim().split(/\s+/).filter(Boolean)
       .map(function (w) {
-        return w.length > 3 && w.slice(-1) === "s" ? w.slice(0, -1) : w;
+        if (w.length > 4 && w.slice(-3) === "ies") return w.slice(0, -3) + "y";
+        if (/(?:s|x|z|ch|sh)es$/.test(w)) return w.slice(0, -2);
+        return w.length > 3 && w.slice(-1) === "s" &&
+          w.slice(-2) !== "ss" ? w.slice(0, -1) : w;
       }).join(" ");
   }
 
@@ -586,6 +589,9 @@
       else if (words.some(function (w) {
         return q.split(" ").every(function (t) { return w.indexOf(t) === 0; });
       })) score = 84;
+      else if (words.every(function (t) {
+        return q.split(" ").indexOf(t) !== -1;
+      })) score = 90; /* "squat pause" still suggests Squat */
       else if (norm.indexOf(q) !== -1) score = 76;
       else {
         /* Fuzzy: query letters appear in order ("sqat" -> Squat). */
@@ -606,6 +612,19 @@
         a.order - b.order;
     });
     return scored.slice(0, limit || 6);
+  }
+
+  /* Exact/near duplicate for the custom-exercise form: same name
+   * ignoring case, punctuation and plurals ("Squats!" duplicates
+   * Squat), while a real variation ("Squat (pause)") does not. */
+  function duplicateExercise(name, customExercises) {
+    var norm = normaliseExerciseName(name);
+    if (!norm) return null;
+    var all = EXERCISES.concat(customExercises || []);
+    for (var i = 0; i < all.length; i++) {
+      if (normaliseExerciseName(all[i].name) === norm) return all[i];
+    }
+    return null;
   }
 
   /* Where is the cursor, and what exercise name is being typed on that
@@ -2888,7 +2907,8 @@
   /* Quick Entry names with no library match become custom exercises
    * (typed name kept), so they appear in every dropdown from then on. */
   function ensureCustomExercise(name, category) {
-    if (exerciseByName(state, name)) return false;
+    if (exerciseByName(state, name) ||
+        duplicateExercise(name, state.custom_exercises)) return false;
     state.custom_exercises.push({ name: name, category: category, cue: "" });
     return true;
   }
@@ -3050,6 +3070,114 @@
     toast("Added " + result.entries.length +
       (result.entries.length === 1 ? " exercise" : " exercises") +
       " — tap a set chip to adjust, then save.");
+  }
+
+  /* --- Custom exercise duplicate prevention ---
+   * Typing a new custom name suggests existing library/custom
+   * exercises (same ranking as Quick Entry) so an overlooked
+   * exercise is reused instead of duplicated. Tapping a suggestion
+   * adds that exercise to the workout; an exact/near duplicate
+   * (case/punctuation/plural-insensitive) blocks creation, while a
+   * genuine variation can still be added. */
+  var customSuggestItems = [];
+  var customSuggestIndex = -1;
+  var customSuggestDismissedFor = null;
+
+  function hideCustomSuggestions() {
+    customSuggestItems = [];
+    customSuggestIndex = -1;
+    var box = $("custom-suggestions");
+    if (box) { box.innerHTML = ""; box.classList.add("hidden"); }
+    var input = $("custom-name");
+    if (input) {
+      input.setAttribute("aria-expanded", "false");
+      input.removeAttribute("aria-activedescendant");
+    }
+  }
+
+  function renderCustomSuggestions() {
+    var input = $("custom-name");
+    var box = $("custom-suggestions");
+    var warn = $("custom-duplicate");
+    var submit = $("custom-submit");
+    if (!input || !box) return;
+    var query = input.value.trim();
+    var duplicate = duplicateExercise(query, state.custom_exercises);
+    if (warn) {
+      if (duplicate) {
+        warn.textContent = "\u201c" + duplicate.name +
+          "\u201d already exists in your library \u2014 use it below " +
+          "instead of adding a duplicate.";
+        warn.classList.remove("hidden");
+      } else {
+        warn.textContent = "";
+        warn.classList.add("hidden");
+      }
+    }
+    if (submit) submit.disabled = !!duplicate;
+    if (!query || customSuggestDismissedFor === input.value) {
+      hideCustomSuggestions();
+      return;
+    }
+    customSuggestItems = quickSuggestions(query, state.custom_exercises, 6);
+    if (!customSuggestItems.length) { hideCustomSuggestions(); return; }
+    if (customSuggestIndex >= customSuggestItems.length) {
+      customSuggestIndex = customSuggestItems.length - 1;
+    }
+    box.innerHTML =
+      '<p class="custom-suggestions-title">Already in your library?</p>' +
+      '<div class="custom-suggestions-list" role="listbox" ' +
+      'aria-label="Existing exercise suggestions">' +
+      customSuggestItems.map(function (item, i) {
+        return '<button type="button" role="option" id="custom-suggest-' + i +
+          '" aria-selected="' + (i === customSuggestIndex) +
+          '" class="quick-suggest' +
+          (i === customSuggestIndex ? " active" : "") +
+          '" data-index="' + i + '"><span>' + escapeHtml(item.name) +
+          '</span><small>' + escapeHtml(categoryLabel(item.category)) +
+          (item.custom ? " \u00b7 custom" : "") + "</small></button>";
+      }).join("") + "</div>" +
+      '<p class="muted custom-suggestions-hint">Tap one to add it to ' +
+      "this workout instead of creating a duplicate.</p>";
+    box.classList.remove("hidden");
+    input.setAttribute("aria-expanded", "true");
+    if (customSuggestIndex >= 0) {
+      input.setAttribute("aria-activedescendant",
+        "custom-suggest-" + customSuggestIndex);
+    } else {
+      input.removeAttribute("aria-activedescendant");
+    }
+  }
+
+  function useExistingExercise(index) {
+    var item = customSuggestItems[index == null ? customSuggestIndex : index];
+    if (!item) return false;
+    /* Replace the untouched blank default block, like Quick Entry. */
+    var blocks = document.querySelectorAll("#log-exercises .log-exercise");
+    if (blocks.length === 1) {
+      var onlySets = readBlockSets(blocks[0]).map(sanitiseSet)
+        .filter(function (set) { return Object.keys(set).length > 0; });
+      if (!onlySets.length && !$("log-title").value.trim()) blocks[0].remove();
+    }
+    var block = addExerciseBlock({ name: item.name });
+    var form = $("custom-form");
+    if (form) form.reset();
+    $("custom-category").innerHTML = categoryOptionsHtml("strength");
+    customSuggestDismissedFor = null;
+    hideCustomSuggestions();
+    var warn = $("custom-duplicate");
+    if (warn) { warn.textContent = ""; warn.classList.add("hidden"); }
+    var submit = $("custom-submit");
+    if (submit) submit.disabled = false;
+    refreshAutoTotals();
+    toast("Added " + item.name + " from your library to this workout.");
+    if (block && block.scrollIntoView) {
+      var reduced = window.matchMedia &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      block.scrollIntoView({ behavior: reduced ? "auto" : "smooth",
+        block: "center" });
+    }
+    return true;
   }
 
   function lastWorkout() {
@@ -3741,12 +3869,51 @@
       switchView("today");
     });
 
+    $("custom-name").addEventListener("input", function () {
+      customSuggestIndex = -1;
+      customSuggestDismissedFor = null;
+      renderCustomSuggestions();
+    });
+    $("custom-name").addEventListener("click", renderCustomSuggestions);
+    $("custom-name").addEventListener("keydown", function (event) {
+      if (!customSuggestItems.length) return;
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        var dir = event.key === "ArrowDown" ? 1 : -1;
+        customSuggestIndex = customSuggestIndex < 0
+          ? (dir > 0 ? 0 : customSuggestItems.length - 1)
+          : (customSuggestIndex + dir + customSuggestItems.length) %
+            customSuggestItems.length;
+        renderCustomSuggestions();
+      } else if ((event.key === "Enter" || event.key === "Tab") &&
+          customSuggestIndex >= 0) {
+        /* Only an arrow-selected suggestion is accepted, so Enter on
+         * a genuine variation still submits the custom form. */
+        if (useExistingExercise()) event.preventDefault();
+      } else if (event.key === "Escape") {
+        customSuggestDismissedFor = $("custom-name").value;
+        hideCustomSuggestions();
+      }
+    });
+    $("custom-name").addEventListener("blur", function () {
+      setTimeout(hideCustomSuggestions, 150);
+    });
+    $("custom-suggestions").addEventListener("mousedown", function (event) {
+      var btn = event.target.closest(".quick-suggest");
+      if (!btn) return;
+      event.preventDefault();
+      useExistingExercise(Number(btn.getAttribute("data-index")));
+    });
+
     $("custom-form").addEventListener("submit", function (event) {
       event.preventDefault();
       var name = $("custom-name").value.trim();
       if (!name) return;
-      if (exerciseByName(state, name)) {
-        toast("That exercise is already in the library.");
+      var duplicate = duplicateExercise(name, state.custom_exercises);
+      if (duplicate) {
+        renderCustomSuggestions();
+        toast("\u201c" + duplicate.name +
+          "\u201d already exists \u2014 tap it below to use it instead.");
         return;
       }
       state.custom_exercises.push({
@@ -3761,6 +3928,7 @@
       });
       event.target.reset();
       $("custom-category").innerHTML = categoryOptionsHtml("strength");
+      hideCustomSuggestions();
       toast("“" + name + "” added to the library dropdowns.");
     });
 
@@ -3884,6 +4052,7 @@
     parseQuickSets: parseQuickSets,
     matchExerciseName: matchExerciseName,
     quickSuggestions: quickSuggestions,
+    duplicateExercise: duplicateExercise,
     quickLineContext: quickLineContext,
     applyQuickSuggestion: applyQuickSuggestion,
     isPartialQuickName: isPartialQuickName,
