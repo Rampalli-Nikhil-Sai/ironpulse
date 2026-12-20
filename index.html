@@ -158,9 +158,20 @@ body{background:#0a1e3c}
     <h2 id="today-heading" class="view-title">Today</h2>
     <div id="today-session"></div>
 
-    <article class="card" aria-labelledby="profile-heading">
-      <h3 id="profile-heading">Athlete profile</h3>
-      <p class="muted">Make it yours: add your name and pick an animated avatar, or use your own photo. Your height powers the BMI graph; your current weekly kilometres scale the suggested sessions. Until you save this, sessions stay deliberately gentle.</p>
+    <article class="card profile-card" id="profile-card" aria-labelledby="profile-heading">
+      <h3 id="profile-heading" class="visually-hidden">Athlete profile</h3>
+      <button type="button" class="profile-summary" id="profile-toggle"
+              aria-expanded="false" aria-controls="profile-panel">
+        <span class="profile-summary-avatar" id="profile-summary-avatar" aria-hidden="true"></span>
+        <span class="profile-summary-text">
+          <span class="profile-summary-name" id="profile-summary-name">Athlete profile</span>
+          <span class="profile-summary-note" id="profile-summary-note">Set up your athlete profile</span>
+        </span>
+        <span class="profile-edit"><span id="profile-edit-label">Edit</span><span class="profile-chevron" aria-hidden="true"></span></span>
+      </button>
+      <div class="profile-panel" id="profile-panel">
+        <div class="profile-panel-inner">
+      <p class="muted" id="profile-intro">Make it yours: add your name and pick an animated avatar, or use your own photo. Your height powers the BMI graph; your current weekly kilometres scale the suggested sessions. Until you save this, sessions stay deliberately gentle.</p>
       <div class="identity-preview">
         <div class="identity-avatar" id="profile-avatar-preview" aria-hidden="true"></div>
         <div>
@@ -202,6 +213,8 @@ body{background:#0a1e3c}
         </div>
         <button type="submit" class="btn btn-primary">Save profile</button>
       </form>
+        </div>
+      </div>
     </article>
 
     <article class="card" aria-labelledby="account-heading">

@@ -164,6 +164,48 @@
   }
 
   /*
+   * "Essentially empty" for the Today profile disclosure: none of the
+   * fields an athlete sets once and rarely revisits. A chosen avatar
+   * or race date alone does not count — a brand-new athlete should
+   * still be greeted with the open setup form.
+   */
+  function profileIsEmpty(profile) {
+    if (!profile || typeof profile !== "object") return true;
+    return !(cleanAthleteName(profile.name) ||
+      Number(profile.height_cm) > 0 ||
+      Number(profile.current_weekly_km) > 0 ||
+      (typeof profile.goal === "string" && profile.goal.trim()));
+  }
+
+  /* Compact summary shown on the collapsed profile row. Plain strings;
+   * callers render with textContent, never innerHTML. */
+  function profileSummary(profile) {
+    profile = (profile && typeof profile === "object") ? profile : {};
+    var name = cleanAthleteName(profile.name);
+    if (profileIsEmpty(profile)) {
+      return {
+        title: name || "Athlete profile",
+        note: "Set up your athlete profile — it scales your sessions"
+      };
+    }
+    var parts = [];
+    if (typeof profile.goal === "string" && profile.goal.trim()) {
+      parts.push(profile.goal.trim());
+    }
+    if (Number(profile.current_weekly_km) > 0) {
+      parts.push(profile.current_weekly_km + " km/week");
+    }
+    if (profile.race_date) parts.push("Race " + profile.race_date);
+    if (!parts.length && Number(profile.height_cm) > 0) {
+      parts.push(profile.height_cm + " cm");
+    }
+    return {
+      title: name || "Athlete profile",
+      note: parts.join(" · ") || "Athlete profile"
+    };
+  }
+
+  /*
    * Built-in animated avatars: inline SVG, no external images. Limbs
    * swing via CSS classes (see styles.css); prefers-reduced-motion
    * freezes them. Each scene is drawn in a 100x100 viewBox and shown
@@ -1004,6 +1046,12 @@
    * ever fills an empty name field; never saved without the athlete
    * pressing Save profile, and never overwrites a saved name. */
   var nameSuggestion = "";
+  /* Athlete profile disclosure on Today: collapsed by default once a
+   * profile exists (it changes rarely), expanded for first-run setup.
+   * profilePanelTouched records a manual choice for this session so
+   * re-renders and sync updates never fight the athlete. */
+  var profilePanelOpen = false;
+  var profilePanelTouched = false;
 
   function loadState() {
     try {
@@ -1207,6 +1255,38 @@
       : avatarById(id).label + " avatar saved.");
   }
 
+  function setProfilePanel(open, options) {
+    options = options || {};
+    profilePanelOpen = !!open;
+    if (options.manual) profilePanelTouched = true;
+    var card = $("profile-card");
+    var toggle = $("profile-toggle");
+    var panel = $("profile-panel");
+    if (!card || !toggle || !panel) return;
+    card.classList.toggle("is-open", profilePanelOpen);
+    toggle.setAttribute("aria-expanded", profilePanelOpen ? "true" : "false");
+    $("profile-edit-label").textContent = profilePanelOpen ? "Close" : "Edit";
+    /* Keep collapsed fields out of the tab order / accessibility tree.
+     * visibility:hidden in CSS covers older browsers; inert is belt
+     * and braces where supported. */
+    panel.setAttribute("aria-hidden", profilePanelOpen ? "false" : "true");
+    if ("inert" in panel) panel.inert = !profilePanelOpen;
+    if (options.focusToggle) toggle.focus();
+  }
+
+  /*
+   * Default open/closed from profile completeness — but only until the
+   * athlete toggles it themselves, and never while they are editing
+   * inside the panel (a sync-applied render must not slam it shut).
+   */
+  function syncProfilePanelDefault() {
+    if (profilePanelTouched) return;
+    var panel = $("profile-panel");
+    var active = document.activeElement;
+    if (panel && active && panel.contains(active)) return;
+    setProfilePanel(profileIsEmpty(state.profile));
+  }
+
   function renderIdentity() {
     var profile = identityProfile();
     var savedName = cleanAthleteName(profile.name);
@@ -1223,6 +1303,13 @@
       : avatarById(currentAvatarId()).label + " avatar" +
         (savedName ? "" : " — add your name and save to make it yours.");
     $("remove-photo-btn").classList.toggle("hidden", !profile.avatar_photo);
+
+    /* Collapsed summary row mirrors the saved profile. */
+    var summary = profileSummary(profile);
+    $("profile-summary-avatar").innerHTML = avatarDisplayHtml(profile);
+    $("profile-summary-name").textContent = summary.title;
+    $("profile-summary-note").textContent = summary.note;
+    syncProfilePanelDefault();
 
     document.querySelectorAll(".avatar-choice").forEach(function (btn) {
       var selected = btn.getAttribute("data-avatar") === currentAvatarId() &&
@@ -1881,6 +1968,12 @@
   function init() {
     loadState();
     buildAvatarPicker();
+    /* First run (empty profile) starts expanded for setup; a saved
+     * profile starts collapsed to its summary row. */
+    setProfilePanel(profileIsEmpty(state.profile));
+    $("profile-toggle").addEventListener("click", function () {
+      setProfilePanel(!profilePanelOpen, { manual: true });
+    });
     $("custom-category").innerHTML = categoryOptionsHtml("strength");
     buildLogForm(null);
     renderAll();
@@ -1945,6 +2038,11 @@
       }
       saveState();
       renderAll();
+      /* Saved: tuck the form away again (it changes rarely) and put
+       * focus back on the summary row so keyboard users are not lost. */
+      if (!profileIsEmpty(state.profile)) {
+        setProfilePanel(false, { manual: true, focusToggle: true });
+      }
       toast("Profile saved — sessions now scale to you.");
     });
 
@@ -2074,6 +2172,8 @@
     sanitiseProfile: sanitiseProfile,
     mergeProfileFields: mergeProfileFields,
     profileHasIdentity: profileHasIdentity,
+    profileIsEmpty: profileIsEmpty,
+    profileSummary: profileSummary,
     computeBmi: computeBmi,
     emptyState: emptyState,
     normaliseState: normaliseState,

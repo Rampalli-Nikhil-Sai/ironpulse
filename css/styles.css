@@ -694,3 +694,71 @@ button:focus-visible, summary:focus-visible, .avatar-choice:focus-visible {
   .badge.unlocked { opacity: 1; background: var(--gold-soft); border-color: var(--gold); }
   .bottom-nav { border-top-color: var(--line-strong); }
 }
+
+/* ---------- Athlete profile disclosure (Today) ----------
+ * Profile details change rarely, so the card rests as a compact
+ * summary row and expands on demand. First-run (empty profile)
+ * starts expanded; JS owns the state, CSS owns the motion. */
+.profile-card { padding: 0; overflow: hidden; }
+.profile-summary {
+  display: flex; align-items: center; gap: 14px; width: 100%;
+  min-height: 72px; padding: 14px 20px; margin: 0;
+  background: none; border: 0; cursor: pointer; font: inherit;
+  color: var(--ink); text-align: left;
+  transition: background-color var(--motion-fast) var(--ease-out);
+}
+.profile-summary:hover { background: var(--card-soft); }
+.profile-summary:active { background: var(--chip-bg); }
+.profile-summary-avatar {
+  flex: 0 0 auto; width: 48px; height: 48px; border-radius: 50%;
+  overflow: hidden; border: 2.5px solid var(--pulse);
+  background: var(--navy-2); box-shadow: var(--shadow);
+}
+.profile-summary-text {
+  flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column;
+}
+.profile-summary-name {
+  font-size: 1.05rem; font-weight: 850; color: var(--navy);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.profile-summary-note {
+  font-size: 0.88rem; color: var(--ink-soft);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.profile-edit {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 7px;
+  min-height: 44px; padding: 8px 14px; border-radius: var(--radius-pill);
+  background: var(--chip-bg); color: var(--chip-fg);
+  font-size: 0.85rem; font-weight: 800;
+  text-transform: uppercase; letter-spacing: 0.08em;
+}
+.profile-chevron {
+  width: 8px; height: 8px; flex: 0 0 auto;
+  border-right: 2.5px solid currentColor;
+  border-bottom: 2.5px solid currentColor;
+  transform: rotate(45deg) translateY(-1px);
+  transition: transform var(--motion-base) var(--ease-out);
+}
+.profile-card.is-open .profile-chevron {
+  transform: rotate(225deg) translateY(-1px);
+}
+/* Height animation via grid rows; visibility keeps collapsed fields
+ * out of the tab order. Reduced-motion rules above collapse the
+ * transition durations, so this becomes an instant toggle there. */
+.profile-panel {
+  display: grid; grid-template-rows: 0fr;
+  opacity: 0; visibility: hidden;
+  transition: grid-template-rows var(--motion-base) var(--ease-out),
+    opacity var(--motion-base) var(--ease-out),
+    visibility 0s linear var(--motion-base);
+}
+.profile-card.is-open .profile-panel {
+  grid-template-rows: 1fr; opacity: 1; visibility: visible;
+  transition: grid-template-rows var(--motion-base) var(--ease-out),
+    opacity var(--motion-base) var(--ease-out);
+}
+.profile-panel-inner {
+  overflow: hidden; min-height: 0; padding: 0 20px;
+}
+.profile-card.is-open .profile-panel-inner { padding-bottom: 20px; }
+.profile-panel-inner > .muted:first-child { margin-top: 2px; }
