@@ -76,6 +76,8 @@ body{background:#0a1e3c}
   var MIN_MS = reduced ? 350 : 1050;   /* let the slogan register */
   var MAX_MS = 2500;                   /* never trap the athlete */
   var finished = false;
+  var appReady = false;
+  var gateResolved = false;
   var timers = [];
 
   function pickSlogan(randomValue) {
@@ -111,10 +113,24 @@ body{background:#0a1e3c}
     }, reduced ? 180 : 500);
   }
 
-  /* App signals readiness after first render; splash still honours MIN_MS. */
-  window.__ironpulseSplashReady = function () {
+  /* Splash fades only once the app has rendered AND the welcome-gate
+   * decision is known, so a first-time visitor never flashes Today and
+   * a returning athlete never flashes the sign-in screen. The MAX_MS
+   * fallback and tap-to-skip still dismiss unconditionally; underneath
+   * sits either the app or the welcome screen, never a blank page. */
+  function maybeDismiss() {
+    if (!appReady || !gateResolved) return;
     var wait = Math.max(0, MIN_MS - (Date.now() - started));
     timers.push(setTimeout(dismiss, wait));
+  }
+  window.__ironpulseSplashReady = function () {
+    appReady = true;
+    maybeDismiss();
+  };
+  window.__ironpulseGateResolve = function () {
+    gateResolved = true;
+    window.__ironpulseGateDecided = true;
+    maybeDismiss();
   };
   /* Independent fallback: fires even if app.js or Firebase fails/offline. */
   timers.push(setTimeout(dismiss, MAX_MS));
@@ -125,6 +141,78 @@ body{background:#0a1e3c}
     dismiss: dismiss, minMs: MIN_MS, maxMs: MAX_MS };
 })();
 </script>
+
+<script>
+/* Welcome-gate hint, decided synchronously before first paint settles:
+ * a visitor with meaningful local data (and no explicit sign-out) is
+ * grandfathered straight into the app; everyone else starts behind
+ * the gate while Firebase resolves who they are. The sync module
+ * makes the final call; this only prevents flashing the wrong screen. */
+(function () {
+  "use strict";
+  var hasData = false, signedOutGate = false;
+  try {
+    signedOutGate = window.localStorage.getItem("ironpulse.signedOutGate") === "1";
+    var raw = window.localStorage.getItem("ironpulse.v1");
+    var s = raw ? JSON.parse(raw) : null;
+    if (s && typeof s === "object") {
+      var p = s.profile || {};
+      hasData = !!(p.height_cm || p.current_weekly_km || p.goal ||
+        p.race_date || (typeof p.name === "string" && p.name.trim()) ||
+        p.avatar || p.avatar_photo ||
+        (Array.isArray(s.workouts) && s.workouts.length) ||
+        (Array.isArray(s.body_metrics) && s.body_metrics.length) ||
+        (Array.isArray(s.custom_exercises) && s.custom_exercises.length));
+    }
+  } catch (e) { /* storage unavailable: treat as first-time visitor */ }
+  window.__ironpulseGateHint = { hasLocalData: hasData, signedOutGate: signedOutGate };
+  if (!hasData || signedOutGate) {
+    document.documentElement.classList.add("gate-checking");
+    /* Last-resort fallback: if the sync module never decides (offline
+     * first visit, CDN unreachable), show a clear connect-and-retry
+     * state instead of a dead end. A late decision overwrites this. */
+    setTimeout(function () {
+      if (window.__ironpulseGateDecided) return;
+      var body = document.getElementById("welcome-body");
+      if (!body) return;
+      body.innerHTML =
+        '<p class="account-error" role="alert">We could not reach the ' +
+        'sign-in service. Connect to the internet to sign in or create ' +
+        'your account.</p>' +
+        '<button type="button" class="btn btn-primary btn-wide" ' +
+        'id="welcome-retry-btn">Retry connection</button>';
+      var btn = document.getElementById("welcome-retry-btn");
+      if (btn) btn.addEventListener("click", function () {
+        window.location.reload();
+      });
+    }, 9000);
+  }
+})();
+</script>
+
+<!-- WELCOME GATE: first-time visitors sign in / sign up before Today.
+     Filled by js/firebase-sync.js; static shell so the offline
+     fallback above has somewhere to land. -->
+<section id="welcome" class="welcome" aria-labelledby="welcome-heading">
+  <div class="welcome-inner">
+    <div class="welcome-brand" aria-hidden="true">IRON<span>PULSE</span></div>
+    <svg class="welcome-pulse" viewBox="0 0 320 64" aria-hidden="true" focusable="false"><path d="M4 34 H86 L104 34 L118 12 L136 54 L150 34 H214 L228 20 L242 44 L254 34 H316"/></svg>
+    <h1 id="welcome-heading" class="welcome-heading" tabindex="-1">Train for the marathon. Keep your tendons happy.</h1>
+    <p class="welcome-value">Adaptive daily sessions that bend around your feedback, tendon-first strength work, and animated how-to guides — synced privately across your phone, tablet, and computer.</p>
+    <ul class="welcome-points">
+      <li>Daily sessions that adapt to how each workout felt</li>
+      <li>Run, strength, mobility, and tendon work in one plan</li>
+      <li>Your data is private to your account, on every device</li>
+    </ul>
+    <div class="welcome-card">
+      <div id="welcome-body">
+        <p class="welcome-checking" role="status"><span class="welcome-spinner" aria-hidden="true"></span>Checking your sign-in…</p>
+      </div>
+    </div>
+    <p class="welcome-foot">Free to use. No OTP — email accounts confirm with a verification link.</p>
+  </div>
+</section>
+
 <header class="bib" aria-label="IronPulse summary">
   <div class="bib-top">
     <span class="bib-brand">IRONPULSE</span>

@@ -680,7 +680,7 @@ button:focus-visible, summary:focus-visible, .avatar-choice:focus-visible {
 }
 .toast {
   position: fixed; left: 50%; transform: translateX(-50%);
-  bottom: calc(108px + env(safe-area-inset-bottom)); z-index: 30;
+  bottom: calc(108px + env(safe-area-inset-bottom)); z-index: 60;
   max-width: min(92vw, 520px);
   background: var(--ink-navy); color: #fff;
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -888,3 +888,119 @@ button:focus-visible, summary:focus-visible, .avatar-choice:focus-visible {
 }
 .profile-card.is-open .profile-panel-inner { padding-bottom: 20px; }
 .profile-panel-inner > .muted:first-child { margin-top: 2px; }
+
+/* ---------- Welcome gate (first-time sign-in / sign-up) ----------
+ * Shown after the splash to first-time visitors (signed out, no local
+ * data) and after an explicit sign-out. Grandfathered local-data
+ * athletes and signed-in athletes never see it. Navy brand field like
+ * the splash/hero in both schemes; the form card uses scheme tokens. */
+.welcome { display: none; }
+html.gate-checking .bib,
+html.gate-checking main,
+html.gate-checking .bottom-nav { visibility: hidden; }
+html.gate-checking .welcome,
+body.gate-active .welcome { display: block; }
+body.gate-active { padding-bottom: 0; }
+body.gate-active .bib,
+body.gate-active main,
+body.gate-active .bottom-nav { display: none; }
+.welcome {
+  position: fixed; inset: 0; z-index: 40; overflow-y: auto;
+  background:
+    radial-gradient(circle at 88% -10%, rgba(242, 98, 46, 0.32), transparent 46%),
+    radial-gradient(circle at 8% 0%, rgba(255, 255, 255, 0.14), transparent 42%),
+    linear-gradient(160deg, var(--ink-navy) 0%, #12294d 58%, #1d3a73 100%);
+  color: #fff;
+  padding: calc(28px + env(safe-area-inset-top)) 20px
+    calc(28px + env(safe-area-inset-bottom));
+}
+.welcome-inner {
+  max-width: 460px; margin: 0 auto;
+  animation: view-in var(--motion-slow) var(--ease-out) both;
+}
+.welcome-brand {
+  font-size: clamp(1.9rem, 8vw, 2.6rem); font-weight: 900;
+  letter-spacing: 0.14em; line-height: 1;
+}
+.welcome-brand span { color: var(--pulse); }
+.welcome-pulse { width: min(300px, 76vw); height: 56px; display: block; margin: 10px 0 2px; }
+.welcome-pulse path {
+  fill: none; stroke: var(--pulse); stroke-width: 5;
+  stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 340; stroke-dashoffset: 340;
+  animation: welcome-pulse-draw 1.8s ease-in-out infinite;
+  filter: drop-shadow(0 0 8px rgba(242, 98, 46, 0.55));
+}
+@keyframes welcome-pulse-draw {
+  0% { stroke-dashoffset: 340; }
+  55% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: -340; }
+}
+.welcome-heading {
+  margin: 10px 0 8px; font-size: clamp(1.55rem, 6.4vw, 2.05rem);
+  font-weight: 900; line-height: 1.12; letter-spacing: -0.015em;
+  text-transform: uppercase; outline: none;
+}
+.welcome-value { margin: 0 0 14px; color: rgba(255, 255, 255, 0.88); }
+.welcome-points { margin: 0 0 20px; padding: 0; list-style: none; }
+.welcome-points li {
+  position: relative; padding: 5px 0 5px 26px;
+  color: rgba(255, 255, 255, 0.92); font-weight: 650;
+}
+.welcome-points li::before {
+  content: ""; position: absolute; left: 2px; top: 13px;
+  width: 9px; height: 9px; border-radius: 50%;
+  background: var(--pulse);
+  box-shadow: 0 0 0 4px rgba(242, 98, 46, 0.22);
+}
+.welcome-card {
+  background: var(--card); color: var(--ink);
+  border-radius: var(--radius-card); padding: 20px;
+  box-shadow: var(--shadow-lift);
+}
+.welcome-card .btn { min-height: 48px; }
+.welcome-checking {
+  display: flex; align-items: center; gap: 12px;
+  margin: 6px 0; font-weight: 750; color: var(--navy);
+}
+.welcome-spinner {
+  flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%;
+  border: 3px solid var(--track); border-top-color: var(--pulse);
+  animation: welcome-spin 0.8s linear infinite;
+}
+@keyframes welcome-spin { to { transform: rotate(360deg); } }
+.welcome-returning {
+  margin: 0 0 14px; padding: 12px 14px; font-weight: 700;
+  background: var(--chip-bg); color: var(--chip-fg);
+  border-radius: var(--radius-panel);
+}
+.welcome-toggle {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px; padding: 4px; margin: 0 0 16px;
+  background: var(--card-soft); border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+}
+.welcome-toggle-btn {
+  border: 0; background: transparent; font: inherit; cursor: pointer;
+  min-height: 44px; padding: 9px 10px; border-radius: var(--radius-pill);
+  font-weight: 800; font-size: 0.9rem; color: var(--ink-soft);
+  text-transform: uppercase; letter-spacing: 0.04em;
+  transition: background-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
+}
+.welcome-toggle-btn:active { transform: scale(0.97); }
+.welcome-toggle-btn.active {
+  background: var(--btn-bg); color: var(--btn-fg); box-shadow: var(--shadow);
+}
+.welcome-verify-note { margin: 0 0 14px; }
+.welcome-card .btn-ghost.btn-wide { margin-top: 10px; }
+.welcome-foot {
+  margin: 16px 4px 0; text-align: center;
+  color: rgba(255, 255, 255, 0.78); font-size: 0.88rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome-pulse path { animation: none; stroke-dashoffset: 0; }
+  .welcome-spinner { animation-duration: 2.4s; }
+  .welcome-inner { animation: none; }
+}

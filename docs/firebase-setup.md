@@ -18,6 +18,18 @@ owner). Remaining: the owner's live end-to-end sign-in/sync test
 
 ## What you get
 
+- **Welcome gate:** first-time visitors (signed out, no local training
+  data) see a welcome screen after the loading splash and sign in or
+  create an account before entering Today — no guest mode. Returning
+  signed-in athletes go straight inside. Athletes with meaningful
+  local data who never explicitly signed out are grandfathered inside
+  (the Account card still invites sign-in), so nobody is locked out of
+  their own training. An explicit sign-out returns to the welcome
+  screen and is remembered across reloads; data stays on the device
+  and signing back in restores it. If Firebase is unreachable for a
+  brand-new visitor, the gate shows a connect-and-retry state rather
+  than a dead end. Unverified email accounts go inside immediately —
+  verification gates sync only, never entry.
 - Sign in with Google or email/password, with password-reset emails.
   New email/password accounts get a **verification link** by email;
   cloud sync stays off (app fully local-only) until the link is tapped.

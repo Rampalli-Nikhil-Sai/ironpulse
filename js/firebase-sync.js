@@ -11,7 +11,14 @@
  *  - Conflicts resolve by newest state.updated_at. Before cloud data
  *    overwrites local data, the local copy is stashed in localStorage as
  *    ironpulse-backup-<timestamp> so nothing is silently lost.
- *  - Signing out never deletes data from the device.
+ *  - Signing out never deletes data from the device, but returns to
+ *    the welcome gate (remembered across reloads) so a shared device
+ *    does not reopen someone else's training.
+ *  - First-time visitors (signed out, no meaningful local data) meet
+ *    a welcome sign-in/sign-up gate before Today. Athletes with local
+ *    data who never signed out are grandfathered straight inside, and
+ *    a signed-in athlete (verified or not) always goes inside — sync
+ *    alone stays gated on verification.
  *  - Cloud sync is gated on a verified email address: email/password
  *    sign-up sends a verification link, and until it is tapped the app
  *    stays fully local-only (no Firestore reads, writes, or listeners).
@@ -27,6 +34,8 @@ const CDN = "https://www.gstatic.com/firebasejs/" + SDK_VERSION + "/";
 const SCHEMA_VERSION = 1;
 const DEVICE_KEY = "ironpulse.deviceId";
 const UPLOAD_DEBOUNCE_MS = 2500;
+const SIGNED_OUT_GATE_KEY = "ironpulse.signedOutGate";
+const AUTH_DECISION_TIMEOUT_MS = 8000;
 
 /* ---------------- pure sync decisions (unit-testable) ---------------- */
 
@@ -98,6 +107,29 @@ export function verificationGate(user) {
   return { state: "unverified", canSync: false };
 }
 
+/*
+ * The welcome-gate decision. authState is "unknown" (Firebase has not
+ * answered yet), "signed-in", "signed-out", or "unavailable" (SDK
+ * unreachable / decision timed out). Returns:
+ *   "inside"          — show the app
+ *   "welcome"         — show sign-in / sign-up
+ *   "checking"        — welcome shell with a checking state
+ *   "welcome-offline" — welcome with connect-and-retry state
+ * Rules: no Firebase config means no gate (local-only app); a signed-in
+ * athlete always goes inside (verification gates sync, not entry);
+ * meaningful local data without an explicit sign-out is grandfathered
+ * inside so nobody is locked out of their own training.
+ */
+export function decideWelcomeGate(input) {
+  const opts = input || {};
+  if (opts.configReady === false) return "inside";
+  if (opts.authState === "signed-in") return "inside";
+  if (opts.hasLocalData && !opts.signedOutGate) return "inside";
+  if (opts.authState === "signed-out") return "welcome";
+  if (opts.authState === "unavailable") return "welcome-offline";
+  return "checking";
+}
+
 export function friendlyAuthError(err) {
   const code = (err && err.code) || "";
   const messages = {
@@ -156,6 +188,12 @@ let authNotice = "";
 let busy = false;
 let syncStartedForUid = null;
 let lastVerificationCheckAt = 0;
+let authResolved = false;      // onAuthStateChanged has answered once
+let authUnavailable = false;   // SDK load failed / decision timed out
+let gateMode = null;           // last applied decideWelcomeGate result
+let welcomeMode = "signin";    // welcome toggle: "signin" | "signup"
+let gateTimer = null;
+let initInFlight = false;
 
 function deviceId() {
   try {
@@ -199,8 +237,28 @@ function statusLine() {
   return status.text;
 }
 
+/* Re-rendering an auth form must not eat what the athlete typed
+ * (busy toggles re-render on every attempt). Capture and restore. */
+function captureAuthFields(prefix) {
+  const email = document.getElementById(prefix + "-email");
+  const password = document.getElementById(prefix + "-password");
+  return {
+    email: email ? email.value : "",
+    password: password ? password.value : ""
+  };
+}
+
+function restoreAuthFields(prefix, saved) {
+  if (!saved) return;
+  const email = document.getElementById(prefix + "-email");
+  const password = document.getElementById(prefix + "-password");
+  if (email && saved.email) email.value = saved.email;
+  if (password && saved.password) password.value = saved.password;
+}
+
 function renderAccount() {
   if (!inBrowser) return;
+  const savedAuth = captureAuthFields("auth");
   const header = document.getElementById("account-status-line");
   if (header) header.textContent = "☁ " + statusLine();
 
@@ -313,17 +371,19 @@ function renderAccount() {
   document.getElementById("email-auth-form")
     .addEventListener("submit", (event) => {
       event.preventDefault();
-      void emailAuth(false);
+      void emailAuth(false, "auth");
     });
   document.getElementById("email-signup-btn")
-    .addEventListener("click", () => { void emailAuth(true); });
+    .addEventListener("click", () => { void emailAuth(true, "auth"); });
   document.getElementById("reset-password-btn")
-    .addEventListener("click", () => { void resetPassword(); });
+    .addEventListener("click", () => { void resetPassword("auth"); });
+  restoreAuthFields("auth", savedAuth);
 }
 
 function setBusy(value) {
   busy = value;
   renderAccount();
+  renderWelcome();
 }
 
 function authField(id) {
@@ -441,10 +501,11 @@ async function checkVerification(manual) {
   }
 }
 
-async function emailAuth(createAccount) {
+async function emailAuth(createAccount, prefix) {
   if (!fb || busy) return;
-  const email = authField("auth-email");
-  const password = document.getElementById("auth-password")?.value || "";
+  prefix = prefix || "auth";
+  const email = authField(prefix + "-email");
+  const password = document.getElementById(prefix + "-password")?.value || "";
   authError = ""; authNotice = "";
   if (!email || !password) {
     authError = "Enter your email and password.";
@@ -465,7 +526,12 @@ async function emailAuth(createAccount) {
         authNotice = "Account created, but the verification email " +
           "could not be sent just now.";
         authError = friendlyAuthError(sendErr) +
-          " Use Resend verification email below.";
+          " Use Resend verification email in Account & sync.";
+      }
+      /* Unverified athletes go inside (sync stays gated); make sure
+       * they know the one step that switches sync on. */
+      if (app()) {
+        app().toast("Account created — verify your email to switch on sync.");
       }
     } else {
       await fb.authMod.signInWithEmailAndPassword(fb.auth, email, password);
@@ -477,9 +543,9 @@ async function emailAuth(createAccount) {
   }
 }
 
-async function resetPassword() {
+async function resetPassword(prefix) {
   if (!fb || busy) return;
-  const email = authField("auth-email");
+  const email = authField((prefix || "auth") + "-email");
   authError = ""; authNotice = "";
   if (!email) {
     authError = "Type your email above first, then tap Forgot password.";
@@ -500,11 +566,18 @@ async function resetPassword() {
 async function signOutUser() {
   if (!fb || busy) return;
   setBusy(true);
+  /* Set the gate flag before signing out: the auth listener fires
+   * during signOut and must already see the explicit-sign-out intent.
+   * Data stays on the device; signing back in restores it. */
+  try { localStorage.setItem(SIGNED_OUT_GATE_KEY, "1"); } catch (e) {}
   try {
     await fb.authMod.signOut(fb.auth);
-    if (app()) app().toast("Signed out. Your data stays on this device.");
+    evaluateGate();
+    if (app()) app().toast("Signed out. Your training stays safe on this device.");
   } catch (err) {
+    try { localStorage.removeItem(SIGNED_OUT_GATE_KEY); } catch (e) {}
     authError = friendlyAuthError(err);
+    evaluateGate();
   } finally {
     setBusy(false);
   }
@@ -639,6 +712,15 @@ function listenForRemoteChanges() {
 
 async function handleUser(user) {
   currentUser = user;
+  authResolved = true;
+  authUnavailable = false;
+  clearTimeout(gateTimer);
+  if (user) {
+    try { localStorage.removeItem(SIGNED_OUT_GATE_KEY); } catch (e) {}
+  }
+  /* Signed-in (verified or not) goes inside; signed-out follows the
+   * grandfather / explicit-sign-out rules. See decideWelcomeGate. */
+  evaluateGate();
   authError = "";
   /* Prefill the athlete-name field from the account's display name
    * (Google sign-in) when no name is saved yet. The app only fills an
@@ -669,9 +751,192 @@ async function handleUser(user) {
   await startSyncIfVerified();
 }
 
+
+/* ---------------- welcome gate ---------------- */
+
+function hasLocalData() {
+  if (app() && typeof app().hasData === "function") return app().hasData();
+  try {
+    const raw = localStorage.getItem("ironpulse.v1");
+    return !isEmptyState(raw ? JSON.parse(raw) : null);
+  } catch (e) {
+    return false;
+  }
+}
+
+function signedOutGateFlag() {
+  try {
+    return localStorage.getItem(SIGNED_OUT_GATE_KEY) === "1";
+  } catch (e) {
+    return false;
+  }
+}
+
+function renderWelcome() {
+  if (!inBrowser) return;
+  const body = document.getElementById("welcome-body");
+  if (!body) return;
+  if (gateMode === "checking") {
+    body.innerHTML =
+      '<p class="welcome-checking" role="status">' +
+      '<span class="welcome-spinner" aria-hidden="true"></span>' +
+      "Checking your sign-in…</p>";
+    return;
+  }
+  if (gateMode === "welcome-offline") {
+    body.innerHTML =
+      '<p class="account-error" role="alert">We could not reach the ' +
+      "sign-in service. Connect to the internet to sign in or create " +
+      "your account" +
+      (hasLocalData()
+        ? " — your training on this device is safe meanwhile."
+        : ".") +
+      "</p>" +
+      '<button type="button" class="btn btn-primary btn-wide" ' +
+      'id="welcome-retry-btn">Retry connection</button>';
+    document.getElementById("welcome-retry-btn")
+      .addEventListener("click", () => { window.location.reload(); });
+    return;
+  }
+  if (gateMode !== "welcome") return;
+
+  const saved = captureAuthFields("welcome");
+  const signup = welcomeMode === "signup";
+  const errorHtml = authError
+    ? '<p class="account-error" role="alert">' + escapeHtml(authError) + "</p>" : "";
+  const noticeHtml = authNotice
+    ? '<p class="account-notice" role="status">' + escapeHtml(authNotice) + "</p>" : "";
+  const returningNote = signedOutGateFlag() && hasLocalData()
+    ? '<p class="welcome-returning">Welcome back. Your training on ' +
+      "this device is safe — sign in to pick up where you left off.</p>"
+    : "";
+
+  body.innerHTML =
+    returningNote + errorHtml + noticeHtml +
+    '<button type="button" class="btn btn-google btn-wide" ' +
+    'id="welcome-google-btn"' + (busy ? " disabled" : "") +
+    ">Continue with Google</button>" +
+    '<p class="account-divider"><span>or with email</span></p>' +
+    '<div class="welcome-toggle" role="group" ' +
+    'aria-label="Sign in or create account">' +
+    '<button type="button" class="welcome-toggle-btn' +
+    (!signup ? " active" : "") + '" id="welcome-mode-signin" ' +
+    'aria-pressed="' + (!signup) + '">Sign in</button>' +
+    '<button type="button" class="welcome-toggle-btn' +
+    (signup ? " active" : "") + '" id="welcome-mode-signup" ' +
+    'aria-pressed="' + signup + '">Create account</button></div>' +
+    '<form id="welcome-auth-form">' +
+    '<label>Email<input type="email" id="welcome-email" ' +
+    'autocomplete="email" required placeholder="you@example.com"></label>' +
+    '<label>Password<input type="password" id="welcome-password" ' +
+    'autocomplete="' + (signup ? "new-password" : "current-password") +
+    '" required minlength="6" placeholder="' +
+    (signup ? "At least 6 characters" : "Your password") + '"></label>' +
+    (signup
+      ? '<p class="muted welcome-verify-note">We will email you a ' +
+        "verification link — tap it to switch on sync across devices. " +
+        "You can start training straight away.</p>"
+      : "") +
+    '<button type="submit" class="btn btn-primary btn-wide" ' +
+    'id="welcome-submit-btn"' + (busy ? " disabled" : "") + ">" +
+    (busy ? "One moment…" : signup ? "Create account" : "Sign in") +
+    "</button>" +
+    (signup ? "" :
+      '<button type="button" class="btn btn-ghost btn-wide" ' +
+      'id="welcome-reset-btn"' + (busy ? " disabled" : "") +
+      ">Forgot password?</button>") +
+    "</form>";
+
+  restoreAuthFields("welcome", saved);
+  document.getElementById("welcome-google-btn")
+    .addEventListener("click", () => { void signInWithGoogle(); });
+  document.getElementById("welcome-mode-signin")
+    .addEventListener("click", () => {
+      welcomeMode = "signin"; authError = ""; renderWelcome();
+    });
+  document.getElementById("welcome-mode-signup")
+    .addEventListener("click", () => {
+      welcomeMode = "signup"; authError = ""; renderWelcome();
+    });
+  document.getElementById("welcome-auth-form")
+    .addEventListener("submit", (event) => {
+      event.preventDefault();
+      void emailAuth(welcomeMode === "signup", "welcome");
+    });
+  const resetBtn = document.getElementById("welcome-reset-btn");
+  if (resetBtn) {
+    resetBtn.addEventListener("click", () => { void resetPassword("welcome"); });
+  }
+}
+
+/*
+ * Apply a gate decision to the DOM. Focus moves only on a real
+ * transition (welcome appears, or the athlete enters from it), never
+ * on the initial grandfathered/signed-in load.
+ */
+function applyGate(decision) {
+  const previous = gateMode;
+  gateMode = decision;
+  const welcome = document.getElementById("welcome");
+  document.documentElement.classList.remove("gate-checking");
+  if (decision === "inside") {
+    document.body.classList.remove("gate-active");
+    if (welcome) welcome.setAttribute("aria-hidden", "true");
+    if (previous && previous !== "inside") {
+      const heading = document.getElementById("today-heading");
+      if (heading) {
+        heading.setAttribute("tabindex", "-1");
+        heading.focus({ preventScroll: true });
+      }
+      window.scrollTo({ top: 0 });
+    }
+  } else {
+    document.body.classList.add("gate-active");
+    if (welcome) welcome.removeAttribute("aria-hidden");
+    renderWelcome();
+    if (decision === "welcome" && previous !== "welcome") {
+      const heading = document.getElementById("welcome-heading");
+      if (heading) heading.focus({ preventScroll: true });
+    }
+  }
+  /* "checking" does not resolve the splash: it holds (capped by its
+   * own fallback) to give Firebase a chance to answer, so returning
+   * athletes go splash -> Today without a welcome flash. */
+  if (decision !== "checking" &&
+      typeof window.__ironpulseGateResolve === "function") {
+    window.__ironpulseGateResolve();
+  }
+}
+
+function evaluateGate() {
+  if (!inBrowser) return;
+  const authState = !authResolved
+    ? (authUnavailable ? "unavailable" : "unknown")
+    : (currentUser ? "signed-in" : "signed-out");
+  applyGate(decideWelcomeGate({
+    configReady: configReady(),
+    authState,
+    hasLocalData: hasLocalData(),
+    signedOutGate: signedOutGateFlag()
+  }));
+}
+
 async function initFirebase() {
+  if (initInFlight) return;
+  initInFlight = true;
   renderAccount();
-  if (!configReady()) return;
+  evaluateGate();
+  if (!configReady()) { initInFlight = false; return; }
+  /* If Firebase has not answered in reasonable time (slow network,
+   * blocked CDN), fall back instead of trapping the athlete behind
+   * the splash/checking state. A late answer still wins. */
+  clearTimeout(gateTimer);
+  gateTimer = setTimeout(() => {
+    if (!authResolved) {
+      authUnavailable = true;
+      evaluateGate();
+    }
+  }, AUTH_DECISION_TIMEOUT_MS);
   try {
     const [appMod, authMod, fsMod] = await Promise.all([
       import(CDN + "firebase-app.js"),
@@ -701,6 +966,8 @@ async function initFirebase() {
     renderAccount();
   } catch (err) {
     console.warn("IronPulse cloud sync unavailable", err);
+    authUnavailable = true;
+    evaluateGate();
     const body = document.getElementById("account-body");
     if (body) {
       body.innerHTML =
@@ -711,11 +978,14 @@ async function initFirebase() {
     }
     const header = document.getElementById("account-status-line");
     if (header) header.textContent = "☁ Local only — sync unavailable offline";
+  } finally {
+    initInFlight = false;
   }
 }
 
 if (inBrowser) {
   window.IronPulseSync = { onLocalSave };
+  evaluateGate();
   window.addEventListener("online", () => {
     if (currentUser && verificationGate(currentUser).canSync) {
       if (pendingUpload) void uploadNow();

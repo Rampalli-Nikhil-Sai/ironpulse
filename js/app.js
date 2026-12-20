@@ -2050,6 +2050,21 @@
     $("custom-category").innerHTML = categoryOptionsHtml("strength");
     buildLogForm(null);
     renderAll();
+    /* Welcome gate: an athlete with meaningful local data who has not
+     * explicitly signed out is grandfathered straight inside — resolve
+     * the gate now so the splash never waits on Firebase for them.
+     * Everyone else is decided by the sync module once auth resolves. */
+    try {
+      var signedOutGate = false;
+      try {
+        signedOutGate =
+          global.localStorage.getItem("ironpulse.signedOutGate") === "1";
+      } catch (err) { /* storage unavailable */ }
+      if (stateHasData(state) && !signedOutGate &&
+          typeof global.__ironpulseGateResolve === "function") {
+        global.__ironpulseGateResolve();
+      }
+    } catch (e) { /* sync module / splash fallback still decide */ }
     /* First render done: let the loading splash fade (it enforces its own
        minimum display and an independent fallback if this never runs). */
     try {

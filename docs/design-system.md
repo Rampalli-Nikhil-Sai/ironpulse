@@ -203,6 +203,19 @@ near-zero and freezes avatar/splash motion. The splash and animated
 avatars keep their character motion, which is brand expression, not
 UI chrome — and both respect reduced motion.
 
+## Welcome gate
+
+First-time visitors land on a full-screen welcome after the splash:
+navy brand field (same gradient family as splash/hero in both
+schemes), pulse motif, uppercase display headline, three value
+points, and a scheme-token form card (Google, then a Sign in /
+Create account segmented toggle, email + password, forgot password).
+No guest/skip action. The splash covers the auth check so neither
+Today nor the gate flashes; grandfathered local-data athletes and
+signed-in athletes go straight inside. Focus lands on the welcome
+heading when the gate appears and returns to the Today heading on
+entry; errors are announced via `role="alert"`.
+
 ## Sources
 
 Brand design analyses (third-party measurements of public surfaces):
