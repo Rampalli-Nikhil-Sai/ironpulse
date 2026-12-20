@@ -428,9 +428,45 @@
     return workout;
   }
 
+  /* Suggested-session keys (templates + recovery swap). A workout saved
+   * from the Today prefill records which suggested session it was, so
+   * Today can show that session as logged instead of offering to log it
+   * again. Lives inside state.workouts, so sync/export carry it and the
+   * Firestore rules (top-level state keys only) need no change. */
+  var SESSION_KEYS = ["long", "recovery-tendon", "strength-a",
+    "easy-strides", "mobility-spring", "strength-b", "rest",
+    "recovery-swap"];
+
+  function cleanSessionKey(key) {
+    return SESSION_KEYS.indexOf(key) !== -1 ? key : null;
+  }
+
+  /*
+   * Does this workout log the given suggested session? Date must match
+   * the session's date. New logs match by session_key. Legacy logs
+   * (saved before session_key existed) match by exact title, which the
+   * prefill always set — so a session logged before this update still
+   * counts. A different workout on the same day does not match.
+   */
+  function workoutMatchesSession(workout, session) {
+    if (!workout || !session || workout.date !== session.date) return false;
+    var key = cleanSessionKey(workout.session_key);
+    if (key) return key === session.key;
+    return !!session.title && workout.title === session.title;
+  }
+
+  function sessionLogged(state, session) {
+    return (state.workouts || []).some(function (w) {
+      return workoutMatchesSession(w, session);
+    });
+  }
+
   function sanitiseWorkout(workout) {
     if (!workout || typeof workout !== "object") return null;
     var out = Object.assign({}, workout);
+    var sessionKey = cleanSessionKey(workout.session_key);
+    if (sessionKey) out.session_key = sessionKey;
+    else delete out.session_key;
     out.duration_min = cleanSetNumber(workout.duration_min, 1440, 1);
     out.distance_km = cleanSetNumber(workout.distance_km, 500, 2);
     out.exercises = (Array.isArray(workout.exercises) ? workout.exercises : [])
@@ -1057,6 +1093,9 @@
   /* Exercise guide accordion on Today: name of the open guide, kept
    * across re-renders (e.g. sync updates) so it never slams shut. */
   var openGuideName = null;
+  /* Suggested-session key the log form was prefilled from, if any.
+   * Stamped onto the workout at save time; cleared by a blank form. */
+  var pendingLogSessionKey = null;
 
   function loadState() {
     try {
@@ -1591,6 +1630,7 @@
   function renderToday() {
     var session = schedule(state, todayIso, 1)[0];
     var loggedToday = state.workouts.some(function (w) { return w.date === todayIso; });
+    var thisSessionLogged = sessionLogged(state, session);
     var html = '<article class="card session-card">' +
       '<p class="day-date">Week ' + session.week + " · " + formatDate(session.date) + "</p>" +
       '<h3 class="session-title">' + escapeHtml(session.title) + "</h3>" +
@@ -1603,17 +1643,34 @@
     html += "<p><strong>Why today:</strong> " + escapeHtml(session.why) + "</p>" +
       sessionExercisesHtml(session, true) +
       '<p class="coach-tip"><strong>Coach tip:</strong> ' + escapeHtml(session.coachTip) + "</p>";
-    if (loggedToday) {
-      html += '<p class="logged-banner">Logged today — nicely done. Tomorrow adapts to how it felt.</p>';
+    if (thisSessionLogged) {
+      html += '<p class="logged-banner">Session logged — nicely done. Tomorrow adapts to how it felt.</p>';
+    } else if (loggedToday) {
+      html += '<p class="logged-banner">A workout is logged today — today\'s suggested session is still open below.</p>';
     }
-    html += '<button type="button" class="btn btn-primary btn-wide" id="log-today-btn">Log this session</button>' +
-      "</article>";
+    if (thisSessionLogged) {
+      /* Done is done: no second prefill of the same session. A quiet
+       * escape hatch remains for genuine double-session days. */
+      html += '<button type="button" class="btn btn-session-logged btn-wide" id="log-today-btn" disabled aria-disabled="true">Session logged ✓</button>' +
+        '<button type="button" class="log-another-btn" id="log-another-btn">Log another workout</button>';
+    } else {
+      html += '<button type="button" class="btn btn-primary btn-wide" id="log-today-btn">Log this session</button>';
+    }
+    html += "</article>";
     $("today-session").innerHTML = html;
-    $("log-today-btn").addEventListener("click", function () {
-      buildLogForm(session);
-      switchView("log");
-      toast("Prefilled from today's suggestion — adjust the sets to what you actually did.");
-    });
+    if (!thisSessionLogged) {
+      $("log-today-btn").addEventListener("click", function () {
+        buildLogForm(session);
+        switchView("log");
+        toast("Prefilled from today's suggestion — adjust the sets to what you actually did.");
+      });
+    } else {
+      $("log-another-btn").addEventListener("click", function () {
+        buildLogForm(null);
+        switchView("log");
+        toast("Blank log — for an extra session beyond today's suggestion.");
+      });
+    }
 
     wireExerciseGuides();
   }
@@ -1815,6 +1872,7 @@
   }
 
   function buildLogForm(session) {
+    pendingLogSessionKey = session ? cleanSessionKey(session.key) : null;
     $("log-date").value = session ? session.date : todayIso;
     $("log-title").value = session ? session.title : "";
     $("log-category").innerHTML = categoryOptionsHtml(session ? session.category : "run");
@@ -1881,6 +1939,7 @@
     /* Blank overall fields inherit the run minutes/kilometres; typed
      * overall values win and are never added to (no double counting). */
     deriveWorkoutTotals(workout);
+    if (pendingLogSessionKey) workout.session_key = pendingLogSessionKey;
     workout.xp_awarded = xpForWorkout(workout);
     return workout;
   }
@@ -2175,6 +2234,23 @@
       }
     } catch (e) { /* splash fallback timer still removes it */ }
 
+    /* Date rollover while the app stays open (e.g. left open past
+     * midnight): re-render so "today" — and the logged-session state —
+     * move to the new day. Skipped while typing in the log form. */
+    function refreshTodayIfRolledOver() {
+      var nowIso = toISODate(new Date());
+      if (nowIso === todayIso) return;
+      todayIso = nowIso;
+      var logView = $("view-log");
+      if (logView && !logView.classList.contains("hidden")) return;
+      renderAll();
+    }
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) refreshTodayIfRolledOver();
+    });
+    global.addEventListener("focus", refreshTodayIfRolledOver);
+    global.setInterval(refreshTodayIfRolledOver, 60000);
+
     document.querySelectorAll(".nav-btn").forEach(function (btn) {
       btn.addEventListener("click", function () {
         switchView(btn.getAttribute("data-view"));
@@ -2398,6 +2474,9 @@
     isDistanceRun: isDistanceRun,
     sanitiseSet: sanitiseSet,
     sanitiseWorkout: sanitiseWorkout,
+    cleanSessionKey: cleanSessionKey,
+    workoutMatchesSession: workoutMatchesSession,
+    sessionLogged: sessionLogged,
     runTotals: runTotals,
     deriveWorkoutTotals: deriveWorkoutTotals,
     formatPace: formatPace,

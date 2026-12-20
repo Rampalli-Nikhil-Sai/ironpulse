@@ -44,6 +44,7 @@ One logged session.
 | `distance_km` | For runs; nullable otherwise. If left blank, it is derived from the run exercises' kilometres; a typed value always wins and run kilometres are never added on top (no double counting). |
 | `duration_min` | Session length. Same rule: blank inherits the run exercises' minutes; a typed value wins. |
 | `xp_awarded` | XP granted for this log. |
+| `session_key` | Optional. Which suggested session this log came from (e.g. `long`, `strength-a`, `recovery-swap`), stamped when saved from the Today prefill. Today uses it to show that session as logged and disable re-logging it; deleting the log re-enables it. Older logs without it match by exact title. Invalid values are dropped on load/import/sync. Lives inside `workouts`, so no Firestore rules change. |
 
 ## Workout exercise (set log)
 
