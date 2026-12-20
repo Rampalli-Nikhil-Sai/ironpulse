@@ -52,7 +52,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 .ip-splash-bar i{width:100%}
 }
 </style>
-<link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/styles.css?v=15">
 </head>
 <body>
 <div id="ip-splash" role="status" aria-label="IronPulse is loading" title="Tap to skip">
@@ -490,14 +490,28 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/library.js"></script>
-<script src="js/guides.js"></script>
-<script src="js/app.js"></script>
-<script type="module" src="js/firebase-sync.js"></script>
+<script src="js/library.js?v=15"></script>
+<script src="js/guides.js?v=15"></script>
+<script src="js/app.js?v=15"></script>
+<script type="module" src="js/firebase-sync.js?v=15"></script>
 <script>
 if ('serviceWorker' in navigator) {
+  /* Cache-skew guard (Android Chrome / installed PWA): when a new
+     service worker takes control of an already-open page, reload once
+     so the shell and its scripts are never a mix of two versions. */
+  var hadController = !!navigator.serviceWorker.controller;
+  var reloadingForUpdate = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloadingForUpdate) return;
+    reloadingForUpdate = true;
+    window.location.reload();
+  });
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.register('sw.js').then((reg) => {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') reg.update().catch(() => {});
+      });
+    }).catch(() => {});
   });
 }
 </script>

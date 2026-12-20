@@ -1,13 +1,19 @@
-const CACHE = 'ironpulse-v14';
+const CACHE = 'ironpulse-v15';
+/* Asset URLs carry the release version (?v=15) and are precached
+ * atomically with cache.addAll: a page can never pair a new shell with
+ * stale scripts/styles from a previous release (the Android stale-mix
+ * failure), because each release requests its own asset URLs. Bump
+ * the version here, in index.html asset URLs, and in the
+ * firebase-config import together on every cached-file change. */
 const ASSETS = [
   './',
   'index.html',
-  'css/styles.css',
-  'js/library.js',
-  'js/guides.js',
-  'js/app.js',
-  'js/firebase-config.js',
-  'js/firebase-sync.js',
+  'css/styles.css?v=15',
+  'js/library.js?v=15',
+  'js/guides.js?v=15',
+  'js/app.js?v=15',
+  'js/firebase-config.js?v=15',
+  'js/firebase-sync.js?v=15',
   'manifest.webmanifest',
   'icons/icon.svg'
 ];
@@ -32,14 +38,31 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return; /* Firebase/CDN: network */
+  if (event.request.mode === 'navigate') {
+    /* Fresh shell when online; cached shell offline. The shell's
+     * versioned asset URLs then resolve to that release's files. */
+    event.respondWith(
+      fetch(event.request)
+        .then((response) => {
+          const copy = response.clone();
+          caches.open(CACHE).then((cache) => cache.put('index.html', copy));
+          return response;
+        })
+        .catch(() => caches.match('index.html'))
+    );
+    return;
+  }
+  /* Same-origin assets: cache-first from this release's precache.
+   * Versioned URLs make a stale mix impossible; a cache miss (first
+   * visit before install finished) falls back to network and fills. */
   event.respondWith(
-    fetch(event.request)
-      .then((response) => {
+    caches.match(event.request).then((cached) => cached ||
+      fetch(event.request).then((response) => {
         const copy = response.clone();
         caches.open(CACHE).then((cache) => cache.put(event.request, copy));
         return response;
-      })
-      .catch(() => caches.match(event.request, { ignoreSearch: true })
-        .then((cached) => cached || caches.match('index.html')))
+      }))
   );
 });
