@@ -2098,12 +2098,19 @@
 
   function exerciseBlockHtml(exercise) {
     exercise = exercise || {};
+    /* A blank block (first paint, Add exercise, reset after save) has no
+     * name, but the <select> still defaults to its first option — Easy
+     * run. Resolve the block to that same default exercise so the set
+     * fields match the dropdown immediately (minutes + kilometres for
+     * the run), instead of reps/kg/seconds until the athlete switches
+     * away and back. Unknown names fall back the same way. */
     var known = exercise.name ? exerciseByName(state, exercise.name) : null;
-    var isRun = isDistanceRun(known || exercise);
+    if (!known) known = EXERCISES[0];
+    var isRun = isDistanceRun(known);
     var sets = exercise.sets && exercise.sets.length ? exercise.sets : [{}];
     return '<div class="log-exercise">' +
       '<div class="log-exercise-head"><label>Exercise' +
-      '<select class="exercise-select">' + exerciseOptionsHtml(exercise.name) + "</select></label>" +
+      '<select class="exercise-select">' + exerciseOptionsHtml(known.name) + "</select></label>" +
       '<button type="button" class="btn btn-danger btn-small remove-exercise" aria-label="Remove exercise">✕</button></div>' +
       '<p class="muted exercise-cue-text">' + escapeHtml(known && known.cue ? known.cue : "") + "</p>" +
       '<div class="sets">' + sets.map(function (set, i) {
@@ -2944,7 +2951,8 @@
     runTotals: runTotals,
     deriveWorkoutTotals: deriveWorkoutTotals,
     formatPace: formatPace,
-    setSummary: setSummary
+    setSummary: setSummary,
+    exerciseBlockHtml: exerciseBlockHtml
   };
 
   global.IronPulse = api;

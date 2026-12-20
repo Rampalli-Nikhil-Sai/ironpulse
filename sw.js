@@ -1,5 +1,5 @@
-const CACHE = 'ironpulse-v24';
-/* Asset URLs carry the release version (?v=24) and are precached
+const CACHE = 'ironpulse-v25';
+/* Asset URLs carry the release version (?v=25) and are precached
  * atomically with cache.addAll: a page can never pair a new shell with
  * stale scripts/styles from a previous release (the Android stale-mix
  * failure), because each release requests its own asset URLs. Bump
@@ -8,12 +8,12 @@ const CACHE = 'ironpulse-v24';
 const ASSETS = [
   './',
   'index.html',
-  'css/styles.css?v=24',
-  'js/library.js?v=24',
-  'js/guides.js?v=24',
-  'js/app.js?v=24',
-  'js/firebase-config.js?v=24',
-  'js/firebase-sync.js?v=24',
+  'css/styles.css?v=25',
+  'js/library.js?v=25',
+  'js/guides.js?v=25',
+  'js/app.js?v=25',
+  'js/firebase-config.js?v=25',
+  'js/firebase-sync.js?v=25',
   'manifest.webmanifest',
   'icons/icon.svg'
 ];

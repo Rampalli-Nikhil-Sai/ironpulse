@@ -17,7 +17,7 @@
   six animated built-in avatars, or an own photo (cropped/shrunk
   on-device), shown on the race-bib hero and synced with the profile.
 - Tap-to-learn exercise guides on Today: **built** (2026-12-20) —
-  animated movement pictograms plus plain-English steps for all 59
+  animated movement pictograms plus plain-English steps for all 60
   library exercises, Today page only, fully offline. Optional external
   video links inside guides are a future option if athletes ask for them.
 - Morning session summaries and gentle reminders.

@@ -102,7 +102,7 @@ Beginners should not need a search engine open next to the app. On the
 Today page only, each exercise shows an animated movement pictogram
 (original inline SVG, 18 movement patterns in `js/guides.js`) and expands
 into a short guide: set-up, movement, breathing/tempo, what the athlete
-should feel, and the one common mistake to avoid. All 59 library
+should feel, and the one common mistake to avoid. All 60 library
 exercises have specific guides; custom exercises fall back to a
 category guide. Coaching language stays tendon-safe and makes no medical
 claims. Optional external video links are a possible future addition,

@@ -32,6 +32,7 @@
     { name: "Hill repeats", category: "run", timed: true, cue: "Strong drive up, easy jog or walk down." },
 
     /* Strength */
+    { name: "Squat", category: "strength", cue: "Feet shoulder-width, sit hips down and back, drive through the whole foot." },
     { name: "Goblet squat", category: "strength", cue: "Chest tall, knees track over toes." },
     { name: "Romanian deadlift", category: "strength", cue: "Hinge with soft knees, weight close to legs." },
     { name: "Bulgarian split squat", category: "strength", cue: "Single-leg strength is running strength." },

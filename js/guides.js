@@ -201,6 +201,12 @@
       "Leaning from the waist or bounding. Stay tall and drive the knees."],
 
     /* Strength */
+    "Squat": ["squat",
+      "Stand with feet about shoulder-width apart, toes turned slightly out, arms in front or a bar resting on your upper back.",
+      "Sit your hips down and back as if into a chair, knees tracking over toes, then push through your whole foot to stand tall.",
+      "Breathe in as you lower over about 2 seconds, out as you stand. Start bodyweight; add load only when every rep looks the same.",
+      "Thighs and glutes working hard; heels stay glued to the floor.",
+      "Knees caving inwards, heels lifting, or rounding your back at the bottom."],
     "Goblet squat": ["squat",
       "Hold a dumbbell or kettlebell at your chest, feet about shoulder-width, toes slightly out.",
       "Sit your hips down between your heels, knees tracking over toes, then stand by pushing the floor away.",
