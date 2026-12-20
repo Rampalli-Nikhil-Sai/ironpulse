@@ -588,28 +588,74 @@ h3[tabindex="-1"]:focus {
 }
 .sets-count-hint { font-size: 0.82rem; }
 .add-set:disabled { opacity: 0.45; cursor: default; }
-.set-row {
-  display: grid;
-  grid-template-columns: 34px repeat(3, minmax(0, 1fr)) auto;
-  gap: 8px; align-items: end; margin: 10px 0;
+/* Compact set chips: one chip per set, tap to expand its editor.
+ * Chips wrap in a row; the open editor takes the full width below. */
+.sets { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.set-row { display: contents; }
+.set-chip {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 44px; padding: 8px 14px 8px 8px;
+  border: 1.5px solid var(--line-strong); border-radius: var(--radius-pill);
+  background: var(--chip-bg); color: var(--chip-fg);
+  font: inherit; font-weight: 800; font-variant-numeric: tabular-nums;
+  cursor: pointer; max-width: 100%;
+  transition: background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out);
 }
-/* Run sets: Minutes + Kilometres + live pace. */
-.set-row-run { grid-template-columns: 34px repeat(2, minmax(0, 1fr)) auto auto; }
-.set-row .set-label { font-weight: 850; color: var(--ink-soft); padding-bottom: 14px; }
-.set-row label {
+.set-chip[aria-expanded="true"] {
+  background: var(--pulse-soft); border-color: var(--pulse);
+}
+.set-chip-num {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; flex: 0 0 auto; border-radius: 50%;
+  background: var(--btn-bg); color: var(--btn-fg);
+  font-size: 0.8rem; font-weight: 850;
+}
+.set-chip-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.set-editor {
+  flex: 1 1 100%; display: grid; gap: 8px; align-items: end;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  padding: 12px; border: 1.5px solid var(--line);
+  border-radius: var(--radius-panel); background: var(--card);
+}
+.set-editor[hidden] { display: none; }
+.set-editor-run { grid-template-columns: repeat(2, minmax(0, 1fr)) auto auto; }
+.set-editor label {
   margin: 0; font-size: 0.74rem; font-weight: 800; color: var(--ink-soft);
   text-transform: uppercase; letter-spacing: 0.08em; min-width: 0;
 }
-.set-row input { padding: 10px 10px; min-height: 48px; }
+.set-editor input[type="number"] { padding: 10px 10px; min-height: 48px; }
+.set-editor .set-flag {
+  display: flex; align-items: center; gap: 8px; min-height: 44px;
+  text-transform: none; letter-spacing: normal; font-size: 0.88rem;
+  color: var(--ink); cursor: pointer;
+}
+.set-editor .set-flag input { width: 22px; height: 22px; margin: 0; accent-color: var(--pulse); }
 .set-pace {
   font-weight: 850; color: var(--pulse-deep); white-space: nowrap;
   padding-bottom: 13px; font-size: 0.94rem;
 }
 @media (max-width: 520px) {
-  .set-row { grid-template-columns: 26px repeat(3, minmax(0, 1fr)) auto; gap: 6px; }
-  .set-row-run { grid-template-columns: 26px repeat(2, minmax(0, 1fr)) auto auto; }
+  .set-editor { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .set-editor .remove-set { grid-column: 1 / -1; justify-self: end; }
+  .set-editor-run { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .set-pace { font-size: 0.86rem; }
 }
+
+/* ---------- Quick Entry ---------- */
+.quick-entry textarea {
+  width: 100%; min-height: 118px; resize: vertical;
+  font: inherit; font-size: 16px; line-height: 1.5;
+  padding: 12px; border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-input); background: var(--card-soft);
+  color: var(--ink); box-sizing: border-box;
+}
+.quick-preview { margin: 10px 0; }
+.quick-preview:empty { margin: 0; }
+.quick-preview ul { margin: 0; padding-left: 18px; }
+.quick-preview li { margin: 4px 0; font-variant-numeric: tabular-nums; }
+.quick-preview .quick-error { color: var(--danger); font-weight: 700; }
+.quick-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 
 /* ---------- History / lists ---------- */
 .history-item, .weigh-item {

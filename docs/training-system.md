@@ -96,6 +96,34 @@ badge named, +50 XP) = total XP gained.
 - Sharp pain, pain that worsens during a session, or pain that changes running form means stop and reassess — the app suggests recovery and, if it persists, seeing a clinician.
 - Strength sets stop with about two reps in reserve; form failure is not the goal for a marathon runner.
 
+## Logging: Quick Entry, set chips, repeat
+
+A real gym day is nine exercises and ~27 sets; three fields per set
+is too much typing between sets. Three logging aids fix that:
+
+- **Quick Entry** (top of Log): one exercise per line, typed as
+  shorthand — `T-bar row 10x15, 15x15, 15x10` (weight × reps),
+  `Squat 60x8x3` (weight × reps × sets), `Bicep curl 7.5xF x3` or
+  `7.5kg 3 sets failure` (F = to failure), `Lat pulldown 40,45,50`
+  (weights only, reps editable after), `Seated pull 20 each side
+  10,8,8` and `Reverse pull 20,20,30 each side 15,10,5` (weight
+  per side zipped with the reps list), `Push-up 15,12,10`
+  (bodyweight reps), `Easy run 30min 4.6km`, `Plank 40s x3`,
+  `Back isolation empty hold, 10kg hold, 10kg hold`. Names
+  fuzzy-match the library; no confident match keeps the typed name
+  as a new custom exercise — never a silent rename. A live preview
+  shows exactly what was understood; unparseable lines are flagged
+  and stay in the box, never silently dropped.
+- **Compact set chips**: each set is one chip (`15 × 10kg`,
+  `7.5kg × F`, `30min · 4.6km`, `40s`); tap to expand its editor,
+  tap another to collapse. Prefill, blank, and Quick Entry blocks
+  are all chip-based, and the Sets stepper still clones/trims.
+- **Repeat last workout**: clones the most recent session's
+  exercises and sets into the form for today — edit what changed.
+
+Save, history, XP, and totals are unchanged; failure/each-side/hold
+are optional boolean set flags (see data-model.md).
+
 ## Exercise guides
 
 Beginners should not need a search engine open next to the app. On the

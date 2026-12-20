@@ -62,7 +62,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 .ip-splash-bar i{width:100%}
 }
 </style>
-<link rel="stylesheet" href="css/styles.css?v=27">
+<link rel="stylesheet" href="css/styles.css?v=28">
 </head>
 <body>
 <div id="ip-splash" role="status" aria-label="IronPulse is loading" title="Tap to skip">
@@ -394,6 +394,18 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
   <!-- LOG -->
   <section class="view hidden" id="view-log" aria-labelledby="log-heading">
     <h2 id="log-heading" class="view-title">Log a workout</h2>
+    <article class="card quick-entry" aria-labelledby="quick-heading">
+      <h3 id="quick-heading">Quick Entry</h3>
+      <p class="muted">Type your gym day the way you'd write it — one exercise per line. Weight × reps per set, <strong>F</strong> for failure, runs in minutes + kilometres. Check the preview, then add it to the workout below.</p>
+      <label>Your workout, in shorthand
+        <textarea id="quick-entry" rows="5" placeholder="T-bar row 10x15, 15x15, 15x10&#10;Lat pulldown 40,45,50&#10;Bicep curl 7.5xF x3&#10;Easy run 30min 4.6km"></textarea>
+      </label>
+      <div class="quick-preview" id="quick-preview" aria-live="polite"></div>
+      <div class="quick-actions">
+        <button type="button" class="btn btn-primary" id="quick-add" disabled>Add to workout</button>
+        <button type="button" class="btn btn-ghost" id="repeat-last" disabled>Repeat last workout</button>
+      </div>
+    </article>
     <article class="card">
       <form id="log-form">
         <div class="grid-2">
@@ -417,7 +429,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
         </div>
 
         <h3>Exercises</h3>
-        <p class="muted">Pick from the library, then log each set as reps × kg, or seconds for holds. Runs (easy, long, tempo…) log as minutes + kilometres, with pace worked out for you. Example: incline bench press, 12 reps × 10 kg, then 13 × 7.5 kg.</p>
+        <p class="muted">Each set is a chip — tap it to edit reps × kg, seconds for holds, or minutes + kilometres for runs. Use Quick Entry above for a full gym day.</p>
         <div id="log-exercises"></div>
         <button type="button" class="btn btn-ghost" id="add-exercise">+ Add exercise</button>
 
@@ -536,10 +548,10 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/library.js?v=27"></script>
-<script src="js/guides.js?v=27"></script>
-<script src="js/app.js?v=27"></script>
-<script type="module" src="js/firebase-sync.js?v=27"></script>
+<script src="js/library.js?v=28"></script>
+<script src="js/guides.js?v=28"></script>
+<script src="js/app.js?v=28"></script>
+<script type="module" src="js/firebase-sync.js?v=28"></script>
 <script>
 if ('serviceWorker' in navigator) {
   /* Cache-skew guard (Android Chrome / installed PWA): when a new

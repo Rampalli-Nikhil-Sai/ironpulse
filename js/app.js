@@ -394,6 +394,13 @@
     if (min != null) out.duration_min = min;
     var km = cleanSetNumber(set.distance_km, SET_CAPS.distance_km, 2);
     if (km != null) out.distance_km = km;
+    /* Boolean set flags (Quick Entry): failure = taken to failure
+     * (reps may be unknown), each_side = weight is per side,
+     * hold = an isometric hold (duration may be unknown). Only a
+     * literal true survives sanitising. */
+    if (set.failure === true) out.failure = true;
+    if (set.each_side === true) out.each_side = true;
+    if (set.hold === true) out.hold = true;
     return out;
   }
 
@@ -491,6 +498,356 @@
     if (!isFinite(min) || !isFinite(km) || min <= 0 || km <= 0) return null;
     var paceSec = Math.round(min * 60 / km);
     return Math.floor(paceSec / 60) + ":" + pad2(paceSec % 60) + "/km";
+  }
+
+  /* ---------------- Quick Entry parser ----------------
+   * One line per exercise, typed the way athletes write a gym day:
+   *   T-bar row 10x15, 15x15, 15x10        (weight x reps per set)
+   *   Squat 60x8x3                         (weight x reps x sets)
+   *   Bicep curl 7.5xF x3                  (F = to failure)
+   *   Bicep curl 7.5kg 3 sets failure
+   *   Lat pulldown 40,45,50                (weights; reps editable)
+   *   Seated pull 20 each side 10,8,8      (weight per side, reps list)
+   *   Reverse pull 20,20,30 each side 15,10,5
+   *   Push-up 15,12,10                     (bodyweight reps)
+   *   Easy run 30min 4.6km                 (run minutes + kilometres)
+   *   Plank 40s x3                         (timed holds)
+   *   Back isolation empty hold, 10kg hold, 10kg hold
+   * Names fuzzy-match the library/custom exercises; no confident match
+   * keeps the typed name as a new custom exercise — never a silent
+   * rename. Unparseable lines are reported, never dropped.
+   */
+
+  function normaliseExerciseName(name) {
+    return String(name || "").toLowerCase()
+      .replace(/[’']/g, "")
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim().split(/\s+/).filter(Boolean)
+      .map(function (w) {
+        return w.length > 3 && w.slice(-1) === "s" ? w.slice(0, -1) : w;
+      }).join(" ");
+  }
+
+  function titleCaseName(name) {
+    return String(name || "").trim().replace(/\s+/g, " ")
+      .replace(/^t[\s-]+bar\b/i, "T-bar")
+      .replace(/[-:]+$/, "").trim()
+      .split(" ").map(function (w) {
+        if (/^t-bar$/i.test(w)) return "T-bar";
+        return w.charAt(0).toUpperCase() + w.slice(1);
+      }).join(" ");
+  }
+
+  /* Confident fuzzy match: exact, one name containing the other's
+   * words ("easy run" -> Easy run (conversational), "lat pulldown
+   * wide grip" -> Lat pulldown). Anything weaker stays custom. */
+  function matchExerciseName(typed, customExercises) {
+    var all = EXERCISES.concat(customExercises || []);
+    var typedNorm = normaliseExerciseName(typed);
+    var typedTokens = typedNorm.split(" ").filter(Boolean);
+    var best = null, bestScore = 0;
+    all.forEach(function (ex) {
+      var norm = normaliseExerciseName(ex.name);
+      var tokens = norm.split(" ").filter(Boolean);
+      var score = 0;
+      if (norm === typedNorm) score = 100;
+      else if (tokens.every(function (t) { return typedTokens.indexOf(t) !== -1; })) {
+        score = 92 - (typedTokens.length - tokens.length) * 2;
+      } else if (typedTokens.length >= 2 &&
+          typedTokens.every(function (t) { return tokens.indexOf(t) !== -1; })) {
+        score = 88 - (tokens.length - typedTokens.length) * 2;
+      }
+      if (score > bestScore) { bestScore = score; best = ex; }
+    });
+    return bestScore >= 80 ? best : null;
+  }
+
+  var BODYWEIGHT_HINTS = ["push up", "pushup", "pull up", "pullup", "chin up",
+    "dip", "crunch", "sit up", "burpee", "bodyweight", "bw"];
+
+  function cloneSets(set, count) {
+    var out = [];
+    for (var i = 0; i < count; i++) out.push(Object.assign({}, set));
+    return out;
+  }
+
+  /* Zip a weights list with a reps list; the shorter list's last
+   * value repeats (10,15 each side + reps 15,15,10 -> the 15kg
+   * weight carries into the third set). */
+  function zipWeightReps(weights, reps, eachSide) {
+    var count = Math.max(weights.length, reps.length);
+    var sets = [];
+    for (var i = 0; i < count; i++) {
+      var set = {};
+      var w = weights[Math.min(i, weights.length - 1)];
+      var r = reps[Math.min(i, reps.length - 1)];
+      if (w != null) set.weight_kg = w;
+      if (r != null) set.reps = r;
+      if (eachSide && w != null) set.each_side = true;
+      sets.push(set);
+    }
+    return sets;
+  }
+
+  function parseNumberList(text) {
+    var parts = String(text).split(/[,\s]+/).filter(Boolean);
+    var nums = parts.map(Number);
+    return nums.every(isFinite) && nums.length ? nums : null;
+  }
+
+  /*
+   * Parse the sets segment of one Quick Entry line. Returns an array
+   * of set objects, or null when the segment is not understood.
+   * `info` = { name, category, matched } for bare-number heuristics.
+   */
+  function parseQuickSets(segment, info) {
+    var seg = " " + String(segment || "").toLowerCase()
+      .replace(/[×✕]/g, "x").replace(/[–—]/g, "-")
+      .replace(/\s+/g, " ").trim() + " ";
+    if (!seg.trim()) return null;
+    var eachSide = /\b(each side|per side|a side)\b/.test(seg);
+    seg = seg.replace(/\b(each side|per side|a side)\b/g, " ");
+    var m, sets, i;
+
+    /* Runs: 30min 4.6km (either order), optional xN repeat. */
+    var minM = seg.match(/(\d+(?:\.\d+)?)\s*(?:min|mins|minutes)\b/);
+    var kmM = seg.match(/(\d+(?:\.\d+)?)\s*(?:km|kms|kilometres|kilometers)\b/);
+    if (kmM || (minM && (info.category === "run" || info.category === "recovery"))) {
+      var runSet = {};
+      if (minM) runSet.duration_min = Number(minM[1]);
+      if (kmM) runSet.distance_km = Number(kmM[1]);
+      var rest = seg.replace(/(\d+(?:\.\d+)?)\s*(?:min|mins|minutes|km|kms|kilometres|kilometers)\b/g, " ")
+        .replace(/\s+/g, " ").trim();
+      var repeat = rest.match(/^x\s*(\d+)$/);
+      if (rest && !repeat) return null;
+      return cloneSets(runSet, repeat ? Number(repeat[1]) : 1);
+    }
+
+    /* weight x reps x sets: 60x8x3, 7.5xFx3 */
+    m = seg.match(/^\s*(\d+(?:\.\d+)?)\s*(?:kg)?\s*x\s*(\d+|f)\s*x\s*(\d+)\s*$/);
+    if (m) {
+      var base = { weight_kg: Number(m[1]) };
+      if (m[2] === "f") base.failure = true; else base.reps = Number(m[2]);
+      if (eachSide) base.each_side = true;
+      return cloneSets(base, Number(m[3]));
+    }
+
+    /* "7.5kg 3 sets failure" / "7.5 3 sets till failure" /
+     * "3 sets failure" (bodyweight) */
+    m = seg.match(/^\s*(?:(\d+(?:\.\d+)?)\s*(?:kg)?\s+)?(\d+)\s*sets?\s+(?:till\s+|to\s+)?failure\s*$/);
+    if (m) {
+      var failSet = { failure: true };
+      if (m[1]) failSet.weight_kg = Number(m[1]);
+      if (eachSide && m[1]) failSet.each_side = true;
+      return cloneSets(failSet, Number(m[2]));
+    }
+
+    /* "40,45 3 sets 7-8 reps" / "20kg 3 sets 7-8 reps":
+     * weights list (last repeats), reps range records the top. */
+    m = seg.match(/^\s*([\d.,\s]+?)\s*(?:kg)?\s+(\d+)\s*sets?\s+(\d+)\s*-\s*(\d+)\s*reps?\s*$/);
+    if (m) {
+      var rangeWeights = parseNumberList(m[1]);
+      if (rangeWeights) {
+        return zipWeightReps(rangeWeights,
+          cloneSets({ reps: Number(m[4]) }, Number(m[2]))
+            .map(function (s) { return s.reps; }), eachSide)
+          .slice(0, Number(m[2]));
+      }
+    }
+
+    /* "20kg 3 sets of 15" / "3 sets 15 reps" / "3 sets of 15 reps" */
+    m = seg.match(/^\s*(?:(\d+(?:\.\d+)?)\s*(?:kg)?\s+)?(\d+)\s*sets?\s+(?:of\s+)?(\d+)\s*(?:reps?)?\s*$/);
+    if (m) {
+      var ofSet = { reps: Number(m[3]) };
+      if (m[1]) ofSet.weight_kg = Number(m[1]);
+      if (eachSide && m[1]) ofSet.each_side = true;
+      return cloneSets(ofSet, Number(m[2]));
+    }
+
+    /* Weights list + reps list, split by "reps", a dash, or the
+     * each-side phrase (already stripped, so re-check the raw seg):
+     * "15,25,25 reps 10,8,6", "20,20,30 15,10,5" via dash,
+     * "20 10,8,8" single weight + reps list. */
+    m = seg.match(/^\s*([\d.,\s]+?)\s*(?:kg)?\s*(?:reps?\s+|-\s+)([\d,\s]+?)\s*(?:reps?)?\s*$/);
+    if (!m && eachSide) {
+      m = seg.match(/^\s*([\d.,\s]+?)\s*(?:kg)?\s+([\d,\s]+?)\s*(?:reps?)?\s*$/);
+    }
+    if (m) {
+      var wList = parseNumberList(m[1]);
+      var rList = parseNumberList(m[2]);
+      if (wList && rList) return zipWeightReps(wList, rList, eachSide);
+    }
+    /* Single weight then reps list: "20kg 10,8,8" (no each-side). */
+    m = seg.match(/^\s*(\d+(?:\.\d+)?)\s*kg\s+([\d,\s]+?)\s*(?:reps?)?\s*$/);
+    if (m) {
+      var singleReps = parseNumberList(m[2]);
+      if (singleReps) return zipWeightReps([Number(m[1])], singleReps, eachSide);
+    }
+
+    /* Comma-separated set tokens:
+     * 10x15 | 7.5xF | 40s | 10kg hold | empty hold | 15 reps | bare */
+    var tokens = seg.split(",").map(function (t) { return t.trim(); })
+      .filter(Boolean);
+    if (tokens.length) {
+      sets = [];
+      var bare = [];
+      var ok = true;
+      for (i = 0; i < tokens.length; i++) {
+        var t = tokens[i];
+        var tm;
+        if ((tm = t.match(/^(\d+(?:\.\d+)?)\s*(?:kg)?\s*x\s*(\d+|f)(?:\s*x\s*(\d+))?$/))) {
+          /* "3x15" with a small first number is sets x reps, not
+           * 3kg x 15 — unless kg was typed. */
+          if (!/kg/.test(t) && Number(tm[1]) <= 6 && tm[2] !== "f" && !tm[3]) {
+            sets = sets.concat(cloneSets({ reps: Number(tm[2]) }, Number(tm[1])));
+          } else {
+            var wxr = { weight_kg: Number(tm[1]) };
+            if (tm[2] === "f") wxr.failure = true; else wxr.reps = Number(tm[2]);
+            if (eachSide) wxr.each_side = true;
+            sets = sets.concat(cloneSets(wxr, tm[3] ? Number(tm[3]) : 1));
+          }
+        } else if ((tm = t.match(/^(\d+(?:\.\d+)?)\s*(?:s|sec|secs|seconds)(?:\s*x\s*(\d+))?$/))) {
+          sets = sets.concat(cloneSets(
+            { duration_sec: Number(tm[1]) }, tm[2] ? Number(tm[2]) : 1));
+        } else if ((tm = t.match(/^(\d+)\s*x\s*(\d+(?:\.\d+)?)\s*(?:s|sec|secs|seconds)$/))) {
+          sets = sets.concat(cloneSets(
+            { duration_sec: Number(tm[2]) }, Number(tm[1])));
+        } else if ((tm = t.match(/^(?:(\d+(?:\.\d+)?)\s*(?:kg)?\s+)?hold(?:\s+(\d+(?:\.\d+)?)\s*(?:s|sec|secs|seconds))?$/)) ||
+                   (tm = t.match(/^(empty|bodyweight|bw)\s+hold$/))) {
+          var holdSet = { hold: true };
+          if (tm[1] && isFinite(Number(tm[1]))) holdSet.weight_kg = Number(tm[1]);
+          if (tm[2]) holdSet.duration_sec = Number(tm[2]);
+          if (eachSide && holdSet.weight_kg) holdSet.each_side = true;
+          sets.push(holdSet);
+        } else if ((tm = t.match(/^(\d+(?:\.\d+)?)\s*kg\s+(\d+(?:\.\d+)?)\s*(?:s|sec|secs|seconds)(?:\s*x\s*(\d+))?$/))) {
+          var weightedHold = { weight_kg: Number(tm[1]), duration_sec: Number(tm[2]), hold: true };
+          if (eachSide) weightedHold.each_side = true;
+          sets = sets.concat(cloneSets(weightedHold, tm[3] ? Number(tm[3]) : 1));
+        } else if ((tm = t.match(/^(\d+)\s*reps?$/))) {
+          sets.push({ reps: Number(tm[1]) });
+        } else if ((tm = t.match(/^(\d+(?:\.\d+)?)\s*kg$/))) {
+          var kgSet = { weight_kg: Number(tm[1]) };
+          if (eachSide) kgSet.each_side = true;
+          sets.push(kgSet);
+        } else if (/^\d+(?:\.\d+)?$/.test(t)) {
+          bare.push(Number(t));
+          sets.push(null); /* placeholder, resolved below */
+        } else {
+          ok = false;
+          break;
+        }
+      }
+      if (ok && sets.length) {
+        if (bare.length) {
+          if (bare.length !== sets.length) return null; /* mixed bare+typed */
+          var nameNorm = normaliseExerciseName(info.name);
+          var bodyweight = BODYWEIGHT_HINTS.some(function (h) {
+            return nameNorm.indexOf(h) !== -1;
+          }) || info.category === "plyometrics" || info.category === "mobility";
+          /* Bare numbers: reps for bodyweight movements, weights
+           * otherwise (Lat pulldown 40,45,50). The preview shows
+           * which was chosen, and chips make it one tap to fix. */
+          sets = bare.map(function (n) {
+            if (bodyweight) return { reps: n };
+            var s = { weight_kg: n };
+            if (eachSide) s.each_side = true;
+            return s;
+          });
+        }
+        return sets;
+      }
+    }
+    return null;
+  }
+
+  /*
+   * Parse a whole Quick Entry box. Returns { entries, errors } where
+   * each entry is { name, category, custom, sets, line } and each
+   * error is { line, reason } — unparsed lines stay in the box.
+   */
+  function parseQuickEntry(text, customExercises) {
+    var entries = [], errors = [];
+    String(text || "").split(/\n+/).forEach(function (rawLine) {
+      var line = rawLine.trim();
+      if (!line) return;
+      /* Longest library/custom name that prefixes the line wins
+       * (handles "90/90 hip switches 10,10"). */
+      var all = EXERCISES.concat(customExercises || []);
+      var prefixMatch = null;
+      all.forEach(function (ex) {
+        var norm = normaliseExerciseName(ex.name);
+        var lineNorm = normaliseExerciseName(line);
+        if (lineNorm === norm || lineNorm.indexOf(norm + " ") === 0) {
+          if (!prefixMatch ||
+              norm.length > normaliseExerciseName(prefixMatch.name).length) {
+            prefixMatch = ex;
+          }
+        }
+      });
+      var typedName, segment;
+      if (prefixMatch) {
+        typedName = prefixMatch.name;
+        /* Strip the matched name from the line start, allowing any
+         * punctuation between its words ("Push-up", "90/90 ...") and
+         * trailing name words the athlete didn't type
+         * ("Easy run" for Easy run (conversational)). */
+        var nameTokens = normaliseExerciseName(prefixMatch.name).split(" ");
+        segment = line;
+        for (var take = nameTokens.length; take >= 1; take--) {
+          var nameRe = new RegExp("^" + nameTokens.slice(0, take)
+            .map(function (t) { return t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); })
+            .join("[^a-z0-9]+") + "(?![a-z0-9])", "i");
+          var nameHit = line.match(nameRe);
+          if (nameHit) { segment = line.slice(nameHit[0].length); break; }
+        }
+        segment = segment.replace(/^\s*[-:]\s*/, " ").replace(/^['’]s\s+/i, " ");
+        /* "lat pulldown wide grip 40,45,50": descriptors before the
+         * numbers belong to the name, not the sets. */
+        var desc = segment.match(/^\s*([a-zA-Z][a-zA-Z\s-]*?)(?=\d)/);
+        if (desc && !/^\s*(sets?|reps?|failure|hold)\b/i.test(desc[1])) {
+          segment = segment.slice(desc[0].length);
+        }
+      } else {
+        var split = line.match(/^([A-Za-z][A-Za-z0-9'’\-/ ]*?)(?:\s*[-:]\s*|\s+)(?=\d|empty\b|bodyweight\b|bw\b)/i);
+        if (!split) {
+          errors.push({ line: line, reason: "no sets found — try “Squat 60x8x3”" });
+          return;
+        }
+        typedName = split[1].trim();
+        segment = line.slice(split[0].length);
+      }
+      var matched = prefixMatch || matchExerciseName(typedName, customExercises);
+      var info = {
+        name: matched ? matched.name : titleCaseName(typedName),
+        category: matched ? matched.category : "strength",
+        matched: !!matched
+      };
+      var sets = parseQuickSets(segment, info);
+      if (!sets || !sets.length) {
+        errors.push({ line: line, reason: "couldn't read the sets — try “10x15, 15x12” or “60x8x3”" });
+        return;
+      }
+      if (sets.length > 10) {
+        errors.push({ line: line, reason: "more than 10 sets — split it into two lines" });
+        return;
+      }
+      sets = sets.map(sanitiseSet)
+        .filter(function (s) { return Object.keys(s).length > 0; });
+      if (!sets.length) {
+        errors.push({ line: line, reason: "sets were empty" });
+        return;
+      }
+      /* A run-shaped line for an unknown exercise is a custom run. */
+      if (!matched && sets[0].distance_km != null) info.category = "run";
+      entries.push({
+        name: info.name,
+        category: info.category,
+        custom: !matched,
+        sets: sets,
+        line: line
+      });
+    });
+    return { entries: entries, errors: errors };
   }
 
   /* ---------------- state ---------------- */
@@ -2044,15 +2401,33 @@
 
   /* ---------- log form ---------- */
 
-  function setRowHtml(set, index, isRun) {
+  var setEditorUid = 0;
+
+  /*
+   * One set = one compact chip ("15 × 10kg", "30min · 4.6km").
+   * Tapping the chip expands the full field editor inline; tapping
+   * another chip (or the same one) collapses it. A nine-exercise
+   * gym day stays about two screens instead of twenty-seven rows
+   * of fields. Values live in the editor inputs either way, so
+   * collect/save/totals read them exactly as before.
+   */
+  function setRowHtml(set, index, isRun, expanded) {
     set = set || {};
+    var editorId = "set-editor-" + (++setEditorUid);
+    var chip = '<button type="button" class="set-chip" aria-expanded="' +
+      (expanded ? "true" : "false") + '" aria-controls="' + editorId +
+      '" aria-label="Edit set ' + (index + 1) + '">' +
+      '<span class="set-chip-num">' + (index + 1) + "</span>" +
+      '<span class="set-chip-label">' +
+      escapeHtml(setChipLabel(set, isRun)) + "</span></button>";
+    var editor;
     if (isRun) {
       /* Prefill minutes from a legacy/template duration_sec if needed. */
       var minutes = set.duration_min != null ? set.duration_min
         : (set.duration_sec != null ? round1(set.duration_sec / 60) : "");
       var pace = formatPace(minutes, set.distance_km);
-      return '<div class="set-row set-row-run">' +
-        '<span class="set-label">' + (index + 1) + "</span>" +
+      editor = '<div class="set-editor set-editor-run" id="' + editorId + '"' +
+        (expanded ? "" : " hidden") + ">" +
         '<label>Minutes<input type="number" data-field="duration_min" min="0" max="1440" step="1" inputmode="decimal" placeholder="e.g. 32" value="' +
           minutes + '"></label>' +
         '<label>Kilometres<input type="number" data-field="distance_km" min="0" max="300" step="0.01" inputmode="decimal" placeholder="e.g. 4.6" value="' +
@@ -2060,19 +2435,26 @@
         '<span class="set-pace" aria-label="Pace">' + (pace || "— /km") + "</span>" +
         '<button type="button" class="btn btn-danger btn-small remove-set" aria-label="Remove set">✕</button>' +
         "</div>";
+    } else {
+      var seconds = set.duration_sec != null ? set.duration_sec
+        : (set.duration_min != null ? Math.round(set.duration_min * 60) : "");
+      editor = '<div class="set-editor" id="' + editorId + '"' +
+        (expanded ? "" : " hidden") + ">" +
+        '<label>Reps<input type="number" data-field="reps" min="0" max="1000" step="1" inputmode="numeric" value="' +
+          (set.reps != null ? set.reps : "") + '"></label>' +
+        '<label>Weight (kg)<input type="number" data-field="weight_kg" min="0" max="500" step="0.5" inputmode="decimal" value="' +
+          (set.weight_kg != null ? set.weight_kg : "") + '"></label>' +
+        '<label>Seconds<input type="number" data-field="duration_sec" min="0" max="86400" step="1" inputmode="numeric" value="' +
+          seconds + '"></label>' +
+        '<label class="set-flag"><input type="checkbox" data-flag="failure"' +
+          (set.failure ? " checked" : "") + "> To failure</label>" +
+        '<label class="set-flag"><input type="checkbox" data-flag="each_side"' +
+          (set.each_side ? " checked" : "") + "> Weight each side</label>" +
+        '<button type="button" class="btn btn-danger btn-small remove-set" aria-label="Remove set">✕</button>' +
+        "</div>";
     }
-    var seconds = set.duration_sec != null ? set.duration_sec
-      : (set.duration_min != null ? Math.round(set.duration_min * 60) : "");
-    return '<div class="set-row">' +
-      '<span class="set-label">' + (index + 1) + "</span>" +
-      '<label>Reps<input type="number" data-field="reps" min="0" max="1000" step="1" inputmode="numeric" value="' +
-        (set.reps != null ? set.reps : "") + '"></label>' +
-      '<label>Weight (kg)<input type="number" data-field="weight_kg" min="0" max="500" step="0.5" inputmode="decimal" value="' +
-        (set.weight_kg != null ? set.weight_kg : "") + '"></label>' +
-      '<label>Seconds<input type="number" data-field="duration_sec" min="0" max="86400" step="1" inputmode="numeric" value="' +
-        seconds + '"></label>' +
-      '<button type="button" class="btn btn-danger btn-small remove-set" aria-label="Remove set">✕</button>' +
-      "</div>";
+    return '<div class="set-row' + (isRun ? " set-row-run" : "") + '">' +
+      chip + editor + "</div>";
   }
 
   function blockIsRun(block) {
@@ -2090,6 +2472,9 @@
         if (input.value !== "") {
           set[input.getAttribute("data-field")] = Number(input.value);
         }
+      });
+      row.querySelectorAll("input[data-flag]").forEach(function (input) {
+        if (input.checked) set[input.getAttribute("data-flag")] = true;
       });
       sets.push(set);
     });
@@ -2156,7 +2541,10 @@
   function renumberSets(block) {
     var rows = block.querySelectorAll(".set-row");
     rows.forEach(function (row, i) {
-      row.querySelector(".set-label").textContent = i + 1;
+      var num = row.querySelector(".set-chip-num");
+      if (num) num.textContent = i + 1;
+      var chip = row.querySelector(".set-chip");
+      if (chip) chip.setAttribute("aria-label", "Edit set " + (i + 1));
     });
   }
 
@@ -2228,7 +2616,7 @@
       var setsEl = block.querySelector(".sets");
       if (setsEl.children.length >= MAX_SETS) return;
       var wrapper = document.createElement("div");
-      wrapper.innerHTML = setRowHtml({}, setsEl.children.length, blockIsRun(block));
+      wrapper.innerHTML = setRowHtml({}, setsEl.children.length, blockIsRun(block), true);
       var row = wrapper.firstChild;
       setsEl.appendChild(row);
       wireSetRow(block, row);
@@ -2268,25 +2656,63 @@
     syncSetsCount(block);
   }
 
+  /* Refresh a chip's label from its editor values. */
+  function updateSetChip(block, row) {
+    var label = row.querySelector(".set-chip-label");
+    if (!label) return;
+    var set = {};
+    row.querySelectorAll("input[data-field]").forEach(function (input) {
+      if (input.value !== "") {
+        set[input.getAttribute("data-field")] = Number(input.value);
+      }
+    });
+    row.querySelectorAll("input[data-flag]").forEach(function (input) {
+      if (input.checked) set[input.getAttribute("data-flag")] = true;
+    });
+    label.textContent = setChipLabel(set, blockIsRun(block));
+  }
+
   function wireSetRow(block, row) {
+    var chip = row.querySelector(".set-chip");
+    var editor = row.querySelector(".set-editor");
+    if (chip && editor) {
+      chip.addEventListener("click", function () {
+        var willOpen = editor.hidden;
+        /* One editor open at a time across the whole log form. */
+        document.querySelectorAll("#log-exercises .set-editor")
+          .forEach(function (other) { other.hidden = true; });
+        document.querySelectorAll("#log-exercises .set-chip")
+          .forEach(function (other) {
+            other.setAttribute("aria-expanded", "false");
+          });
+        editor.hidden = !willOpen;
+        chip.setAttribute("aria-expanded", willOpen ? "true" : "false");
+        if (willOpen) {
+          var first = editor.querySelector("input[data-field]");
+          if (first) first.focus({ preventScroll: true });
+        }
+      });
+    }
     row.querySelector(".remove-set").addEventListener("click", function () {
       if (block.querySelectorAll(".set-row").length > 1) row.remove();
       renumberSets(block);
       syncSetsCount(block);
       refreshAutoTotals();
     });
-    row.querySelectorAll("input[data-field]").forEach(function (input) {
-      input.addEventListener("input", function () {
-        var paceEl = row.querySelector(".set-pace");
-        if (paceEl) {
-          var min = row.querySelector('input[data-field="duration_min"]');
-          var km = row.querySelector('input[data-field="distance_km"]');
-          paceEl.textContent =
-            formatPace(min && min.value, km && km.value) || "— /km";
-        }
-        refreshAutoTotals();
+    row.querySelectorAll("input[data-field], input[data-flag]")
+      .forEach(function (input) {
+        input.addEventListener("input", function () {
+          var paceEl = row.querySelector(".set-pace");
+          if (paceEl) {
+            var min = row.querySelector('input[data-field="duration_min"]');
+            var km = row.querySelector('input[data-field="distance_km"]');
+            paceEl.textContent =
+              formatPace(min && min.value, km && km.value) || "— /km";
+          }
+          updateSetChip(block, row);
+          refreshAutoTotals();
+        });
       });
-    });
   }
 
   function addExerciseBlock(exercise) {
@@ -2313,6 +2739,10 @@
     var felt = document.querySelector('input[name="felt"][value="just_right"]');
     if (felt) felt.checked = true;
     $("log-exercises").innerHTML = "";
+    if ($("quick-entry")) {
+      $("quick-entry").value = "";
+      renderQuickPreview();
+    }
     if (session && session.exercises.length) {
       session.exercises.forEach(function (ex) {
         /* Prefill the run's kilometres from the session estimate when
@@ -2333,6 +2763,146 @@
     } else {
       addExerciseBlock(null);
     }
+  }
+
+  /* ---------- Quick Entry + Repeat last workout ---------- */
+
+  /* Quick Entry names with no library match become custom exercises
+   * (typed name kept), so they appear in every dropdown from then on. */
+  function ensureCustomExercise(name, category) {
+    if (exerciseByName(state, name)) return false;
+    state.custom_exercises.push({ name: name, category: category, cue: "" });
+    return true;
+  }
+
+  function refreshExerciseSelects() {
+    document.querySelectorAll(".exercise-select").forEach(function (select) {
+      var current = select.value;
+      select.innerHTML = exerciseOptionsHtml(current);
+      select.value = current;
+    });
+  }
+
+  function quickPreviewHtml(result) {
+    if (!result.entries.length && !result.errors.length) return "";
+    var items = result.entries.map(function (entry) {
+      return "<li><strong>" + escapeHtml(entry.name) + "</strong>" +
+        (entry.custom ? ' <span class="muted">(new custom exercise)</span>' : "") +
+        ": " + entry.sets.map(function (set) {
+          return escapeHtml(setChipLabel(set, entry.category === "run"));
+        }).join(", ") + "</li>";
+    }).concat(result.errors.map(function (error) {
+      return '<li class="quick-error">⚠ ' + escapeHtml(error.line) +
+        " — " + escapeHtml(error.reason) + "</li>";
+    })).join("");
+    return "<ul>" + items + "</ul>";
+  }
+
+  function renderQuickPreview() {
+    var box = $("quick-entry");
+    if (!box) return null;
+    var result = parseQuickEntry(box.value, state.custom_exercises);
+    $("quick-preview").innerHTML = quickPreviewHtml(result);
+    $("quick-add").disabled = !result.entries.length;
+    return result;
+  }
+
+  function addQuickEntry() {
+    var result = renderQuickPreview();
+    if (!result || !result.entries.length) return;
+    var createdCustom = false;
+    result.entries.forEach(function (entry) {
+      if (entry.custom) {
+        createdCustom = ensureCustomExercise(entry.name, entry.category) ||
+          createdCustom;
+      }
+    });
+    if (createdCustom) {
+      saveState();
+      refreshExerciseSelects();
+    }
+    /* Replace the untouched blank default block instead of leaving
+     * an empty Easy run above the real workout. */
+    var blocks = document.querySelectorAll("#log-exercises .log-exercise");
+    if (blocks.length === 1) {
+      var onlySets = readBlockSets(blocks[0]).map(sanitiseSet)
+        .filter(function (set) { return Object.keys(set).length > 0; });
+      if (!onlySets.length && !$("log-title").value.trim()) {
+        blocks[0].remove();
+        $("log-category").innerHTML =
+          categoryOptionsHtml(result.entries[0].category);
+      }
+    }
+    result.entries.forEach(function (entry) {
+      addExerciseBlock({ name: entry.name, sets: entry.sets });
+    });
+    /* Parsed lines leave the box; unparsed lines stay for fixing. */
+    $("quick-entry").value = result.errors.map(function (e) {
+      return e.line;
+    }).join("\n");
+    renderQuickPreview();
+    refreshAutoTotals();
+    toast("Added " + result.entries.length +
+      (result.entries.length === 1 ? " exercise" : " exercises") +
+      " — tap a set chip to adjust, then save.");
+  }
+
+  function lastWorkout() {
+    var best = null;
+    (state.workouts || []).forEach(function (w) {
+      if (!best || w.date >= best.date) best = w;
+    });
+    return best;
+  }
+
+  function updateRepeatButton() {
+    var btn = $("repeat-last");
+    if (!btn) return;
+    var last = lastWorkout();
+    btn.disabled = !last;
+    btn.textContent = last
+      ? "Repeat last workout (" + last.title + ")"
+      : "Repeat last workout";
+  }
+
+  /* Clone the most recent workout into the form for today: same
+   * exercises and sets, editable chips, fresh date. Overall
+   * duration/distance stay blank so run entries derive them. */
+  function repeatLastWorkout() {
+    var last = lastWorkout();
+    if (!last) return;
+    pendingLogSessionKey = null;
+    var createdCustom = false;
+    (last.exercises || []).forEach(function (ex) {
+      createdCustom = ensureCustomExercise(
+        ex.exercise_name, ex.category || "strength") || createdCustom;
+    });
+    if (createdCustom) saveState();
+    $("log-date").value = todayIso;
+    $("log-title").value = last.title || "";
+    $("log-category").innerHTML = categoryOptionsHtml(last.category || "strength");
+    $("log-duration").value = "";
+    $("log-distance").value = "";
+    $("log-duration").setAttribute("data-auto", "1");
+    $("log-distance").setAttribute("data-auto", "1");
+    $("log-soreness").value = "0";
+    var felt = document.querySelector('input[name="felt"][value="just_right"]');
+    if (felt) felt.checked = true;
+    $("log-exercises").innerHTML = "";
+    if (last.exercises && last.exercises.length) {
+      last.exercises.forEach(function (ex) {
+        addExerciseBlock({
+          name: ex.exercise_name,
+          sets: (ex.sets || []).map(function (set) {
+            return Object.assign({}, set);
+          })
+        });
+      });
+    } else {
+      addExerciseBlock(null);
+    }
+    refreshAutoTotals();
+    toast("Cloned “" + last.title + "” — edit what changed, then save.");
   }
 
   function gatherLogForm() {
@@ -2382,17 +2952,56 @@
       return runParts.join(" · ");
     }
     var parts = [];
-    if (set.reps != null) parts.push(set.reps + " reps");
-    if (set.weight_kg != null) parts.push(set.weight_kg + " kg");
-    if (set.duration_sec != null) {
-      parts.push(set.duration_sec >= 120
-        ? Math.round(set.duration_sec / 60) + " min"
-        : set.duration_sec + "s");
+    if (set.failure) {
+      /* "7.5 kg × F" — taken to failure, reps unknown. */
+      if (set.weight_kg != null) parts.push(set.weight_kg + " kg");
+      if (set.reps != null) parts.push(set.reps + " reps");
+      parts.push("F");
+    } else {
+      if (set.reps != null) parts.push(set.reps + " reps");
+      if (set.weight_kg != null) parts.push(set.weight_kg + " kg");
+      if (set.duration_sec != null) {
+        parts.push(set.duration_sec >= 120
+          ? Math.round(set.duration_sec / 60) + " min"
+          : set.duration_sec + "s");
+      } else if (set.hold) {
+        parts.push("hold");
+      }
     }
-    return parts.join(" × ") || "—";
+    var summary = parts.join(" × ") || "—";
+    if (set.each_side && set.weight_kg != null) summary += " each side";
+    return summary;
+  }
+
+  /* Compact chip label for one set in the Log form:
+   * "15 × 10kg" · "7.5kg × F" · "30min · 4.6km" · "40s" · "10kg".
+   * Empty sets invite a tap. */
+  function setChipLabel(set, isRun) {
+    set = set || {};
+    if (isRun) {
+      var runParts = [];
+      var minutes = set.duration_min != null ? set.duration_min
+        : (set.duration_sec != null ? round1(set.duration_sec / 60) : null);
+      if (minutes != null) runParts.push(minutes + "min");
+      if (set.distance_km != null) runParts.push(set.distance_km + "km");
+      return runParts.length ? runParts.join(" · ") : "Tap to add run";
+    }
+    if (set.failure) {
+      return (set.weight_kg != null ? set.weight_kg + "kg × F" : "To failure") +
+        (set.each_side ? " /side" : "");
+    }
+    var parts = [];
+    if (set.reps != null) parts.push(String(set.reps));
+    if (set.weight_kg != null) {
+      parts.push(set.weight_kg + "kg" + (set.each_side ? "/side" : ""));
+    }
+    if (set.duration_sec != null) parts.push(set.duration_sec + "s");
+    else if (set.hold) parts.push("hold");
+    return parts.length ? parts.join(" × ") : "Tap to add set";
   }
 
   function renderHistory() {
+    updateRepeatButton();
     var breakdown = xpBreakdown(state);
     var sorted = state.workouts.map(function (w, index) {
       return { workout: w, award: breakdown.awards[index] };
@@ -2788,6 +3397,10 @@
     $("add-exercise").addEventListener("click", function () {
       addExerciseBlock(null);
     });
+    $("quick-entry").addEventListener("input", renderQuickPreview);
+    $("quick-add").addEventListener("click", addQuickEntry);
+    $("repeat-last").addEventListener("click", repeatLastWorkout);
+    updateRepeatButton();
 
     /* Hand-editing an overall total stops it auto-following run entries. */
     ["log-duration", "log-distance"].forEach(function (id) {
@@ -3030,7 +3643,11 @@
     clampSetCount: clampSetCount,
     setsForCount: setsForCount,
     MAX_SETS: MAX_SETS,
-    exerciseBlockHtml: exerciseBlockHtml
+    exerciseBlockHtml: exerciseBlockHtml,
+    parseQuickEntry: parseQuickEntry,
+    parseQuickSets: parseQuickSets,
+    matchExerciseName: matchExerciseName,
+    setChipLabel: setChipLabel
   };
 
   global.IronPulse = api;

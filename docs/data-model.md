@@ -55,7 +55,7 @@ The set-by-set detail inside a workout.
 | `workout_id` | Parent workout. |
 | `exercise_name` | From the library or a custom exercise. |
 | `category` | Category of the exercise. |
-| `sets` | Ordered list of sets. Each set is reps × weight in kg (`reps`, `weight_kg`), a duration in seconds for holds/short reps (`duration_sec`), or — for continuous runs — minutes + kilometres (`duration_min`, `distance_km`), from which pace (min/km) is derived for display. Example: incline bench press — 12 × 10 kg, 13 × 7.5 kg; long slow run — 32 min, 4.6 km (6:57/km). |
+| `sets` | Ordered list of sets. Each set is reps × weight in kg (`reps`, `weight_kg`), a duration in seconds for holds/short reps (`duration_sec`), or — for continuous runs — minutes + kilometres (`duration_min`, `distance_km`), from which pace (min/km) is derived for display. Example: incline bench press — 12 × 10 kg, 13 × 7.5 kg; long slow run — 32 min, 4.6 km (6:57/km). Optional boolean flags: `failure` (taken to failure, reps may be unknown — history shows "7.5 kg × F"), `each_side` (weight is per side), `hold` (isometric hold, duration may be unknown). Only a literal `true` survives sanitising. All inside `workouts`, so no Firestore rules change. |
 
 ## Custom exercise
 
