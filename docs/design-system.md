@@ -312,8 +312,10 @@ detail; the coach tip is one line. Stats detail cards (Benchmarks,
 Personal records, Training mix) collapse behind headline summaries;
 Rewards folds the breakdown into "How XP works · N XP gained".
 Copy is halved throughout — Quick Entry shows two example lines,
-with full format help behind a 44px `?` button (same pattern reopens
-"How IronPulse works" on Today). New athletes with no logs see a
+with full format help behind a `?` button — 30px visible circle
+beside its heading, 44px hit area (same pattern reopens
+"How IronPulse works" beside "Your next session" on Today, with the
+rings pulled up tight under the title/whisper). New athletes with no logs see a
 one-time 3-step first-run card after profile onboarding ("Got it"
 stores device-local `ironpulse.firstRunSeen`, never synced; athletes
 with workouts on record never see it). Safety copy (stop-if-it-hurts,
