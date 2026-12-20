@@ -2096,6 +2096,30 @@
     return sets.length ? sets : [{}];
   }
 
+  var MAX_SETS = 10;
+
+  /* Sets-count input: clamp typed/stepped counts to 1..10. */
+  function clampSetCount(value) {
+    var n = Math.round(Number(value));
+    if (!isFinite(n)) return 1;
+    return Math.min(MAX_SETS, Math.max(1, n));
+  }
+
+  /*
+   * Resize a sets array to the requested count. Growing clones the
+   * last set's values (enter 15 reps x 10 kg once, set Sets = 3, get
+   * three identical rows to tweak individually); shrinking drops rows
+   * from the end and preserves the rest exactly.
+   */
+  function setsForCount(sets, target) {
+    var count = clampSetCount(target);
+    var out = (sets && sets.length ? sets : [{}]).slice(0, count)
+      .map(function (set) { return Object.assign({}, set); });
+    var last = out[out.length - 1] || {};
+    while (out.length < count) out.push(Object.assign({}, last));
+    return out;
+  }
+
   function exerciseBlockHtml(exercise) {
     exercise = exercise || {};
     /* A blank block (first paint, Add exercise, reset after save) has no
@@ -2113,6 +2137,15 @@
       '<select class="exercise-select">' + exerciseOptionsHtml(known.name) + "</select></label>" +
       '<button type="button" class="btn btn-danger btn-small remove-exercise" aria-label="Remove exercise">✕</button></div>' +
       '<p class="muted exercise-cue-text">' + escapeHtml(known && known.cue ? known.cue : "") + "</p>" +
+      '<div class="sets-count"><span class="sets-count-label" aria-hidden="true">Sets</span>' +
+      '<div class="sets-stepper">' +
+      '<button type="button" class="sets-dec" aria-label="One fewer set">−</button>' +
+      '<input type="number" class="sets-count-input" min="1" max="' + MAX_SETS +
+        '" step="1" inputmode="numeric" aria-label="Number of sets" value="' +
+        sets.length + '">' +
+      '<button type="button" class="sets-inc" aria-label="One more set">+</button>' +
+      "</div>" +
+      '<span class="muted sets-count-hint">new sets copy the last row</span></div>' +
       '<div class="sets">' + sets.map(function (set, i) {
         return setRowHtml(set, i, isRun);
       }).join("") + "</div>" +
@@ -2125,6 +2158,34 @@
     rows.forEach(function (row, i) {
       row.querySelector(".set-label").textContent = i + 1;
     });
+  }
+
+  /* Keep the Sets input and stepper buttons in step with the rows. */
+  function syncSetsCount(block) {
+    var count = block.querySelectorAll(".set-row").length;
+    var input = block.querySelector(".sets-count-input");
+    if (input) input.value = count;
+    var dec = block.querySelector(".sets-dec");
+    var inc = block.querySelector(".sets-inc");
+    if (dec) dec.disabled = count <= 1;
+    if (inc) inc.disabled = count >= MAX_SETS;
+    var add = block.querySelector(".add-set");
+    if (add) add.disabled = count >= MAX_SETS;
+  }
+
+  /* Apply a Sets count: clone last row when growing, trim the end
+   * when shrinking, then refresh run totals (minutes/km multiply). */
+  function setBlockSetCount(block, target) {
+    var sets = setsForCount(readBlockSets(block), target);
+    var isRun = blockIsRun(block);
+    block.querySelector(".sets").innerHTML = sets.map(function (set, i) {
+      return setRowHtml(set, i, isRun);
+    }).join("");
+    block.querySelectorAll(".set-row").forEach(function (row) {
+      wireSetRow(block, row);
+    });
+    syncSetsCount(block);
+    refreshAutoTotals();
   }
 
   /*
@@ -2165,13 +2226,25 @@
     });
     block.querySelector(".add-set").addEventListener("click", function () {
       var setsEl = block.querySelector(".sets");
+      if (setsEl.children.length >= MAX_SETS) return;
       var wrapper = document.createElement("div");
       wrapper.innerHTML = setRowHtml({}, setsEl.children.length, blockIsRun(block));
       var row = wrapper.firstChild;
       setsEl.appendChild(row);
       wireSetRow(block, row);
       renumberSets(block);
+      syncSetsCount(block);
     });
+    block.querySelector(".sets-inc").addEventListener("click", function () {
+      setBlockSetCount(block, block.querySelectorAll(".set-row").length + 1);
+    });
+    block.querySelector(".sets-dec").addEventListener("click", function () {
+      setBlockSetCount(block, block.querySelectorAll(".set-row").length - 1);
+    });
+    block.querySelector(".sets-count-input")
+      .addEventListener("change", function (event) {
+        setBlockSetCount(block, event.target.value);
+      });
     block.querySelector(".exercise-select").addEventListener("change", function (event) {
       var known = exerciseByName(state, event.target.value);
       block.querySelector(".exercise-cue-text").textContent =
@@ -2192,12 +2265,14 @@
     block.querySelectorAll(".set-row").forEach(function (row) {
       wireSetRow(block, row);
     });
+    syncSetsCount(block);
   }
 
   function wireSetRow(block, row) {
     row.querySelector(".remove-set").addEventListener("click", function () {
       if (block.querySelectorAll(".set-row").length > 1) row.remove();
       renumberSets(block);
+      syncSetsCount(block);
       refreshAutoTotals();
     });
     row.querySelectorAll("input[data-field]").forEach(function (input) {
@@ -2952,6 +3027,9 @@
     deriveWorkoutTotals: deriveWorkoutTotals,
     formatPace: formatPace,
     setSummary: setSummary,
+    clampSetCount: clampSetCount,
+    setsForCount: setsForCount,
+    MAX_SETS: MAX_SETS,
     exerciseBlockHtml: exerciseBlockHtml
   };
 

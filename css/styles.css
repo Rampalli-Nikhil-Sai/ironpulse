@@ -564,6 +564,30 @@ h3[tabindex="-1"]:focus {
 }
 .log-exercise-head { display: flex; gap: 10px; align-items: flex-start; }
 .log-exercise-head label { flex: 1 1 auto; min-width: 0; margin-bottom: 4px; }
+/* Sets count: type or step 1-10; growing clones the last row's values. */
+.sets-count {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  margin: 4px 0 2px; min-width: 0;
+}
+.sets-count-label {
+  font-size: 0.74rem; font-weight: 800; color: var(--ink-soft);
+  text-transform: uppercase; letter-spacing: 0.08em;
+}
+.sets-stepper { display: inline-flex; align-items: stretch; gap: 6px; }
+.sets-stepper button {
+  width: 44px; min-width: 44px; min-height: 44px; padding: 0;
+  border: 1.5px solid var(--line-strong); border-radius: var(--radius-input);
+  background: var(--chip-bg); color: var(--chip-fg);
+  font: inherit; font-size: 1.15rem; font-weight: 850; cursor: pointer;
+}
+.sets-stepper button:disabled { opacity: 0.45; cursor: default; }
+.sets-count-input {
+  width: 64px; flex: 0 0 auto; margin-top: 0; padding: 8px 6px;
+  min-height: 44px; text-align: center; font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+.sets-count-hint { font-size: 0.82rem; }
+.add-set:disabled { opacity: 0.45; cursor: default; }
 .set-row {
   display: grid;
   grid-template-columns: 34px repeat(3, minmax(0, 1fr)) auto;
