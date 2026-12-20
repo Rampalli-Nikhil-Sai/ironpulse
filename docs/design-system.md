@@ -332,3 +332,19 @@ Colour psychology and motion:
 - https://coloracci.ai/blog/sports-fitness-color-psychology-gym-motivation-energy-design
 - https://github.com/eneryleen/ai-web-design-codex/blob/HEAD/07-aesthetics-and-trends/micro-interactions-and-motion.md
 - https://github.com/cgallic/design-os/blob/HEAD/design_os/canon/motion-design.md
+
+
+## Today dashboard (Phase 1, 2026-12-20)
+
+NoiseFit lesson adapted in the classic theme: three SVG rings
+(Readiness green, Effort pulse orange, Progress navy) with large
+tabular numerals, small labels, and a verdict word; tapping a ring
+explains its formula. Below: a circular athlete strip (streak, week
+km, level, BMI, next test) and a one-sentence insight card with an
+expandable why. Sync status is a whisper under the Today title —
+"Synced · just now" fades after a few seconds; offline, error, and
+verify-email states persist and tap through to the compact account
+card. Ring formulas: Readiness base 82 adjusted by felt, soreness,
+gap, and benchmark trend (new athletes 75, "Fresh start"); Effort =
+60% of 4 weekly sessions + 40% of weekly-km target (profile, else
+10 km); Progress = XP percent through the current level.

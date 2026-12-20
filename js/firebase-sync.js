@@ -27,7 +27,7 @@
  * With no config (the default), nothing here touches the network and the
  * Account card simply explains that cloud sync is not set up yet.
  */
-import { firebaseConfig } from "./firebase-config.js?v=41";
+import { firebaseConfig } from "./firebase-config.js?v=42";
 
 const SDK_VERSION = "12.18.0";
 const CDN = "https://www.gstatic.com/firebasejs/" + SDK_VERSION + "/";
@@ -178,6 +178,49 @@ export function friendlyAuthError(err) {
     (code ? " (" + code + ")" : "");
 }
 
+
+/* Sync whisper: one small line under the Today title. Success is
+ * transient ("Synced · just now", fades after a few seconds);
+ * anything needing attention stays put and taps through to the
+ * account card. Pure so the states are unit-testable. */
+export function syncWhisper(input) {
+  const opts = input || {};
+  if (!opts.configReady) {
+    return { kind: "local", text: "Local only · tap for account",
+      persistent: true };
+  }
+  if (!opts.signedIn) {
+    return { kind: "local", text: "Local only · tap to sign in",
+      persistent: true };
+  }
+  if (!opts.canSync) {
+    return { kind: "unverified", text: "Verify email to sync",
+      persistent: true };
+  }
+  if (opts.kind === "offline") {
+    return { kind: "offline", text: "Offline · will sync later",
+      persistent: true };
+  }
+  if (opts.kind === "error") {
+    return { kind: "error", text: "Sync failed · tap for account",
+      persistent: true };
+  }
+  if (opts.kind === "syncing") {
+    return { kind: "syncing", text: "Syncing…", persistent: true };
+  }
+  if (opts.kind === "synced") {
+    const at = opts.lastSyncedAt ? new Date(opts.lastSyncedAt) : null;
+    const now = opts.now ? new Date(opts.now) : new Date();
+    const fresh = at && now - at < 60000;
+    return { kind: "synced", persistent: false,
+      text: "Synced · " + (fresh || !at ? "just now"
+        : at.toLocaleTimeString("en-GB",
+            { hour: "2-digit", minute: "2-digit" })) };
+  }
+  return { kind: "local", text: "Local only · tap for account",
+    persistent: true };
+}
+
 /* ---------------- browser integration ---------------- */
 
 const inBrowser = typeof document !== "undefined";
@@ -201,6 +244,8 @@ let gateMode = null;           // last applied decideWelcomeGate result
 let welcomeMode = defaultWelcomeMode(signedOutGateFlag());
 let gateTimer = null;
 let initInFlight = false;
+let whisperTimer = null;
+let whisperShownKey = "";
 let authListenerAttached = false;
 
 function deviceId() {
@@ -264,14 +309,50 @@ function restoreAuthFields(prefix, saved) {
   if (password && saved.password) password.value = saved.password;
 }
 
+
+function updateWhisper() {
+  const el = document.getElementById("account-status-line");
+  if (!el) return;
+  const w = syncWhisper({
+    configReady: configReady(),
+    signedIn: !!currentUser,
+    canSync: !!(currentUser && verificationGate(currentUser).canSync),
+    kind: status.kind,
+    lastSyncedAt: lastSyncedAt,
+    now: new Date()
+  });
+  el.textContent = w.text;
+  el.setAttribute("data-kind", w.kind);
+  const key = w.kind + "|" + w.text + "|" +
+    (lastSyncedAt ? lastSyncedAt.getTime() : "");
+  if (w.persistent) {
+    clearTimeout(whisperTimer);
+    el.classList.remove("whisper-faded");
+    whisperShownKey = key;
+    return;
+  }
+  /* Transient success: show for a few seconds, then fade. The same
+   * sync event re-rendering must not restart the clock. */
+  if (key === whisperShownKey && el.classList.contains("whisper-faded")) {
+    return;
+  }
+  if (key !== whisperShownKey) {
+    whisperShownKey = key;
+    el.classList.remove("whisper-faded");
+    clearTimeout(whisperTimer);
+    whisperTimer = setTimeout(() => {
+      el.classList.add("whisper-faded");
+    }, 4000);
+  }
+}
+
 function renderAccount() {
   if (!inBrowser) return;
   /* While the welcome gate is up, sign-in errors belong on the welcome
    * screen, never in the (hidden) account card on Today. */
   if (gateMode && gateMode !== "inside") return;
   const savedAuth = captureAuthFields("auth");
-  const header = document.getElementById("account-status-line");
-  if (header) header.textContent = "☁ " + statusLine();
+  updateWhisper();
 
   const body = document.getElementById("account-body");
   if (!body) return;
@@ -1003,8 +1084,8 @@ async function initFirebase() {
         "reopen the app when you have a connection to sign in.</p>" +
         '<p class="sync-status">☁ Local only for now.</p>';
     }
-    const header = document.getElementById("account-status-line");
-    if (header) header.textContent = "☁ Local only — sync unavailable offline";
+    status = { kind: "error", text: "Sync unavailable offline" };
+    updateWhisper();
   } finally {
     initInFlight = false;
   }

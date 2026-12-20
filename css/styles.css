@@ -131,7 +131,7 @@ body {
 }
 
 /* Tabular numbers wherever an athlete reads a stat. */
-.bib-number span, .xp-label, .stat-tile strong, .prescription,
+.bib-number span, .xp-label, .ring-score, .athlete-chip-value, .stat-tile strong, .prescription,
 .set-pace, .bar-value, .badge-progress, .history-item, .weigh-item,
 .quest-head, .level-row, .xp-row, input[type="number"] {
   font-variant-numeric: tabular-nums;
@@ -265,6 +265,106 @@ main { max-width: 760px; margin: 0 auto; padding: 28px var(--page-pad) 12px; }
 .view:not(.hidden) > *:nth-child(3) { animation-delay: 80ms; }
 .view:not(.hidden) > *:nth-child(4) { animation-delay: 120ms; }
 .view:not(.hidden) > *:nth-child(n+5) { animation-delay: 160ms; }
+
+
+/* ---------- Today dashboard: rings, strip, insight, whisper ---------- */
+.today-title-wrap { min-width: 0; }
+.today-title-wrap .view-title { margin-bottom: 2px; }
+.sync-whisper {
+  display: block; min-height: 44px; margin: -8px 0 8px -6px;
+  padding: 8px 6px; border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: var(--text-caption); font-weight: 650;
+  color: var(--ink-soft); text-align: left;
+  transition: opacity 600ms var(--ease-out);
+}
+.sync-whisper.whisper-faded { opacity: 0; pointer-events: none; }
+.sync-whisper[data-kind="offline"], .sync-whisper[data-kind="error"],
+.sync-whisper[data-kind="unverified"] { color: var(--pulse-deep); }
+.today-dashboard { margin: 0 0 var(--space-card-gap); }
+.rings {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px; padding: 6px 0 2px;
+}
+.ring {
+  display: flex; flex-direction: column; align-items: center;
+  gap: 2px; min-width: 0; min-height: 44px; padding: 8px 2px;
+  border: 0; background: none; cursor: pointer; font: inherit;
+  color: var(--ink); -webkit-tap-highlight-color: transparent;
+}
+.ring:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-panel); }
+.ring-svg-wrap { position: relative; width: min(92px, 26vw); aspect-ratio: 1; }
+.ring-svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring-track { fill: none; stroke: var(--track); stroke-width: 8; }
+.ring-arc {
+  fill: none; stroke-width: 8; stroke-linecap: round;
+  transition: stroke-dasharray 600ms var(--ease-out);
+}
+.ring-readiness .ring-arc { stroke: var(--success); }
+.ring-effort .ring-arc { stroke: var(--pulse); }
+.ring-progress .ring-arc { stroke: var(--navy-2); }
+@media (prefers-color-scheme: dark) {
+  .ring-progress .ring-arc { stroke: #7aa5e8; }
+}
+.ring-score {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  font-size: clamp(1.35rem, 6vw, 1.75rem); font-weight: 900;
+  letter-spacing: -0.02em;
+}
+.ring-label {
+  font-size: var(--text-label); font-weight: 800;
+  text-transform: uppercase; letter-spacing: 0.1em;
+}
+.ring-verdict { font-size: var(--text-caption); color: var(--ink-soft); font-weight: 650; }
+.ring-readiness .ring-verdict { color: var(--success); }
+.ring-effort .ring-verdict { color: var(--pulse-deep); }
+.ring-detail {
+  background: var(--card-soft); border: 1px solid var(--line);
+  border-radius: var(--radius-panel); padding: 14px 18px;
+  margin: 10px 0 0; font-size: var(--text-body);
+}
+.ring-detail p { margin: 6px 0 0; color: var(--ink-soft); }
+.athlete-strip {
+  display: flex; gap: 10px; overflow-x: auto; padding: 18px 2px 6px;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.athlete-strip::-webkit-scrollbar { display: none; }
+.athlete-chip {
+  flex: 0 0 auto; width: 72px; height: 72px; border-radius: 50%;
+  background: var(--card); border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 0; text-align: center;
+}
+.athlete-chip-icon { font-size: 0.8rem; line-height: 1.1; }
+.athlete-chip-value { font-size: 1rem; font-weight: 900; line-height: 1.15; }
+.athlete-chip-label {
+  font-size: 0.62rem; font-weight: 800; text-transform: uppercase;
+  letter-spacing: 0.08em; color: var(--ink-soft);
+}
+.insight-card {
+  background: var(--card); border: 1px solid var(--line);
+  border-left: 4px solid var(--pulse);
+  border-radius: var(--radius-card); box-shadow: var(--shadow);
+  padding: 16px var(--card-pad) 8px; margin-top: 14px;
+}
+.insight-kicker {
+  margin: 0 0 6px; font-size: var(--text-label); font-weight: 850;
+  text-transform: uppercase; letter-spacing: 0.16em;
+  color: var(--pulse-deep);
+}
+.insight-sentence { margin: 0; font-size: 0.95rem; font-weight: 650; }
+.insight-card .disclosure { margin: 2px 0 4px; }
+.account-card { padding: 14px var(--card-pad); }
+.account-card h3 { font-size: var(--text-label); margin-bottom: 8px; color: var(--ink-soft); }
+.account-card p { margin-bottom: 8px; }
+@media (max-width: 380px) {
+  .rings { gap: 4px; }
+  .ring-label { letter-spacing: 0.04em; }
+  .athlete-chip { width: 66px; height: 66px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ring-arc, .sync-whisper { transition: none; }
+}
 
 /* ---------- Session card ---------- */
 .session-card { border-top: 4px solid var(--pulse); }

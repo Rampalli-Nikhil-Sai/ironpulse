@@ -2565,6 +2565,190 @@
       .sort(function (a, b) { return b.sessions - a.sessions; });
   }
 
+
+  /* ---------------- Today rings (Phase 1) ----------------
+   * Three headline scores answer "how am I?" at a glance; tapping a
+   * ring explains its formula. All derived from existing logs —
+   * nothing new is stored.
+   *  Readiness 0-100: base 82, adjusted by last felt/soreness, gap
+   *    since last workout, and latest benchmark trend.
+   *  Effort 0-100: this Mon-Sun week, 60% sessions vs target 4 +
+   *    40% distance vs weekly-km target (profile, else 10 km).
+   *  Progress 0-100: XP percent through the current level. */
+  function latestWorkout(state) {
+    var best = null;
+    ((state && state.workouts) || []).forEach(function (w, index) {
+      if (!w || !w.date) return;
+      if (!best || w.date > best.workout.date ||
+          (w.date === best.workout.date &&
+            workoutOrderKey(w, index) >
+              workoutOrderKey(best.workout, best.index))) {
+        best = { workout: w, index: index };
+      }
+    });
+    return best ? best.workout : null;
+  }
+
+  function readinessRing(state, todayIso) {
+    var last = latestWorkout(state);
+    if (!last) {
+      return { id: "readiness", label: "Readiness", score: 75,
+        verdict: "Fresh start",
+        detail: "No sessions logged yet, so readiness starts at a " +
+          "neutral 75. Log how sessions feel (easy / just right / " +
+          "hard) plus soreness and this score learns from you." };
+    }
+    var score = 82;
+    var parts = ["Base 82"];
+    var feltDelta = last.felt === "easy" ? 8 :
+      last.felt === "hard" ? -14 : 2;
+    score += feltDelta;
+    parts.push("last session felt " +
+      feltLabel(last.felt).toLowerCase() + " (" + signed(feltDelta) + ")");
+    var soreness = clamp(Math.round(Number(last.soreness || 0)), 0, 3);
+    var soreDelta = [4, 0, -14, -28][soreness];
+    score += soreDelta;
+    parts.push("soreness " +
+      ["none", "low", "moderate", "high"][soreness] +
+      " (" + signed(soreDelta) + ")");
+    var gap = Math.max(0, diffDays(last.date, todayIso));
+    var gapDelta = gap === 0 ? -6 : gap === 1 ? 0 :
+      gap === 2 ? 3 : gap === 3 ? 5 : -8;
+    score += gapDelta;
+    parts.push(gap === 0 ? "trained today (" + signed(gapDelta) + ")" :
+      gap + (gap === 1 ? " day" : " days") + " since last session (" +
+      signed(gapDelta) + ")");
+    var cmp = benchmarkComparison(state, addDays(todayIso, 1));
+    if (cmp && cmp.runPct != null) {
+      var benchDelta = cmp.runPct >= 3 ? 4 : cmp.runPct <= -5 ? -6 : 0;
+      if (benchDelta) {
+        score += benchDelta;
+        parts.push("benchmark run " + signed(cmp.runPct, "%") +
+          " (" + signed(benchDelta) + ")");
+      }
+    }
+    if (cmp && ((cmp.calfPct != null && cmp.calfPct <= -10) ||
+        (cmp.wallPct != null && cmp.wallPct <= -10))) {
+      score -= 3;
+      parts.push("strength benchmark dipped (-3)");
+    }
+    score = clamp(Math.round(score), 5, 98);
+    return { id: "readiness", label: "Readiness", score: score,
+      verdict: score >= 85 ? "Primed" : score >= 70 ? "Ready" :
+        score >= 55 ? "Steady" : score >= 40 ? "Ease in" : "Recover",
+      detail: parts.join(" · ") + ". Capped 5–98. Hard sessions and " +
+        "high soreness pull it down; rest days and improving " +
+        "benchmarks lift it." };
+  }
+
+  function effortRing(state, todayIso) {
+    var monday = mondayOf(todayIso);
+    var sunday = addDays(monday, 6);
+    var week = ((state && state.workouts) || []).filter(function (w) {
+      return w.date >= monday && w.date <= sunday && w.date <= todayIso;
+    });
+    var km = round1(week.reduce(function (sum, w) {
+      return sum + (Number(w.distance_km) || 0);
+    }, 0));
+    var profileKm = Number(state && state.profile &&
+      state.profile.current_weekly_km) || 0;
+    var kmTarget = profileKm > 0 ? profileKm : 10;
+    var sessionTarget = 4;
+    var score = Math.round(
+      60 * Math.min(week.length / sessionTarget, 1) +
+      40 * Math.min(km / kmTarget, 1));
+    return { id: "effort", label: "Effort", score: clamp(score, 0, 100),
+      verdict: score >= 100 ? "Target hit" : score >= 75 ? "Strong" :
+        score >= 40 ? "On track" : score > 0 ? "Building" : "Fresh week",
+      sessions: week.length, sessionTarget: sessionTarget,
+      km: km, kmTarget: kmTarget,
+      detail: "This week (Mon–Sun): " + week.length + " of " +
+        sessionTarget + " sessions (60% of the ring) and " + km +
+        " of " + kmTarget + " km (40%). " +
+        (profileKm > 0 ? "Distance target is your profile weekly km."
+          : "Set weekly km in your profile to personalise the " +
+            "distance target (10 km until then).") };
+  }
+
+  function progressRing(state) {
+    var level = levelForXp(totalXp(state));
+    return { id: "progress", label: "Progress", score: level.percent,
+      verdict: "Level " + level.level,
+      detail: xpGainedLabel(level) + ". The ring fills as you earn " +
+        "XP through Level " + level.level + " (" + level.title + "); " +
+        "suggested sessions earn full XP, extras earn 25%." };
+  }
+
+  function todayRings(state, todayIso) {
+    return [readinessRing(state, todayIso),
+      effortRing(state, todayIso), progressRing(state)];
+  }
+
+  function athleteStrip(state, todayIso) {
+    var week = weeklyDistance(state, todayIso, 1)[0] || { km: 0 };
+    var level = levelForXp(totalXp(state));
+    var metrics = ((state && state.body_metrics) || []).slice()
+      .sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    var latest = metrics[metrics.length - 1];
+    var bmi = latest
+      ? (latest.bmi != null ? latest.bmi
+        : computeBmi(latest.weight_kg,
+            state.profile && state.profile.height_cm))
+      : null;
+    var next = nextTestSession(state);
+    return [
+      { icon: "🔥", value: String(currentStreak(state, todayIso)),
+        label: "Streak" },
+      { icon: "◎", value: week.km + " km", label: "Week" },
+      { icon: "★", value: "L" + level.level, label: "Level" },
+      { icon: "◐", value: bmi != null ? String(bmi) : "—", label: "BMI" },
+      { icon: "✓", value: next ? "S" + next.sessionIndex : "—",
+        label: "Next test" }
+    ];
+  }
+
+  function todayInsight(state, todayIso, session, rings) {
+    var readiness = rings[0], effort = rings[1];
+    var cmp = benchmarkComparison(state, addDays(todayIso, 1));
+    var sentence, why;
+    if (!state.workouts.length) {
+      sentence = "Your first session is waiting — start easy and " +
+        "let IronPulse learn from how it feels.";
+      why = "Readiness starts neutral until you log felt effort " +
+        "and soreness. Session 1 never expires: complete it " +
+        "whenever you are ready.";
+    } else if (session && session.testDay) {
+      sentence = "Test Day is next — same benchmarks, same " +
+        "conditions, so improvement is measurable.";
+      why = "Controlled effort, stop if it hurts. Results tune " +
+        "your long run, tendon targets, and isometric holds.";
+    } else if (readiness.score < 40) {
+      sentence = "Recovery is the training today — keep it gentle " +
+        "and let readiness rebuild.";
+      why = readiness.detail;
+    } else if (cmp && cmp.runPct != null && cmp.runPct >= 3) {
+      sentence = "Your benchmark run improved " +
+        signed(cmp.runPct, "%") + " — the plan has earned a " +
+        "small step up.";
+      why = "Long run +5 min and easy run +2 min until the next " +
+        "Test Day, unless soreness says otherwise.";
+    } else if (effort.score >= 75) {
+      sentence = "Strong week already — protect the streak by " +
+        "keeping the next session honest and easy.";
+      why = effort.detail;
+    } else if (readiness.score >= 85) {
+      sentence = "Readiness is high — a good day for " +
+        (session ? session.title : "your next session") + ".";
+      why = readiness.detail;
+    } else {
+      sentence = "Steady does it — " +
+        (session ? session.title : "your next session") +
+        " is sized for where you are.";
+      why = readiness.detail + " " + effort.detail;
+    }
+    return { sentence: sentence, why: why };
+  }
+
   /* ---------------- browser app ---------------- */
 
   var state = emptyState();
@@ -3189,6 +3373,68 @@
     });
   }
 
+
+  /* Today dashboard: three rings, athlete strip, one insight.
+   * Ring = SVG circle, stroke-dasharray from score; tapping a ring
+   * toggles its explanation panel below. */
+  var openRingId = null;
+  function ringHtml(ring) {
+    var r = 34, c = 2 * Math.PI * r;
+    var filled = c * clamp(ring.score, 0, 100) / 100;
+    var open = openRingId === ring.id;
+    return '<button type="button" class="ring ring-' + ring.id +
+      '" data-ring="' + ring.id + '" aria-expanded="' +
+      (open ? "true" : "false") + '" aria-controls="ring-detail" ' +
+      'aria-label="' + escapeHtml(ring.label) + " " + ring.score +
+      " of 100, " + escapeHtml(ring.verdict) +
+      '. Tap for how it is worked out.">' +
+      '<span class="ring-svg-wrap"><svg class="ring-svg" ' +
+      'viewBox="0 0 84 84" aria-hidden="true">' +
+      '<circle class="ring-track" cx="42" cy="42" r="' + r + '"/>' +
+      '<circle class="ring-arc" cx="42" cy="42" r="' + r +
+      '" stroke-dasharray="' + filled.toFixed(1) + " " + c.toFixed(1) +
+      '"/></svg>' +
+      '<span class="ring-score">' + ring.score + "</span></span>" +
+      '<span class="ring-label">' + escapeHtml(ring.label) + "</span>" +
+      '<span class="ring-verdict">' + escapeHtml(ring.verdict) +
+      "</span></button>";
+  }
+
+  function todayDashboardHtml(session) {
+    var rings = todayRings(state, todayIso);
+    var insight = todayInsight(state, todayIso, session, rings);
+    var open = rings.filter(function (r) {
+      return r.id === openRingId;
+    })[0];
+    var html = '<section class="today-dashboard" ' +
+      'aria-label="Today at a glance">' +
+      '<div class="rings" role="group" aria-label="Headline scores">' +
+      rings.map(ringHtml).join("") + "</div>" +
+      '<div class="ring-detail" id="ring-detail"' +
+      (open ? "" : " hidden") + ">" +
+      (open ? "<strong>" + escapeHtml(open.label) + " " + open.score +
+        " · " + escapeHtml(open.verdict) + "</strong><p>" +
+        escapeHtml(open.detail) + "</p>" : "") + "</div>" +
+      '<div class="athlete-strip" aria-label="Athlete summary">' +
+      athleteStrip(state, todayIso).map(function (chip) {
+        return '<span class="athlete-chip">' +
+          '<span class="athlete-chip-icon" aria-hidden="true">' +
+          chip.icon + "</span>" +
+          '<span class="athlete-chip-value">' +
+          escapeHtml(chip.value) + "</span>" +
+          '<span class="athlete-chip-label">' +
+          escapeHtml(chip.label) + "</span></span>";
+      }).join("") + "</div>" +
+      '<article class="insight-card"><p class="insight-kicker">' +
+      "✦ Insight</p><p class=\"insight-sentence\">" +
+      escapeHtml(insight.sentence) + "</p>" +
+      disclosureHtml("today-insight-why", "Why?",
+        "<p>" + escapeHtml(insight.why) + "</p>",
+        disclosureOpen("today-insight-why")) +
+      "</article></section>";
+    return html;
+  }
+
   function renderToday() {
     var session = pendingSession(state, todayIso);
     var progress = completedSessions(state);
@@ -3204,7 +3450,8 @@
       }
     });
     renderFirstRun();
-    var html = '<article class="card session-card">' +
+    var html = todayDashboardHtml(session) +
+      '<article class="card session-card">' +
       '<h3 class="session-title">' + escapeHtml(session.title) + "</h3>" +
       '<p class="session-focus">' + escapeHtml(session.focus) + "</p>" +
       sessionMetaHtml(session);
@@ -3246,6 +3493,16 @@
       toast("Blank log — extra workout, plan unchanged.");
     });
 
+    document.querySelectorAll("[data-ring]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var id = btn.getAttribute("data-ring");
+        openRingId = openRingId === id ? null : id;
+        renderToday();
+        var again = document.querySelector(
+          '[data-ring="' + id + '"]');
+        if (again) again.focus();
+      });
+    });
     wireExerciseGuides();
   }
 
@@ -4882,6 +5139,18 @@
     /* New athlete? Build-your-profile step before Today (the inline
      * hint already hid the shell pre-paint; this reconciles). */
     evaluateProfileFlow();
+    var whisper = $("account-status-line");
+    if (whisper) whisper.addEventListener("click", function () {
+      var card = $("account-card");
+      if (card) {
+        card.scrollIntoView({ behavior: "smooth", block: "center" });
+        var heading = $("account-heading");
+        if (heading) {
+          heading.setAttribute("tabindex", "-1");
+          heading.focus({ preventScroll: true });
+        }
+      }
+    });
     $("profile-skip-btn").addEventListener("click", skipProfileOnboarding);
     $("profile-edit-btn").addEventListener("click", openProfileSheet);
     $("profile-sheet-close").addEventListener("click", closeProfileSheet);
@@ -5296,6 +5565,12 @@
     personalRecords: personalRecords,
     DISTANCE_RANGES: DISTANCE_RANGES,
     trainingMix: trainingMix,
+    todayRings: todayRings,
+    readinessRing: readinessRing,
+    effortRing: effortRing,
+    progressRing: progressRing,
+    athleteStrip: athleteStrip,
+    todayInsight: todayInsight,
     totalDistanceKm: totalDistanceKm,
     isDistanceRun: isDistanceRun,
     sanitiseSet: sanitiseSet,

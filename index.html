@@ -62,7 +62,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 .ip-splash-bar i{width:100%}
 }
 </style>
-<link rel="stylesheet" href="css/styles.css?v=41">
+<link rel="stylesheet" href="css/styles.css?v=42">
 </head>
 <body>
 <div id="ip-splash" role="status" aria-label="IronPulse is loading" title="Tap to skip">
@@ -367,14 +367,16 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
     <div class="xp-fill" id="xp-fill"></div>
   </div>
   <p class="xp-label" id="xp-label"></p>
-  <p class="account-status-line" id="account-status-line">☁ Local only — data stays in this browser</p>
 </header>
 
 <main id="main">
   <!-- TODAY -->
   <section class="view" id="view-today" aria-labelledby="today-heading">
     <div class="view-head">
-      <h2 id="today-heading" class="view-title">Your next session</h2>
+      <div class="today-title-wrap">
+        <h2 id="today-heading" class="view-title">Your next session</h2>
+        <button type="button" class="sync-whisper" id="account-status-line" data-kind="local" aria-label="Sync status. Tap for account and sync.">Local only</button>
+      </div>
       <button type="button" class="help-btn" data-disclosure-btn aria-expanded="false" aria-controls="today-help" aria-label="How IronPulse works">?</button>
     </div>
     <div class="help-panel" id="today-help" hidden>
@@ -387,7 +389,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
     <div id="first-run"></div>
     <div id="today-session"></div>
 
-    <article class="card" aria-labelledby="account-heading">
+    <article class="card account-card" id="account-card" aria-labelledby="account-heading">
       <h3 id="account-heading">Account &amp; sync</h3>
       <div id="account-body">
         <p class="muted">Checking sync…</p>
@@ -613,10 +615,10 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/library.js?v=41"></script>
-<script src="js/guides.js?v=41"></script>
-<script src="js/app.js?v=41"></script>
-<script type="module" src="js/firebase-sync.js?v=41"></script>
+<script src="js/library.js?v=42"></script>
+<script src="js/guides.js?v=42"></script>
+<script src="js/app.js?v=42"></script>
+<script type="module" src="js/firebase-sync.js?v=42"></script>
 <script>
 if ('serviceWorker' in navigator) {
   /* Cache-skew guard (Android Chrome / installed PWA): when a new
