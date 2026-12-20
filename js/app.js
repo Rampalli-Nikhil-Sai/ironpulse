@@ -562,6 +562,99 @@
     return bestScore >= 80 ? best : null;
   }
 
+  /* Autocomplete for Quick Entry: rank library + custom exercises for
+   * the partial name being typed. Exact-prefix first ("squ" -> Squat),
+   * then word-prefix (Goblet squat), substring, then fuzzy subsequence. */
+  function quickSuggestions(query, customExercises, limit) {
+    var q = normaliseExerciseName(query);
+    if (!q) return [];
+    var qCompact = q.replace(/ /g, "");
+    var seen = {};
+    var scored = [];
+    EXERCISES.concat(customExercises || []).forEach(function (ex, idx) {
+      var norm = normaliseExerciseName(ex.name);
+      if (!norm || seen[norm]) return;
+      seen[norm] = true;
+      var words = norm.split(" ");
+      var score = 0;
+      if (norm === q) score = 110;
+      else if (norm.indexOf(q) === 0) {
+        score = 100 - Math.min(9, norm.length - q.length) +
+          (norm.charAt(q.length) === " " ? 5 : 0); /* "lat" -> Lat pulldown */
+      }
+      else if (words.some(function (w) { return w.indexOf(q) === 0; })) score = 88;
+      else if (words.some(function (w) {
+        return q.split(" ").every(function (t) { return w.indexOf(t) === 0; });
+      })) score = 84;
+      else if (norm.indexOf(q) !== -1) score = 76;
+      else {
+        /* Fuzzy: query letters appear in order ("sqat" -> Squat). */
+        var compact = norm.replace(/ /g, "");
+        var pos = 0;
+        for (var i = 0; i < compact.length && pos < qCompact.length; i++) {
+          if (compact[i] === qCompact[pos]) pos++;
+        }
+        if (pos === qCompact.length && qCompact.length >= 3) score = 58;
+      }
+      if (score > 0) {
+        scored.push({ name: ex.name, category: ex.category,
+          custom: idx >= EXERCISES.length, score: score, order: idx });
+      }
+    });
+    scored.sort(function (a, b) {
+      return b.score - a.score || a.name.length - b.name.length ||
+        a.order - b.order;
+    });
+    return scored.slice(0, limit || 6);
+  }
+
+  /* Where is the cursor, and what exercise name is being typed on that
+   * line? The name portion runs up to the first digit (sets) or the
+   * end of the line; anything after the digits is kept on accept. */
+  function quickLineContext(text, cursor) {
+    var value = String(text || "");
+    var pos = clamp(cursor == null ? value.length : cursor, 0, value.length);
+    var lineStart = value.lastIndexOf("\n", pos - 1) + 1;
+    var lineEnd = value.indexOf("\n", pos);
+    if (lineEnd === -1) lineEnd = value.length;
+    var line = value.slice(lineStart, lineEnd);
+    var digitAt = line.search(/\d/);
+    var nameEnd = digitAt === -1 ? line.length : digitAt;
+    var namePart = line.slice(0, nameEnd).replace(/[\s\-:]+$/, "");
+    var rest = digitAt === -1 ? "" : line.slice(digitAt).trim();
+    return {
+      lineStart: lineStart, lineEnd: lineEnd, line: line,
+      cursorInLine: pos - lineStart,
+      nameEnd: nameEnd, query: namePart.trim(), rest: rest,
+      /* Still typing the name: cursor has not moved into the sets. */
+      inName: pos - lineStart <= nameEnd,
+      nameOnly: digitAt === -1 && !!line.trim()
+    };
+  }
+
+  /* Replace the current line's name portion with the chosen exercise,
+   * keeping any sets already typed. Returns { text, cursor }. */
+  function applyQuickSuggestion(text, cursor, name) {
+    var value = String(text || "");
+    var ctx = quickLineContext(value, cursor);
+    var indent = (ctx.line.match(/^\s*/) || [""])[0];
+    var newLine = indent + name + " " + ctx.rest;
+    var newText = value.slice(0, ctx.lineStart) +
+      newLine.replace(/\s+$/, ctx.rest ? "" : " ") +
+      value.slice(ctx.lineEnd);
+    return { text: newText,
+      cursor: ctx.lineStart + indent.length + name.length + 1 };
+  }
+
+  /* A line that is only a partial exercise name ("squ") is still being
+   * typed, not an error — suggestions replace the warning for it. */
+  function isPartialQuickName(line, customExercises) {
+    var ctx = quickLineContext(line, String(line || "").length);
+    if (!ctx.nameOnly || !ctx.query) return false;
+    return quickSuggestions(ctx.query, customExercises, 1).length > 0 ||
+      !!matchExerciseName(ctx.query, customExercises);
+  }
+
   var BODYWEIGHT_HINTS = ["push up", "pushup", "pull up", "pullup", "chin up",
     "dip", "crunch", "sit up", "burpee", "bodyweight", "bw"];
 
@@ -2798,12 +2891,98 @@
     return "<ul>" + items + "</ul>";
   }
 
+  /* --- Quick Entry autocomplete --- */
+  var quickSuggestItems = [];
+  var quickSuggestIndex = 0;
+  var quickSuggestDismissedFor = null;
+
+  function hideQuickSuggestions() {
+    quickSuggestItems = [];
+    var box = $("quick-suggestions");
+    if (box) { box.innerHTML = ""; box.classList.add("hidden"); }
+    var input = $("quick-entry");
+    if (input) {
+      input.setAttribute("aria-expanded", "false");
+      input.removeAttribute("aria-activedescendant");
+    }
+  }
+
+  function renderQuickSuggestions() {
+    var input = $("quick-entry");
+    var box = $("quick-suggestions");
+    if (!input || !box) return;
+    var cursor = input.selectionStart == null
+      ? input.value.length : input.selectionStart;
+    var ctx = quickLineContext(input.value, cursor);
+    var key = input.value + "|" + cursor;
+    if (!ctx.inName || !ctx.query || quickSuggestDismissedFor === key) {
+      hideQuickSuggestions();
+      return;
+    }
+    /* A complete name with sets already typed needs no suggestions. */
+    if (ctx.rest && matchExerciseName(ctx.query, state.custom_exercises) &&
+        normaliseExerciseName(ctx.query) ===
+          normaliseExerciseName(
+            matchExerciseName(ctx.query, state.custom_exercises).name)) {
+      hideQuickSuggestions();
+      return;
+    }
+    quickSuggestItems = quickSuggestions(ctx.query, state.custom_exercises, 6);
+    if (!quickSuggestItems.length) { hideQuickSuggestions(); return; }
+    quickSuggestIndex = clamp(quickSuggestIndex, 0, quickSuggestItems.length - 1);
+    box.innerHTML = quickSuggestItems.map(function (item, i) {
+      return '<button type="button" role="option" id="quick-suggest-' + i +
+        '" aria-selected="' + (i === quickSuggestIndex) +
+        '" class="quick-suggest' + (i === quickSuggestIndex ? " active" : "") +
+        '" data-index="' + i + '"><span>' + escapeHtml(item.name) +
+        '</span><small>' + escapeHtml(categoryLabel(item.category)) +
+        (item.custom ? " · custom" : "") + "</small></button>";
+    }).join("");
+    box.classList.remove("hidden");
+    input.setAttribute("aria-expanded", "true");
+    input.setAttribute("aria-activedescendant",
+      "quick-suggest-" + quickSuggestIndex);
+  }
+
+  function acceptQuickSuggestion(index) {
+    var input = $("quick-entry");
+    var item = quickSuggestItems[index == null ? quickSuggestIndex : index];
+    if (!input || !item) return false;
+    var cursor = input.selectionStart == null
+      ? input.value.length : input.selectionStart;
+    var applied = applyQuickSuggestion(input.value, cursor, item.name);
+    input.value = applied.text;
+    quickSuggestDismissedFor = null;
+    hideQuickSuggestions();
+    input.focus();
+    try { input.setSelectionRange(applied.cursor, applied.cursor); } catch (e) {}
+    renderQuickPreview();
+    return true;
+  }
+
   function renderQuickPreview() {
     var box = $("quick-entry");
     if (!box) return null;
     var result = parseQuickEntry(box.value, state.custom_exercises);
+    /* The line being typed, if it is only a partial exercise name,
+     * shows suggestions instead of a "no sets found" warning. */
+    var cursor = box.selectionStart == null
+      ? box.value.length : box.selectionStart;
+    var ctx = quickLineContext(box.value, cursor);
+    if (ctx.nameOnly && isPartialQuickName(ctx.line, state.custom_exercises)) {
+      var suppressed = false;
+      result = { entries: result.entries,
+        errors: result.errors.filter(function (error) {
+          if (!suppressed && error.line === ctx.line.trim()) {
+            suppressed = true;
+            return false;
+          }
+          return true;
+        }) };
+    }
     $("quick-preview").innerHTML = quickPreviewHtml(result);
     $("quick-add").disabled = !result.entries.length;
+    renderQuickSuggestions();
     return result;
   }
 
@@ -2840,6 +3019,7 @@
     $("quick-entry").value = result.errors.map(function (e) {
       return e.line;
     }).join("\n");
+    hideQuickSuggestions();
     renderQuickPreview();
     refreshAutoTotals();
     toast("Added " + result.entries.length +
@@ -3397,7 +3577,38 @@
     $("add-exercise").addEventListener("click", function () {
       addExerciseBlock(null);
     });
-    $("quick-entry").addEventListener("input", renderQuickPreview);
+    $("quick-entry").addEventListener("input", function () {
+      quickSuggestIndex = 0;
+      quickSuggestDismissedFor = null;
+      renderQuickPreview();
+    });
+    $("quick-entry").addEventListener("click", renderQuickSuggestions);
+    $("quick-entry").addEventListener("keydown", function (event) {
+      if (!quickSuggestItems.length) return;
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        quickSuggestIndex = (quickSuggestIndex +
+          (event.key === "ArrowDown" ? 1 : -1) +
+          quickSuggestItems.length) % quickSuggestItems.length;
+        renderQuickSuggestions();
+      } else if (event.key === "Enter" || event.key === "Tab") {
+        if (acceptQuickSuggestion()) event.preventDefault();
+      } else if (event.key === "Escape") {
+        quickSuggestDismissedFor = $("quick-entry").value + "|" +
+          $("quick-entry").selectionStart;
+        hideQuickSuggestions();
+      }
+    });
+    $("quick-entry").addEventListener("blur", function () {
+      /* Delay so a tap on a suggestion lands first. */
+      setTimeout(hideQuickSuggestions, 150);
+    });
+    $("quick-suggestions").addEventListener("mousedown", function (event) {
+      var btn = event.target.closest(".quick-suggest");
+      if (!btn) return;
+      event.preventDefault();
+      acceptQuickSuggestion(Number(btn.getAttribute("data-index")));
+    });
     $("quick-add").addEventListener("click", addQuickEntry);
     $("repeat-last").addEventListener("click", repeatLastWorkout);
     updateRepeatButton();
@@ -3647,6 +3858,10 @@
     parseQuickEntry: parseQuickEntry,
     parseQuickSets: parseQuickSets,
     matchExerciseName: matchExerciseName,
+    quickSuggestions: quickSuggestions,
+    quickLineContext: quickLineContext,
+    applyQuickSuggestion: applyQuickSuggestion,
+    isPartialQuickName: isPartialQuickName,
     setChipLabel: setChipLabel
   };
 

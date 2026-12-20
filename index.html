@@ -62,7 +62,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 .ip-splash-bar i{width:100%}
 }
 </style>
-<link rel="stylesheet" href="css/styles.css?v=28">
+<link rel="stylesheet" href="css/styles.css?v=29">
 </head>
 <body>
 <div id="ip-splash" role="status" aria-label="IronPulse is loading" title="Tap to skip">
@@ -397,9 +397,12 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
     <article class="card quick-entry" aria-labelledby="quick-heading">
       <h3 id="quick-heading">Quick Entry</h3>
       <p class="muted">Type your gym day the way you'd write it — one exercise per line. Weight × reps per set, <strong>F</strong> for failure, runs in minutes + kilometres. Check the preview, then add it to the workout below.</p>
-      <label>Your workout, in shorthand
-        <textarea id="quick-entry" rows="5" placeholder="T-bar row 10x15, 15x15, 15x10&#10;Lat pulldown 40,45,50&#10;Bicep curl 7.5xF x3&#10;Easy run 30min 4.6km"></textarea>
-      </label>
+      <div class="quick-entry-wrap">
+        <label>Your workout, in shorthand
+          <textarea id="quick-entry" rows="5" role="combobox" aria-expanded="false" aria-controls="quick-suggestions" aria-autocomplete="list" autocomplete="off" placeholder="T-bar row 10x15, 15x15, 15x10&#10;Lat pulldown 40,45,50&#10;Bicep curl 7.5xF x3&#10;Easy run 30min 4.6km"></textarea>
+        </label>
+        <div class="quick-suggestions hidden" id="quick-suggestions" role="listbox" aria-label="Exercise suggestions"></div>
+      </div>
       <div class="quick-preview" id="quick-preview" aria-live="polite"></div>
       <div class="quick-actions">
         <button type="button" class="btn btn-primary" id="quick-add" disabled>Add to workout</button>
@@ -548,10 +551,10 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/library.js?v=28"></script>
-<script src="js/guides.js?v=28"></script>
-<script src="js/app.js?v=28"></script>
-<script type="module" src="js/firebase-sync.js?v=28"></script>
+<script src="js/library.js?v=29"></script>
+<script src="js/guides.js?v=29"></script>
+<script src="js/app.js?v=29"></script>
+<script type="module" src="js/firebase-sync.js?v=29"></script>
 <script>
 if ('serviceWorker' in navigator) {
   /* Cache-skew guard (Android Chrome / installed PWA): when a new

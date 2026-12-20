@@ -650,6 +650,29 @@ h3[tabindex="-1"]:focus {
   border-radius: var(--radius-input); background: var(--card-soft);
   color: var(--ink); box-sizing: border-box;
 }
+/* Autocomplete overlay: floats under the textarea so the preview
+ * below never jumps while typing. */
+.quick-entry-wrap { position: relative; }
+.quick-suggestions {
+  position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 30;
+  display: flex; flex-wrap: wrap; gap: 8px; padding: 10px;
+  background: var(--card); border: 1px solid var(--line-strong);
+  border-radius: var(--radius-panel); box-shadow: var(--shadow-lift, var(--shadow));
+}
+.quick-suggestions.hidden { display: none; }
+.quick-suggest {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px;
+  padding: 8px 14px; border: 1.5px solid var(--line-strong);
+  border-radius: 999px; background: var(--card-soft); color: var(--ink);
+  font: inherit; font-weight: 700; cursor: pointer; max-width: 100%;
+}
+.quick-suggest small {
+  color: var(--ink-soft); font-weight: 600; font-size: 0.72rem;
+  text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap;
+}
+.quick-suggest.active, .quick-suggest:hover {
+  border-color: var(--pulse); background: var(--pulse-soft);
+}
 .quick-preview { margin: 10px 0; }
 .quick-preview:empty { margin: 0; }
 .quick-preview ul { margin: 0; padding-left: 18px; }

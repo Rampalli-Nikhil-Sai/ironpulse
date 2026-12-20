@@ -113,7 +113,12 @@ is too much typing between sets. Three logging aids fix that:
   fuzzy-match the library; no confident match keeps the typed name
   as a new custom exercise — never a silent rename. A live preview
   shows exactly what was understood; unparseable lines are flagged
-  and stay in the box, never silently dropped.
+  and stay in the box, never silently dropped. While typing an
+  exercise name, autocomplete suggests library/custom exercises
+  (exact-prefix first: `squ` → Squat, Goblet squat, …); tap or
+  arrow-keys + Enter/Tab completes the name, keeping any sets
+  already typed, and a partial name shows suggestions instead of a
+  parse warning.
 - **Compact set chips**: each set is one chip (`15 × 10kg`,
   `7.5kg × F`, `30min · 4.6km`, `40s`); tap to expand its editor,
   tap another to collapse. Prefill, blank, and Quick Entry blocks
