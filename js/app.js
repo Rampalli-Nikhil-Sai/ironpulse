@@ -2875,6 +2875,7 @@
         return { backupKey: backupKey };
       },
       toast: toast,
+      closeProfileSheet: function () { closeProfileSheet(); },
       suggestAthleteName: function (name) {
         var cleaned = cleanAthleteName(name);
         if (!cleaned) return false;
@@ -2894,14 +2895,14 @@
 
   function $(id) { return document.getElementById(id); }
 
-  function toast(message) {
+  function toast(message, durationMs) {
     var el = $("toast");
     el.textContent = message;
     el.classList.remove("hidden");
     global.clearTimeout(toast._timer);
     toast._timer = global.setTimeout(function () {
       el.classList.add("hidden");
-    }, 4200);
+    }, durationMs || 4200);
   }
 
   function allExercises() {
@@ -3179,8 +3180,11 @@
       "Skipped — pencil on your picture when ready. Sessions stay gentle.");
   }
 
-  function openProfileSheet() {
-    if (profileSheetOpen) return;
+  function openProfileSheet(section) {
+    if (profileSheetOpen) {
+      if (section === "account") scrollToProfileAccount();
+      return;
+    }
     profileSheetOpen = true;
     profileSheetReturnFocus = document.activeElement;
     hostProfileForm("profile-sheet-host");
@@ -3188,7 +3192,19 @@
     renderIdentity();
     $("profile-sheet-backdrop").classList.remove("hidden");
     document.body.classList.add("sheet-open");
-    var heading = $("profile-sheet-heading");
+    if (section === "account") {
+      scrollToProfileAccount();
+    } else {
+      var heading = $("profile-sheet-heading");
+      if (heading) heading.focus({ preventScroll: true });
+    }
+  }
+
+  function scrollToProfileAccount() {
+    var section = $("profile-account");
+    if (!section) return;
+    section.scrollIntoView({ behavior: "smooth", block: "start" });
+    var heading = $("account-heading");
     if (heading) heading.focus({ preventScroll: true });
   }
 
@@ -5141,15 +5157,7 @@
     evaluateProfileFlow();
     var whisper = $("account-status-line");
     if (whisper) whisper.addEventListener("click", function () {
-      var card = $("account-card");
-      if (card) {
-        card.scrollIntoView({ behavior: "smooth", block: "center" });
-        var heading = $("account-heading");
-        if (heading) {
-          heading.setAttribute("tabindex", "-1");
-          heading.focus({ preventScroll: true });
-        }
-      }
+      openProfileSheet("account");
     });
     $("profile-skip-btn").addEventListener("click", skipProfileOnboarding);
     $("profile-edit-btn").addEventListener("click", openProfileSheet);

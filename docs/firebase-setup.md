@@ -149,7 +149,7 @@ too, and allow once it is true.
    gate should offer Continue with Google and Create account
    (selected by default) / Sign in; after signing in, new athletes
    build their profile before Today. Inside the app, Today →
-   **Account & sync** shows identity and sync status.
+   **Account & sync** (pencil → profile sheet) shows identity and sync status; Today carries only the sync whisper.
 3. Sign in, log a session, then open the app on another device/browser,
    sign in with the same account, and watch the data arrive. Also test
    the email path once: create an email/password account, confirm the

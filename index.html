@@ -62,7 +62,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 .ip-splash-bar i{width:100%}
 }
 </style>
-<link rel="stylesheet" href="css/styles.css?v=42">
+<link rel="stylesheet" href="css/styles.css?v=43">
 </head>
 <body>
 <div id="ip-splash" role="status" aria-label="IronPulse is loading" title="Tap to skip">
@@ -337,6 +337,13 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
       </form>
       </div>
     </div>
+    <section class="profile-account" id="profile-account" aria-labelledby="account-heading">
+      <h3 id="account-heading" tabindex="-1">Account &amp; sync</h3>
+      <div id="account-body">
+        <p class="muted">Checking sync…</p>
+      </div>
+      <p class="muted">Export / import lives in Stats → Your data.</p>
+    </section>
   </section>
 </div>
 
@@ -389,12 +396,6 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
     <div id="first-run"></div>
     <div id="today-session"></div>
 
-    <article class="card account-card" id="account-card" aria-labelledby="account-heading">
-      <h3 id="account-heading">Account &amp; sync</h3>
-      <div id="account-body">
-        <p class="muted">Checking sync…</p>
-      </div>
-    </article>
   </section>
 
   <!-- WEEK -->
@@ -615,10 +616,10 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/library.js?v=42"></script>
-<script src="js/guides.js?v=42"></script>
-<script src="js/app.js?v=42"></script>
-<script type="module" src="js/firebase-sync.js?v=42"></script>
+<script src="js/library.js?v=43"></script>
+<script src="js/guides.js?v=43"></script>
+<script src="js/app.js?v=43"></script>
+<script type="module" src="js/firebase-sync.js?v=43"></script>
 <script>
 if ('serviceWorker' in navigator) {
   /* Cache-skew guard (Android Chrome / installed PWA): when a new

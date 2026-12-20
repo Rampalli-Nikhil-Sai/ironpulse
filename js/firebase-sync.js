@@ -25,9 +25,9 @@
  *    Firestore rules enforce the same gate server-side.
  *
  * With no config (the default), nothing here touches the network and the
- * Account card simply explains that cloud sync is not set up yet.
+ * profile Account section simply explains that cloud sync is not set up yet.
  */
-import { firebaseConfig } from "./firebase-config.js?v=42";
+import { firebaseConfig } from "./firebase-config.js?v=43";
 
 const SDK_VERSION = "12.18.0";
 const CDN = "https://www.gstatic.com/firebasejs/" + SDK_VERSION + "/";
@@ -349,7 +349,7 @@ function updateWhisper() {
 function renderAccount() {
   if (!inBrowser) return;
   /* While the welcome gate is up, sign-in errors belong on the welcome
-   * screen, never in the (hidden) account card on Today. */
+   * screen, never in the (hidden) account section in the profile sheet. */
   if (gateMode && gateMode !== "inside") return;
   const savedAuth = captureAuthFields("auth");
   updateWhisper();
@@ -412,13 +412,13 @@ function renderAccount() {
       errorHtml + noticeHtml +
       '<div class="button-row">' +
       '<button type="button" class="btn btn-ghost" id="sync-now-btn"' +
-      (busy ? " disabled" : "") + ">Sync now</button>" +
+      (busy ? " disabled" : "") + ">" + (busy ? "Syncing\u2026" : "Sync now") + "</button>" +
       '<button type="button" class="btn btn-ghost" id="sign-out-btn"' +
       (busy ? " disabled" : "") + ">Sign out</button></div>";
     document.getElementById("sign-out-btn")
       .addEventListener("click", signOutUser);
     document.getElementById("sync-now-btn")
-      .addEventListener("click", () => { void uploadNow(); });
+      .addEventListener("click", () => { void manualSync(); });
     return;
   }
 
@@ -604,7 +604,7 @@ async function emailAuth(createAccount, prefix) {
         authNotice = "Account created, but the verification email " +
           "could not be sent just now.";
         authError = friendlyAuthError(sendErr) +
-          " Use Resend verification email in Account & sync.";
+          " Use Resend verification email in your profile (pencil → Account & sync).";
       }
       /* Unverified athletes go inside (sync stays gated); make sure
        * they know the one step that switches sync on. */
@@ -654,6 +654,7 @@ async function signOutUser() {
   welcomeMode = "signin"; /* returning athlete: Sign in tab */
   try {
     await fb.authMod.signOut(fb.auth);
+    if (app() && app().closeProfileSheet) app().closeProfileSheet();
     evaluateGate();
     if (app()) app().toast("Signed out. Your training stays safe on this device.");
   } catch (err) {
@@ -677,17 +678,17 @@ function cleanState(state) {
 }
 
 async function uploadNow() {
-  if (!fb || !currentUser || !app()) return;
+  if (!fb || !currentUser || !app()) return false;
   if (!verificationGate(currentUser).canSync) {
     pendingUpload = true;
     setStatus("unverified", "Verify your email to switch on sync");
-    return;
+    return false;
   }
   pendingUpload = false;
   if (!navigator.onLine) {
     pendingUpload = true;
     setStatus("offline", "Offline — changes will sync when you reconnect");
-    return;
+    return false;
   }
   setStatus("syncing", "Syncing…");
   try {
@@ -701,11 +702,34 @@ async function uploadNow() {
     });
     lastSyncedAt = new Date();
     setStatus("synced", "Synced");
+    return true;
   } catch (err) {
     pendingUpload = true;
     setStatus("error",
       "Sync failed — your data is safe on this device and will retry");
     console.warn("IronPulse sync upload failed", err);
+    return false;
+  }
+}
+
+/* Manual Sync now (profile sheet): the only sync that pops a toast —
+ * success shows "Sync successful" for exactly 2 seconds; failure
+ * stays longer with the action. Auto-sync stays whisper-only. */
+async function manualSync() {
+  if (busy) return;
+  setBusy(true);
+  try {
+    const ok = await uploadNow();
+    if (!app()) return;
+    if (ok) {
+      app().toast("Sync successful \u2713", 2000);
+    } else if (status.kind === "offline") {
+      app().toast("Offline — will sync when you reconnect.", 6000);
+    } else {
+      app().toast("Sync failed — data safe here, will retry.", 6000);
+    }
+  } finally {
+    setBusy(false);
   }
 }
 
