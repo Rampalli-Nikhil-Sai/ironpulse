@@ -2156,6 +2156,54 @@
       todayIso, { adapt: true });
   }
 
+  /*
+   * Today reveal timing: finishing the pending session does not
+   * immediately put the next session on Today — that reads as
+   * "train again now". Until 11:59 pm local on the completion day,
+   * Today shows the completed session blurred under a "Logged
+   * successfully" overlay; the next session appears at/after
+   * 23:59. The unlock is the next 23:59 strictly after completion,
+   * so a log saved at/after 23:59 unlocks the following night
+   * rather than instantly. Completion moment comes from the log
+   * date, refined by the save timestamp embedded in the workout id
+   * when it falls on that same local date; a backdated log unlocks
+   * at 23:59 on its (past) log date, so the next session simply
+   * shows. Extra workouts never trigger this (only the claimed
+   * session immediately before the pending one counts), and
+   * deleting the completing log restores that session as pending.
+   * Week still previews the sequence; adaptation for the next
+   * session is unchanged. `now` may be a Date or epoch ms.
+   */
+  function todayReveal(state, now) {
+    var nowMs = now instanceof Date ? now.getTime()
+      : (now != null ? Number(now) : Date.now());
+    var progress = completedSessions(state);
+    var pendingIndex = progress.pendingIndex;
+    var entry = progress.claimed[pendingIndex - 1];
+    if (!entry || !entry.workout.date) {
+      return { locked: false, pendingIndex: pendingIndex,
+        completedIndex: null, workout: null, workoutIndex: null,
+        unlockAt: null };
+    }
+    var workout = entry.workout;
+    var unlock = parseISODate(workout.date);
+    unlock.setHours(23, 59, 0, 0);
+    var savedMs = workoutOrderKey(workout, entry.index);
+    var saved = savedMs > 100000000000 ? new Date(savedMs) : null;
+    if (saved && toISODate(saved) === workout.date &&
+        saved.getTime() >= unlock.getTime()) {
+      unlock.setDate(unlock.getDate() + 1);
+    }
+    return {
+      locked: nowMs < unlock.getTime(),
+      pendingIndex: pendingIndex,
+      completedIndex: pendingIndex - 1,
+      workout: workout,
+      workoutIndex: entry.index,
+      unlockAt: unlock.getTime()
+    };
+  }
+
   /* Upcoming sequence: pending session first (adapted), then the
    * following sessions as previews. No calendar dates. */
   function schedule(state, todayIso, count) {
@@ -3201,6 +3249,7 @@
     nextTestDate: nextTestDate,
     sessionForIndex: sessionForIndex,
     pendingSession: pendingSession,
+    todayReveal: todayReveal,
     schedule: schedule,
     sessionForDate: sessionForDate,
     feltLabel: feltLabel,

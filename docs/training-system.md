@@ -73,11 +73,16 @@ Rounding always guarantees a visible difference (at least 1 rep, 5 seconds, or 2
 
 Progression is capped: running volume and long-run duration grow in small steps per completed cycle, and the fourth-cycle deload happens regardless of how good the athlete feels — an "easy" rating during a deload cycle does not cancel the deload (trim/recovery feedback still stacks on top). Deload prescriptions themselves are visibly lighter (fewer reps, shorter holds/runs), not just labelled.
 
-Completing the pending session advances the plan: "Your next
-session" shows a "Session N logged ✓" banner and Session N+1
-waiting, with a quiet "Log another workout" link for extras
-(which never advance the plan). Deleting the completing log
-moves the pending session back.
+Completing the pending session advances the plan, but Today
+reveals Session N+1 only at 11:59 pm local that day: until then
+the completed session sits blurred under a "Logged successfully"
+overlay (XP gained, unlock time), rings and insight still above,
+with a quiet "Log another workout" link for extras (which never
+advance the plan or trigger the lock). A log saved at/after
+11:59 pm unlocks the following night; a backdated completion
+unlocks at 11:59 pm on its log date, so the next session simply
+shows. Week still previews the sequence. Deleting the completing
+log moves the pending session back.
 ## Rewards: XP, levels, prestige
 
 XP per session does not shrink as levels rise — the thresholds grow

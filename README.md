@@ -4,7 +4,7 @@
 
 IronPulse is a marathon-training companion for beginner runners who want to build endurance, get stronger in the gym, look after their tendons, and stay injury-free on the road to a marathon.
 
-It combines running with the work that makes running sustainable: strength training, mobility, plyometrics, isometrics, tendon strengthening, and short, controlled speed work. It suggests one session at a time — a completion-based sequence, not a calendar: each session waits until the one before it is done, so creating an account today does not start a clock and skipping days never skips sessions. It explains why each session is there and adapts what comes next based on how the athlete actually felt.
+It combines running with the work that makes running sustainable: strength training, mobility, plyometrics, isometrics, tendon strengthening, and short, controlled speed work. It suggests one session at a time — a completion-based sequence, not a calendar: each session waits until the one before it is done, so creating an account today does not start a clock and skipping days never skips sessions. Finishing a session shows it blurred under a "Logged successfully" overlay on Today until 11:59 pm that night, when the next session is revealed. It explains why each session is there and adapts what comes next based on how the athlete actually felt.
 
 ## Tests
 

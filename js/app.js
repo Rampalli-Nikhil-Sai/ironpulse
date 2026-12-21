@@ -90,6 +90,7 @@
   var nextTestDate = Logic.nextTestDate;
   var sessionForIndex = Logic.sessionForIndex;
   var pendingSession = Logic.pendingSession;
+  var todayReveal = Logic.todayReveal;
   var schedule = Logic.schedule;
   var sessionForDate = Logic.sessionForDate;
   var feltLabel = Logic.feltLabel;
@@ -931,9 +932,21 @@
       "</span></button>";
   }
 
-  function todayDashboardHtml(session) {
+  function todayDashboardHtml(session, reveal) {
     var rings = todayRings(state, todayIso);
     var insight = todayInsight(state, todayIso, session, rings);
+    if (reveal && reveal.locked) {
+      /* Rings stay; the insight celebrates the finished session
+       * instead of pointing at the next one before 11:59 pm. */
+      insight = {
+        sentence: "Session " + reveal.completedIndex +
+          " logged — recovery is the training now. Your next " +
+          "session unlocks at 11:59 pm tonight.",
+        why: "One suggested session a day keeps tendons and " +
+          "recovery ahead of ambition. Extra workouts are still " +
+          "welcome from Log; they just do not advance the plan."
+      };
+    }
     var open = rings.filter(function (r) {
       return r.id === openRingId;
     })[0];
@@ -966,22 +979,62 @@
     return html;
   }
 
+  /* Auto-reveal timer: if the app is open at 11:59 pm, the next
+   * session replaces the blurred completed card by itself. */
+  var revealTimer = null;
+  function scheduleReveal(reveal) {
+    if (revealTimer) { global.clearTimeout(revealTimer); revealTimer = null; }
+    if (!reveal.locked) return;
+    var delay = Math.max(0, reveal.unlockAt - Date.now()) + 250;
+    revealTimer = global.setTimeout(function () {
+      revealTimer = null;
+      todayIso = toISODate(new Date());
+      renderAll();
+    }, Math.min(delay, 2147483647));
+  }
+
   function renderToday() {
     var session = pendingSession(state, todayIso);
-    var progress = completedSessions(state);
+    var reveal = todayReveal(state, new Date());
     var loggedToday = state.workouts.some(function (w) { return w.date === todayIso; });
-    /* Just-completed banner: the highest completed session logged
-     * today, so finishing a session visibly advances the plan. */
-    var justCompleted = null;
-    Object.keys(progress.claimed).forEach(function (idx) {
-      var entry = progress.claimed[idx];
-      if (entry.workout.date === todayIso &&
-          (!justCompleted || Number(idx) > justCompleted)) {
-        justCompleted = Number(idx);
-      }
-    });
+    scheduleReveal(reveal);
     renderFirstRun();
-    var html = todayDashboardHtml(session) +
+    if (reveal.locked) {
+      /* Completed session, blurred, until 11:59 pm tonight. No
+       * "Log this session" for the next session yet; rings and
+       * insight stay above. Extra workouts remain loggable. */
+      var done = sessionForIndex(state, reveal.completedIndex,
+        todayIso, { adapt: false });
+      var award = xpBreakdown(state).awards[reveal.workoutIndex];
+      var xp = award ? award.xp : 0;
+      $("today-session").innerHTML = todayDashboardHtml(session, reveal) +
+        '<article class="card session-card session-done">' +
+        '<div class="session-done-blur" aria-hidden="true">' +
+        '<h3 class="session-title">' +
+        escapeHtml(reveal.workout.title || done.title) + "</h3>" +
+        '<p class="session-focus">' + escapeHtml(done.focus) + "</p>" +
+        sessionMetaHtml(done) +
+        sessionExercisesHtml(done, false) +
+        "</div>" +
+        '<div class="session-done-overlay" role="status">' +
+        '<p class="session-done-check" aria-hidden="true">✓</p>' +
+        '<p class="session-done-title">Logged successfully</p>' +
+        '<p class="session-done-sub">Session ' + reveal.completedIndex +
+        " complete · +" + xp + " XP gained</p>" +
+        '<p class="session-done-next">Next session unlocks at ' +
+        "11:59 pm tonight</p>" +
+        "</div></article>" +
+        '<button type="button" class="log-another-btn" ' +
+        'id="log-another-btn">Log another workout</button>';
+      $("log-another-btn").addEventListener("click", function () {
+        buildLogForm(null);
+        switchView("log");
+        toast("Blank log — extra workout, plan unchanged.");
+      });
+      wireRingButtons();
+      return;
+    }
+    var html = todayDashboardHtml(session, reveal) +
       '<article class="card session-card">' +
       '<h3 class="session-title">' + escapeHtml(session.title) + "</h3>" +
       '<p class="session-focus">' + escapeHtml(session.focus) + "</p>" +
@@ -1000,11 +1053,7 @@
       sessionExercisesHtml(session, true) +
       '<p class="coach-tip"><strong>Coach tip:</strong> ' +
       escapeHtml(session.coachTip) + "</p>";
-    if (justCompleted != null) {
-      html += '<p class="logged-banner">Session ' + justCompleted +
-        " logged ✓ — Session " + session.sessionIndex +
-        " is next, whenever you're ready.</p>";
-    } else if (loggedToday) {
+    if (loggedToday) {
       html += '<p class="logged-banner">Extra workout logged today — ' +
         "Session " + session.sessionIndex + " is still next.</p>";
     }
@@ -1024,6 +1073,11 @@
       toast("Blank log — extra workout, plan unchanged.");
     });
 
+    wireRingButtons();
+    wireExerciseGuides();
+  }
+
+  function wireRingButtons() {
     document.querySelectorAll("[data-ring]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var id = btn.getAttribute("data-ring");
@@ -1034,7 +1088,6 @@
         if (again) again.focus();
       });
     });
-    wireExerciseGuides();
   }
 
   function renderWeek() {
@@ -2597,7 +2650,13 @@
      * move to the new day. Skipped while typing in the log form. */
     function refreshTodayIfRolledOver() {
       var nowIso = toISODate(new Date());
-      if (nowIso === todayIso) return;
+      if (nowIso === todayIso) {
+        /* Same date, but the 11:59 pm reveal may have passed while
+         * the tab was hidden (timers throttle in background). */
+        if (document.querySelector(".session-done") &&
+            !todayReveal(state, new Date()).locked) renderAll();
+        return;
+      }
       todayIso = nowIso;
       var logView = $("view-log");
       if (logView && !logView.classList.contains("hidden")) return;
