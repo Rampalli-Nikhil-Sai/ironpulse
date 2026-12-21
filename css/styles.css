@@ -1595,3 +1595,5 @@ body.gate-active .bottom-nav { display: none; }
   .welcome-spinner { animation-duration: 2.4s; }
   .welcome-inner { animation: none; }
 }
+
+.sync-size-warn { color: var(--pulse-deep, #b23c12); font-weight: 600; }

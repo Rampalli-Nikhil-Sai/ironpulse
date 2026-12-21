@@ -6,6 +6,10 @@ IronPulse is a marathon-training companion for beginner runners who want to buil
 
 It combines running with the work that makes running sustainable: strength training, mobility, plyometrics, isometrics, tendon strengthening, and short, controlled speed work. It suggests one session at a time — a completion-based sequence, not a calendar: each session waits until the one before it is done, so creating an account today does not start a clock and skipping days never skips sessions. It explains why each session is there and adapts what comes next based on how the athlete actually felt.
 
+## Tests
+
+Pure logic (scheduling, adaptation, XP, Quick Entry parsing, benchmarks, rings) lives in `js/logic.js` with no DOM/storage dependencies and is covered by the Node test suite in `tests/` — run `npm test` (no dependencies, no build step). CI runs the same suite on every push (`.github/workflows/test.yml`). Screens and wiring live in `js/app.js`.
+
 ## Why IronPulse exists
 
 Most beginner marathon plans only count kilometres. Tendons, however, adapt more slowly than fitness. A runner can feel aerobically ready for more long before their Achilles, patellar tendon, calves, and hips are ready to absorb it.
@@ -33,7 +37,7 @@ IronPulse is built around that gap:
 
 ## Project status
 
-The standalone app now lives in this repository: a static web app (`index.html`, `css/styles.css`, `js/library.js`, `js/guides.js`, `js/app.js`) with no build step. It implements the completion-based adaptive schedule, set-by-set logging with a 61-exercise library and custom exercises, easy / just right / hard feedback with soreness, XP, 16 levels, weekly quests, streaks, badges, and BMI graphing. Optional Firebase sign-in and cross-device sync live in `js/firebase-sync.js` (SDK loaded from Google's CDN only when configured).
+The standalone app now lives in this repository: a static web app (`index.html`, `css/styles.css`, `js/library.js`, `js/logic.js`, `js/guides.js`, `js/app.js`) with no build step. It implements the completion-based adaptive schedule, set-by-set logging with a 61-exercise library and custom exercises, easy / just right / hard feedback with soreness, XP, 16 levels, weekly quests, streaks, badges, and BMI graphing. Optional Firebase sign-in and cross-device sync live in `js/firebase-sync.js` (SDK loaded from Google's CDN only when configured).
 
 Data is stored in the browser's `localStorage` for instant, offline use, shaped like the [data model](docs/data-model.md), with JSON export/import on the Stats tab so logs are never trapped. When signed in with a verified email address, the same state syncs to a private per-user Firestore document (`users/{uid}`, owner-only rules in [`firestore.rules`](firestore.rules)); conflicts resolve by newest change, with a local backup taken before cloud data overwrites a device. Browser-local data is separate from the earlier Muse prototype — the two do not sync.
 
@@ -53,7 +57,7 @@ Any static file server works; opening `index.html` directly in a browser also wo
 
 ### Deploy to GitHub Pages
 
-Because there is no build step, the repository root is published as-is via GitHub Pages from the `main` branch (root folder), live at https://rampalli-nikhil-sai.github.io/ironpulse/ — still storing each visitor's data in their own browser. It is installable as a progressive web app: add it to your phone's home screen and a service worker caches the app shell so it opens offline at the gym or on a run. Release assets are versioned (`?v=N`, cache `ironpulse-vN`, currently v34) and precached atomically, so a page can never pair a new shell with stale scripts; bump the version in `sw.js`, `index.html` asset URLs, and the firebase-config import together on every cached-file change. Docs are not cached and need no version bump.
+Because there is no build step, the repository root is published as-is via GitHub Pages from the `main` branch (root folder), live at https://rampalli-nikhil-sai.github.io/ironpulse/ — still storing each visitor's data in their own browser. It is installable as a progressive web app: add it to your phone's home screen and a service worker caches the app shell so it opens offline at the gym or on a run. Release assets are versioned (`?v=N`, cache `ironpulse-vN`; the current N is in `sw.js`) and precached atomically, so a page can never pair a new shell with stale scripts; bump the version in `sw.js`, `index.html` asset URLs, and the firebase-config import together on every cached-file change. Docs are not cached and need no version bump.
 
 ### Documentation
 

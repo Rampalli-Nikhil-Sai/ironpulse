@@ -82,8 +82,9 @@ moves the pending session back.
 
 XP per session does not shrink as levels rise — the thresholds grow
 instead, so the same effort carries the athlete further early and the
-road lengthens later. The hero and Rewards always read
-"<total> XP gained · <remaining> XP to Level <n> · <Title>", and
+road lengthens later. The header centres "Level <n>" with
+"<total> XP / <threshold> XP to Level <n+1>" beneath it (no level
+titles anywhere), and
 Rewards shows the arithmetic: Session XP + Badge XP (each unlocked
 badge named, +50 XP) = total XP gained.
 
@@ -110,7 +111,7 @@ badge named, +50 XP) = total XP gained.
   level ladder on Rewards: the current block is fully visible, the
   next block is blurred behind a "Level not enough — Finish Level N
   to unlock" lock note (locked
-  titles/thresholds never enter the DOM), and later blocks are not
+  thresholds never enter the DOM), and later blocks are not
   rendered at all. Reaching Level 6 reveals 6–10 and blurs 11–15, and
   so on; the current row reads CURRENT, finished rows ✓ ACHIEVED, and
   rows show Level N only (no level titles).

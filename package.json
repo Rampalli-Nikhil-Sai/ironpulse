@@ -1,0 +1,6 @@
+{
+  "name": "ironpulse",
+  "private": true,
+  "description": "IronPulse — marathon training companion (static PWA, no build step)",
+  "scripts": { "test": "node --test tests/*.test.js" }
+}

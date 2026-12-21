@@ -62,8 +62,8 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 .ip-splash-bar i{width:100%}
 }
 </style>
-<link rel="stylesheet" href="css/fonts.css?v=47">
-<link rel="stylesheet" href="css/styles.css?v=47">
+<link rel="stylesheet" href="css/fonts.css?v=48">
+<link rel="stylesheet" href="css/styles.css?v=48">
 </head>
 <body>
 <div id="ip-splash" role="status" aria-label="IronPulse is loading" title="Tap to skip">
@@ -343,6 +343,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
       <div id="account-body">
         <p class="muted">Checking sync…</p>
       </div>
+      <p class="muted" id="sync-size-line"></p>
       <p class="muted">Export / import lives in Stats → Your data.</p>
     </section>
   </section>
@@ -427,7 +428,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
           <h3 id="quick-heading">Quick Entry</h3>
           <button type="button" class="help-btn" data-disclosure-btn aria-expanded="false" aria-controls="quick-help" aria-label="Quick Entry format help">?</button>
         </div>
-        <p class="muted quick-examples"><code>Squat 60x8x3</code> · <code>Easy run 30min 4.6km</code><br>One exercise per line. <strong>F</strong> = failure.</p>
+        <p class="muted quick-examples"><code>Squat 60x8x3</code> · <code>Easy run 30min 4.6km</code><br>Weight × reps — <code>10x15</code> = 15 reps at 10 kg. One exercise per line. <strong>F</strong> = failure.</p>
         <div class="help-panel" id="quick-help" hidden>
           <ul class="help-list">
             <li><code>T-bar row 10x15, 15x15</code> — weight × reps per set</li>
@@ -572,6 +573,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
     <article class="card" aria-labelledby="data-heading">
       <h3 id="data-heading">Your data</h3>
       <p class="muted">Stored on this device for offline use; synced privately when signed in. Export as a backup.</p>
+      <p class="muted" id="data-size-line"></p>
       <div class="button-row">
         <button type="button" class="btn btn-ghost" id="export-btn">Export JSON</button>
         <label class="btn btn-ghost file-label">Import JSON
@@ -608,10 +610,11 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/library.js?v=47"></script>
-<script src="js/guides.js?v=47"></script>
-<script src="js/app.js?v=47"></script>
-<script type="module" src="js/firebase-sync.js?v=47"></script>
+<script src="js/library.js?v=48"></script>
+<script src="js/logic.js?v=48"></script>
+<script src="js/guides.js?v=48"></script>
+<script src="js/app.js?v=48"></script>
+<script type="module" src="js/firebase-sync.js?v=48"></script>
 <script>
 if ('serviceWorker' in navigator) {
   /* Cache-skew guard (Android Chrome / installed PWA): when a new
