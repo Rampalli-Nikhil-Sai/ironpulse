@@ -33,6 +33,61 @@
     return Math.round(value * 10) / 10;
   }
 
+  function round2(value) {
+    /* Round on the decimal digits, not the binary float: 72.455 is
+     * stored as 72.454999... and toFixed would round it down. */
+    var text = String(Number(value));
+    var match = text.match(/^(-?)(\d+)(?:\.(\d+))?$/);
+    if (!match) return Number(Number(value).toFixed(2));
+    var sign = match[1] === "-" ? -1 : 1;
+    var whole = Number(match[2]);
+    var frac = (match[3] || "") + "000";
+    var hundredths = Number(frac.slice(0, 2));
+    if (Number(frac.charAt(2)) >= 5) hundredths += 1;
+    if (hundredths === 100) { whole += 1; hundredths = 0; }
+    return sign * (whole + hundredths / 100);
+  }
+
+  /* Body weight is recorded to at most two decimal places (72.45 kg).
+   * Anything more precise — typed, imported or synced — rounds to the
+   * nearest hundredth rather than being rejected or stored raw. */
+  var BODY_WEIGHT_MIN_KG = 25;
+  var BODY_WEIGHT_MAX_KG = 350;
+
+  function cleanBodyWeight(value) {
+    if (value == null || value === "") return null;
+    var n = Number(value);
+    if (!isFinite(n) || n <= 0 || n > 500) return null;
+    return round2(n);
+  }
+
+  /* "72.45", "72.5", "72" — up to two decimals, no trailing zeros. */
+  function formatBodyWeight(value) {
+    var weight = cleanBodyWeight(value);
+    if (weight == null) return "—";
+    return String(weight);
+  }
+
+  function sanitiseBodyMetric(metric, heightCm, index) {
+    if (!metric || typeof metric !== "object") return null;
+    var weight = cleanBodyWeight(metric.weight_kg);
+    var date = typeof metric.date === "string" ? metric.date : "";
+    if (weight == null || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+    var bmi = computeBmi(weight, heightCm);
+    if (bmi == null) {
+      var storedBmi = Number(metric.bmi);
+      bmi = isFinite(storedBmi) && storedBmi > 0 && storedBmi <= 100
+        ? round1(storedBmi) : null;
+    }
+    return {
+      id: metric.id != null && String(metric.id)
+        ? String(metric.id) : "m-imported-" + (index || 0),
+      date: date,
+      weight_kg: weight,
+      bmi: bmi
+    };
+  }
+
   function pad2(n) {
     return (n < 10 ? "0" : "") + n;
   }
@@ -1134,7 +1189,17 @@
       state.workouts = raw.workouts.map(sanitiseWorkout).filter(Boolean);
     }
     if (Array.isArray(raw.custom_exercises)) state.custom_exercises = raw.custom_exercises;
-    if (Array.isArray(raw.body_metrics)) state.body_metrics = raw.body_metrics;
+    if (Array.isArray(raw.body_metrics)) {
+      /* Weigh-ins from local storage, JSON import or cloud sync all
+       * pass through the same two-decimal cleaning, with BMI rebuilt
+       * from the cleaned weight whenever height is known. */
+      var heightCm = state.profile && state.profile.height_cm;
+      state.body_metrics = raw.body_metrics
+        .map(function (metric, i) {
+          return sanitiseBodyMetric(metric, heightCm, i);
+        })
+        .filter(Boolean);
+    }
     if (typeof raw.updated_at === "string") state.updated_at = raw.updated_at;
     return state;
   }
@@ -1152,9 +1217,13 @@
   /* ---------------- BMI ---------------- */
 
   function computeBmi(weightKg, heightCm) {
-    if (!weightKg || !heightCm) return null;
-    var heightM = heightCm / 100;
-    return round1(weightKg / (heightM * heightM));
+    var weight = cleanBodyWeight(weightKg);
+    var height = Number(heightCm);
+    if (weight == null || !isFinite(height) || height <= 0) return null;
+    var heightM = height / 100;
+    /* Full two-decimal weight feeds the calculation; only the BMI
+     * result itself is rounded, to the usual one decimal. */
+    return round1(weight / (heightM * heightM));
   }
 
   /* ---------------- weekly structure & schedule ---------------- */
@@ -2819,11 +2888,12 @@
     var metrics = ((state && state.body_metrics) || []).slice()
       .sort(function (a, b) { return a.date < b.date ? -1 : 1; });
     var latest = metrics[metrics.length - 1];
-    var bmi = latest
-      ? (latest.bmi != null ? latest.bmi
-        : computeBmi(latest.weight_kg,
-            state.profile && state.profile.height_cm))
+    var computedBmi = latest
+      ? computeBmi(latest.weight_kg,
+          state.profile && state.profile.height_cm)
       : null;
+    var bmi = computedBmi != null ? computedBmi
+      : (latest && latest.bmi != null ? round1(latest.bmi) : null);
     var next = nextTestSession(state);
     return [
       { icon: "🔥", value: String(currentStreak(state, todayIso)),
@@ -3167,6 +3237,12 @@
   var api = {
     clamp: clamp,
     round1: round1,
+    round2: round2,
+    BODY_WEIGHT_MIN_KG: BODY_WEIGHT_MIN_KG,
+    BODY_WEIGHT_MAX_KG: BODY_WEIGHT_MAX_KG,
+    cleanBodyWeight: cleanBodyWeight,
+    formatBodyWeight: formatBodyWeight,
+    sanitiseBodyMetric: sanitiseBodyMetric,
     pad2: pad2,
     toISODate: toISODate,
     parseISODate: parseISODate,

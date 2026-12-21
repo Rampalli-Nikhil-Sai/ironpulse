@@ -72,6 +72,10 @@
   var normaliseState = Logic.normaliseState;
   var stateHasData = Logic.stateHasData;
   var computeBmi = Logic.computeBmi;
+  var BODY_WEIGHT_MIN_KG = Logic.BODY_WEIGHT_MIN_KG;
+  var BODY_WEIGHT_MAX_KG = Logic.BODY_WEIGHT_MAX_KG;
+  var cleanBodyWeight = Logic.cleanBodyWeight;
+  var formatBodyWeight = Logic.formatBodyWeight;
   var isTestWeek = Logic.isTestWeek;
   var testDaySession = Logic.testDaySession;
   var scheduledSessionInfo = Logic.scheduledSessionInfo;
@@ -2126,7 +2130,7 @@
     var dots = points.map(function (p, i) {
       return '<circle cx="' + x(i) + '" cy="' + y(p.bmi) + '" r="5" fill="var(--pulse-deep)">' +
         "<title>" + escapeHtml(formatDate(p.date)) + ": BMI " + p.bmi +
-        " (" + p.weight_kg + " kg)</title></circle>";
+        " (" + formatBodyWeight(p.weight_kg) + " kg)</title></circle>";
     }).join("");
     var labels = '<text x="' + x(0) + '" y="' + (height - 10) +
       '" text-anchor="middle" font-size="11" fill="var(--ink-soft)">' + escapeHtml(formatDate(points[0].date)) + "</text>";
@@ -2137,7 +2141,8 @@
     }
     var latest = points[points.length - 1];
     return '<p class="muted">Latest BMI <strong>' + latest.bmi + "</strong> (" +
-      latest.weight_kg + " kg, " + escapeHtml(formatDate(latest.date)) + ").</p>" +
+      formatBodyWeight(latest.weight_kg) + " kg, " +
+      escapeHtml(formatDate(latest.date)) + ").</p>" +
       '<svg class="chart" viewBox="0 0 ' + width + " " + height +
       '" role="img" aria-label="BMI graph over time with healthy range band">' +
       band + grid + line + dots + labels + "</svg>";
@@ -2371,7 +2376,7 @@
     });
     $("weigh-list").innerHTML = sortedMetrics.slice(0, 8).map(function (m) {
       return '<div class="weigh-item"><span>' + escapeHtml(formatDate(m.date)) +
-        " · <strong>" + m.weight_kg + " kg</strong>" +
+        " · <strong>" + formatBodyWeight(m.weight_kg) + " kg</strong>" +
         (m.bmi != null ? " · BMI " + m.bmi : " · BMI needs height") + "</span>" +
         '<button type="button" class="btn btn-danger btn-small" data-delete-metric="' +
         escapeHtml(m.id) + '">Delete</button></div>';
@@ -2807,6 +2812,7 @@
       /* Recompute BMI for past weigh-ins now height may be known. */
       if (state.profile.height_cm) {
         state.body_metrics.forEach(function (m) {
+          m.weight_kg = cleanBodyWeight(m.weight_kg);
           m.bmi = computeBmi(m.weight_kg, state.profile.height_cm);
         });
       }
@@ -2939,8 +2945,13 @@
 
     $("weigh-form").addEventListener("submit", function (event) {
       event.preventDefault();
-      var weight = Number($("weigh-kg").value);
-      if (!weight) return;
+      var weight = cleanBodyWeight($("weigh-kg").value);
+      if (weight == null || weight < BODY_WEIGHT_MIN_KG ||
+          weight > BODY_WEIGHT_MAX_KG) {
+        toast("Enter a body weight between " + BODY_WEIGHT_MIN_KG +
+          " and " + BODY_WEIGHT_MAX_KG + " kg.");
+        return;
+      }
       var height = state.profile ? state.profile.height_cm : null;
       var metric = {
         id: "m" + Date.now() + "-" + Math.floor(Math.random() * 100000),

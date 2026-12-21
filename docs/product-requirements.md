@@ -53,7 +53,7 @@ The product should feel like a knowledgeable senior athlete in their corner: dir
 
 ### 5. Body-mass index tracking
 
-- Record body weight daily or weekly, at the athlete's choice.
+- Record body weight daily or weekly, at the athlete's choice, to two decimal places (e.g. 72.45 kg); more precise entries round to the nearest hundredth.
 - Calculate BMI from the profile height.
 - Show a BMI graph over time on the stats page, with the healthy-range reference band.
 - The stats page also shows a Benchmarks card (latest Test Day results, change vs previous test with %, history, next Test Day by session number, and the recommendation adjustment it caused) and Personal records derived from logs (longest run, fastest average pace on sets ≥ 1 km, best 12-minute test, biggest week, calf/wall/bodyweight bests, longest workout, biggest XP day, heaviest weight per exercise — each with date achieved, ties keep earliest).

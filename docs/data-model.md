@@ -92,8 +92,8 @@ One weigh-in.
 | Field | Notes |
 | --- | --- |
 | `date` | Day of measurement. |
-| `weight_kg` | Body weight. |
-| `bmi` | Calculated from weight and profile height at record time. |
+| `weight_kg` | Body weight in kg, stored to at most two decimal places (e.g. 72.45); typed, imported and synced values are rounded to the nearest hundredth on entry/load. |
+| `bmi` | Calculated from the two-decimal weight and profile height, rounded to one decimal; rebuilt on load/import/sync when height is known. |
 
 ## Derived state (computed, not stored)
 

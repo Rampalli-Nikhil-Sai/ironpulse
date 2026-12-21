@@ -62,8 +62,8 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 .ip-splash-bar i{width:100%}
 }
 </style>
-<link rel="stylesheet" href="css/fonts.css?v=56">
-<link rel="stylesheet" href="css/styles.css?v=56">
+<link rel="stylesheet" href="css/fonts.css?v=57">
+<link rel="stylesheet" href="css/styles.css?v=57">
 </head>
 <body>
 <div id="ip-splash" role="status" aria-label="IronPulse is loading" title="Tap to skip">
@@ -517,13 +517,13 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
     <article class="card" aria-labelledby="bmi-heading">
       <h3 id="bmi-heading">Body mass index</h3>
       <div id="bmi-chart"></div>
-      <form id="weigh-form">
+      <form id="weigh-form" novalidate>
         <div class="grid-2">
           <label>Date
             <input type="date" id="weigh-date" required>
           </label>
           <label>Body weight (kg)
-            <input type="number" id="weigh-kg" min="25" max="350" step="0.1" inputmode="decimal" required placeholder="e.g. 74.5">
+            <input type="number" id="weigh-kg" min="25" max="350" step="0.01" inputmode="decimal" required placeholder="e.g. 74.55">
           </label>
         </div>
         <button type="submit" class="btn btn-primary">Log weigh-in</button>
@@ -612,11 +612,11 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/library.js?v=56"></script>
-<script src="js/logic.js?v=56"></script>
-<script src="js/guides.js?v=56"></script>
-<script src="js/app.js?v=56"></script>
-<script type="module" src="js/firebase-sync.js?v=56"></script>
+<script src="js/library.js?v=57"></script>
+<script src="js/logic.js?v=57"></script>
+<script src="js/guides.js?v=57"></script>
+<script src="js/app.js?v=57"></script>
+<script type="module" src="js/firebase-sync.js?v=57"></script>
 <script>
 if ('serviceWorker' in navigator) {
   /* Cache-skew guard (Android Chrome / installed PWA): when a new
