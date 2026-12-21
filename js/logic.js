@@ -127,7 +127,7 @@
       text: "The upcoming sequence in order, including Test Days and deload weeks. Nothing is tied to calendar dates — it moves when you complete sessions." },
     { id: "log", view: "log", target: ".quick-entry",
       title: "Log: type it in shorthand",
-      text: "Quick Entry takes lines like Squat 60x8x3 — weight first, then reps (60 kg, 8 reps, 3 sets). Extra workouts are welcome; they just do not advance the plan." },
+      text: "Quick Entry lets you log a workout in shorthand, one line at a time. Extra workouts are welcome; they just do not advance the plan." },
     { id: "stats", view: "stats",
       target: '[aria-labelledby="distance-heading"]',
       title: "Stats: proof you are improving",

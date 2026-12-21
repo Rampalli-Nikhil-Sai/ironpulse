@@ -24,9 +24,24 @@ test("tour covers profile then each tab in order, no rings step", () => {
   }
   assert.match(Logic.TOUR_STEPS[0].text, /profile, account and sync/);
   assert.match(Logic.TOUR_STEPS[2].text, /Test Days and deload/);
-  assert.match(Logic.TOUR_STEPS[3].text, /Squat 60x8x3/);
-  assert.match(Logic.TOUR_STEPS[3].text, /weight first, then reps/);
+  assert.match(Logic.TOUR_STEPS[3].text, /shorthand/);
+  /* No exercise detail in the tour copy: no exercise names,
+   * prescriptions or set/rep breakdowns. */
+  for (const step of Logic.TOUR_STEPS) {
+    assert.doesNotMatch(step.text,
+      /\b(squat|bench press|deadlift|kg|reps|sets)\b|\d+x\d+/i);
+  }
   assert.match(Logic.TOUR_STEPS[4].text, /Personal Records/);
   assert.match(Logic.TOUR_STEPS[5].text, /hidden blocks of five/);
   assert.equal(Logic.TOUR_KEY, "ironpulse.tourSeen");
+});
+
+test("tour keeps the bottom nav on screen, undimmed", () => {
+  const fs = require("node:fs");
+  const css = fs.readFileSync(__dirname + "/../css/styles.css", "utf8");
+  /* Backdrop stops above the nav; nav raised above backdrop;
+   * tooltip card bottom clears the nav height. */
+  assert.match(css, /\.tour-backdrop \{[^}]*bottom: calc\(76px/);
+  assert.match(css, /body\.tour-open \.bottom-nav \{[^}]*z-index: 58/);
+  assert.match(css, /\.tour-card \{[^}]*bottom: calc\(92px/);
 });

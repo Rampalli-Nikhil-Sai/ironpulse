@@ -1599,9 +1599,24 @@ body.gate-active .bottom-nav { display: none; }
 .sync-size-warn { color: var(--pulse-deep, #b23c12); font-weight: 600; }
 
 /* ---------- Guided quick tour ---------- */
+/* The menu/tabs stay on screen for the whole tour: the backdrop
+ * stops above the bottom nav and the nav sits above the backdrop,
+ * undimmed, with its active tab showing where the tour is. The
+ * tooltip card floats above the nav and never covers it. */
 .tour-backdrop {
-  position: fixed; inset: 0; z-index: 55;
+  position: fixed; left: 0; right: 0; top: 0; z-index: 55;
+  bottom: calc(76px + env(safe-area-inset-bottom));
   background: rgba(3, 8, 20, 0.62);
+}
+body.tour-open .bottom-nav {
+  z-index: 58;
+  box-shadow: 0 -6px 24px rgba(10, 30, 60, 0.28);
+}
+body.tour-open .bottom-nav .nav-btn.active {
+  outline: 2px solid var(--pulse); outline-offset: -2px;
+}
+body.tour-open main {
+  padding-bottom: calc(120px + env(safe-area-inset-bottom));
 }
 .tour-highlight {
   position: relative; z-index: 56;

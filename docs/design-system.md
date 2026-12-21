@@ -330,7 +330,7 @@ with full format help behind a `?` button — 30px visible circle
 beside its heading, 44px hit area (same pattern reopens
 "How IronPulse works" beside "Your next session" on Today, with the
 rings pulled up tight under the title/whisper). New athletes with no logs see a
-guided 6-step spotlight quick tour on landing Today after profile onboarding, switching tab per step (profile → Today → Week → Log → Stats → Rewards, returning to Today at the end; Next/Back/Skip, progress dots, Esc; replayable from the `?` help; existing athletes never auto-see it; completion/skip stored device-local
+guided 6-step spotlight quick tour on landing Today after profile onboarding, switching tab per step (profile → Today → Week → Log → Stats → Rewards, bottom menu/tabs kept on screen and undimmed throughout with the tooltip above it, copy kept generic with no exercise detail, returning to Today at the end; Next/Back/Skip, progress dots, Esc; replayable from the `?` help; existing athletes never auto-see it; completion/skip stored device-local
 stores device-local `ironpulse.firstRunSeen`, never synced; athletes
 with workouts on record never see it). Safety copy (stop-if-it-hurts,
 medical disclaimer) stays visible and unshortened in substance.
