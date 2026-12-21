@@ -364,7 +364,9 @@ NoiseFit lesson adapted in the classic theme: three SVG rings
 tabular numerals, small labels, and a verdict word; tapping a ring
 explains its formula. Below: a circular athlete strip (streak, week
 km, level, BMI, next test) and a one-sentence insight card with an
-expandable why. Sync status is a whisper under the Today title —
+expandable why and a × clear button. Clearing is device-local and
+keyed to that date + insight, so it stays cleared on reload while a
+new day or changed insight returns. Sync status is a whisper under the Today title —
 "Synced · just now" fades after a few seconds; offline, error, and
 verify-email states persist and tap through to the compact account
 card. Ring formulas: Readiness base 82 adjusted by felt, soreness,

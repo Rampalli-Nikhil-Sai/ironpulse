@@ -115,6 +115,7 @@
    * the screens layer highlights. Device-local seen flag, never
    * synced. */
   var TOUR_KEY = "ironpulse.tourSeen";
+  var INSIGHT_DISMISSED_KEY = "ironpulse.insightDismissed";
   var TOUR_STEPS = [
     { id: "profile", view: "today", target: ".bib-identity",
       title: "Profile",
@@ -2877,6 +2878,25 @@
     return { sentence: sentence, why: why };
   }
 
+  /* Insight dismissal identity: date + exact insight copy. Clearing
+   * hides that insight on this device across reloads; a new day or
+   * changed insight has a different identity and returns. A small
+   * deterministic hash keeps the device-local value compact. */
+  function insightIdentity(todayIso, insight) {
+    var text = String(todayIso || "") + "|" +
+      String(insight && insight.sentence || "") + "|" +
+      String(insight && insight.why || "");
+    var hash = 5381;
+    for (var i = 0; i < text.length; i++) {
+      hash = ((hash << 5) + hash + text.charCodeAt(i)) >>> 0;
+    }
+    return String(todayIso || "") + ":" + hash.toString(36);
+  }
+
+  function shouldShowInsight(dismissedIdentity, identity) {
+    return !identity || dismissedIdentity !== identity;
+  }
+
   var MAX_SETS = 10;
 
   /* Pure decision, exported for tests: onboarding shows only for an
@@ -3159,6 +3179,7 @@
     FIRST_RUN_STEPS: FIRST_RUN_STEPS,
     shouldShowFirstRun: shouldShowFirstRun,
     TOUR_KEY: TOUR_KEY,
+    INSIGHT_DISMISSED_KEY: INSIGHT_DISMISSED_KEY,
     TOUR_STEPS: TOUR_STEPS,
     shouldShowTour: shouldShowTour,
     disclosureHtml: disclosureHtml,
@@ -3293,6 +3314,8 @@
     todayRings: todayRings,
     athleteStrip: athleteStrip,
     todayInsight: todayInsight,
+    insightIdentity: insightIdentity,
+    shouldShowInsight: shouldShowInsight,
     MAX_SETS: MAX_SETS,
     shouldShowProfileOnboarding: shouldShowProfileOnboarding,
     clampSetCount: clampSetCount,

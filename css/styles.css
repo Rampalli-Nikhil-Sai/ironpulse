@@ -342,6 +342,19 @@ main { max-width: 760px; margin: 0 auto; padding: 28px var(--page-pad) 12px; }
   border-radius: var(--radius-card); box-shadow: var(--shadow);
   padding: 16px var(--card-pad) 8px; margin-top: 14px;
 }
+.insight-head {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 12px;
+}
+.insight-clear {
+  flex: 0 0 auto; width: 44px; height: 44px; margin: -12px -14px -8px 0;
+  border: 0; border-radius: 999px; background: transparent;
+  color: var(--ink-soft); font: inherit; font-size: 1.35rem;
+  line-height: 1; cursor: pointer;
+}
+.insight-clear:hover, .insight-clear:focus-visible {
+  background: var(--card-soft); color: var(--ink);
+}
 .insight-kicker {
   margin: 0 0 6px; font-size: var(--text-label); font-weight: 850;
   text-transform: uppercase; letter-spacing: 0.16em;

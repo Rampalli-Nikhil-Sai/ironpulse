@@ -26,6 +26,7 @@
   var FIRST_RUN_STEPS = Logic.FIRST_RUN_STEPS;
   var shouldShowFirstRun = Logic.shouldShowFirstRun;
   var TOUR_KEY = Logic.TOUR_KEY;
+  var INSIGHT_DISMISSED_KEY = Logic.INSIGHT_DISMISSED_KEY;
   var TOUR_STEPS = Logic.TOUR_STEPS;
   var shouldShowTour = Logic.shouldShowTour;
   var disclosureHtml = Logic.disclosureHtml;
@@ -122,6 +123,8 @@
   var todayRings = Logic.todayRings;
   var athleteStrip = Logic.athleteStrip;
   var todayInsight = Logic.todayInsight;
+  var insightIdentity = Logic.insightIdentity;
+  var shouldShowInsight = Logic.shouldShowInsight;
   var MAX_SETS = Logic.MAX_SETS;
   var shouldShowProfileOnboarding = Logic.shouldShowProfileOnboarding;
   var clampSetCount = Logic.clampSetCount;
@@ -180,6 +183,15 @@
     try { global.localStorage.setItem(TOUR_KEY, "1"); }
     catch (err) { /* in-session only */ }
     markFirstRunSeen();
+  }
+  function dismissedInsightIdentity() {
+    try {
+      return global.localStorage.getItem(INSIGHT_DISMISSED_KEY) || "";
+    } catch (err) { return ""; }
+  }
+  function dismissInsight(identity) {
+    try { global.localStorage.setItem(INSIGHT_DISMISSED_KEY, identity); }
+    catch (err) { /* in-session render still removes the card */ }
   }
   /* Suggested session the log form was prefilled from, if any.
    * Key + sequence index are stamped onto the workout at save time
@@ -932,6 +944,38 @@
       "</span></button>";
   }
 
+  function insightCardHtml(insight) {
+    var identity = insightIdentity(todayIso, insight);
+    if (!shouldShowInsight(dismissedInsightIdentity(), identity)) {
+      return "";
+    }
+    return '<article class="insight-card" id="today-insight">' +
+      '<div class="insight-head"><p class="insight-kicker">' +
+      "✦ Insight</p>" +
+      '<button type="button" class="insight-clear" ' +
+      'id="insight-clear-btn" data-insight-identity="' +
+      escapeHtml(identity) + '" aria-label="Clear insight" ' +
+      'title="Clear insight">×</button></div>' +
+      '<p class="insight-sentence">' +
+      escapeHtml(insight.sentence) + "</p>" +
+      disclosureHtml("today-insight-why", "Why?",
+        "<p>" + escapeHtml(insight.why) + "</p>",
+        disclosureOpen("today-insight-why")) +
+      "</article>";
+  }
+
+  function wireInsightClear() {
+    var btn = $("insight-clear-btn");
+    if (!btn) return;
+    btn.addEventListener("click", function () {
+      dismissInsight(btn.getAttribute("data-insight-identity") || "");
+      var card = $("today-insight");
+      if (card) card.remove();
+      var next = $("log-today-btn") || $("log-another-btn");
+      if (next) next.focus({ preventScroll: true });
+    });
+  }
+
   function todayDashboardHtml(session, reveal) {
     var rings = todayRings(state, todayIso);
     var insight = todayInsight(state, todayIso, session, rings);
@@ -969,13 +1013,7 @@
           '<span class="athlete-chip-label">' +
           escapeHtml(chip.label) + "</span></span>";
       }).join("") + "</div>" +
-      '<article class="insight-card"><p class="insight-kicker">' +
-      "✦ Insight</p><p class=\"insight-sentence\">" +
-      escapeHtml(insight.sentence) + "</p>" +
-      disclosureHtml("today-insight-why", "Why?",
-        "<p>" + escapeHtml(insight.why) + "</p>",
-        disclosureOpen("today-insight-why")) +
-      "</article></section>";
+      insightCardHtml(insight) + "</section>";
     return html;
   }
 
@@ -1032,6 +1070,7 @@
         toast("Blank log — extra workout, plan unchanged.");
       });
       wireRingButtons();
+      wireInsightClear();
       return;
     }
     var html = todayDashboardHtml(session, reveal) +
@@ -1074,6 +1113,7 @@
     });
 
     wireRingButtons();
+    wireInsightClear();
     wireExerciseGuides();
   }
 
