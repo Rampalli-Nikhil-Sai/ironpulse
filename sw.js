@@ -1,4 +1,4 @@
-const CACHE = 'ironpulse-v51';
+const CACHE = 'ironpulse-v52';
 /* Asset URLs carry the release version (?v=51) and are precached
  * atomically with cache.addAll: a page can never pair a new shell with
  * stale scripts/styles from a previous release (the Android stale-mix

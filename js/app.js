@@ -812,6 +812,7 @@
     if (markSeen) markTourSeen();
     /* The tour walks the tabs; always land back on Today. */
     switchView("today", true);
+    global.scrollTo({ top: 0, behavior: "auto" });
     renderFirstRun();
     var target = (tourReturnFocus &&
         document.contains(tourReturnFocus))
@@ -828,18 +829,13 @@
     var root = $("tour-root");
     if (!step || !root) { endTour(true); return; }
     clearTourHighlight();
-    /* Each step lives on its own tab; switch before highlighting. */
+    /* Each step lives on its own tab. Switch and settle at the very
+     * top before highlighting, so the page never jumps mid-tour and
+     * the highlighted element is the only thing emphasised. */
     switchView(step.view || "today", true);
+    global.scrollTo({ top: 0, behavior: "auto" });
     var target = document.querySelector(step.target);
-    if (target) {
-      target.classList.add("tour-highlight");
-      if (step.placement !== "top" && target.scrollIntoView) {
-        target.scrollIntoView({
-          behavior: tourReducedMotion() ? "auto" : "smooth",
-          block: "center"
-        });
-      }
-    }
+    if (target) target.classList.add("tour-highlight");
     var last = tourStepIndex === TOUR_STEPS.length - 1;
     var dots = TOUR_STEPS.map(function (_, i) {
       return '<span class="tour-dot' +
@@ -885,7 +881,8 @@
     tourStepIndex = 0;
     tourReturnFocus = document.activeElement;
     document.body.classList.add("tour-open");
-    switchView("today");
+    switchView("today", true);
+    global.scrollTo({ top: 0, behavior: "auto" });
     showTourStep(true);
   }
 

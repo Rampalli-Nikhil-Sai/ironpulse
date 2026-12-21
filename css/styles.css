@@ -1601,8 +1601,9 @@ body.gate-active .bottom-nav { display: none; }
 /* ---------- Guided quick tour ---------- */
 /* The menu/tabs stay on screen for the whole tour: the backdrop
  * stops above the bottom nav and the nav sits above the backdrop,
- * undimmed, with its active tab showing where the tour is. The
- * tooltip card floats above the nav and never covers it. */
+ * undimmed in its normal state — no extra outline, so the step's
+ * highlighted element is the only emphasis. The tooltip card floats
+ * above the nav and never covers it. */
 .tour-backdrop {
   position: fixed; left: 0; right: 0; top: 0; z-index: 55;
   bottom: calc(76px + env(safe-area-inset-bottom));
@@ -1611,9 +1612,6 @@ body.gate-active .bottom-nav { display: none; }
 body.tour-open .bottom-nav {
   z-index: 58;
   box-shadow: 0 -6px 24px rgba(10, 30, 60, 0.28);
-}
-body.tour-open .bottom-nav .nav-btn.active {
-  outline: 2px solid var(--pulse); outline-offset: -2px;
 }
 body.tour-open main {
   padding-bottom: calc(120px + env(safe-area-inset-bottom));
@@ -1625,7 +1623,7 @@ body.tour-open main {
   box-shadow: 0 0 0 6px rgba(242, 98, 46, 0.25),
     0 12px 36px rgba(0, 0, 0, 0.35);
 }
-.bottom-nav.tour-highlight, .bib.tour-highlight { border-radius: 0; }
+.bib-identity.tour-highlight { border-radius: 999px; }
 .tour-card {
   position: fixed; z-index: 57;
   left: 16px; right: 16px;
@@ -1634,6 +1632,11 @@ body.tour-open main {
   background: var(--card); color: var(--ink);
   border: 1px solid var(--line); border-radius: 20px;
   padding: 20px; box-shadow: 0 18px 48px rgba(0, 0, 0, 0.38);
+  animation: tour-card-in 220ms var(--ease-out) both;
+}
+@keyframes tour-card-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
 }
 .tour-card-top {
   bottom: auto; top: calc(84px + env(safe-area-inset-top));

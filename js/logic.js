@@ -116,25 +116,25 @@
    * synced. */
   var TOUR_KEY = "ironpulse.tourSeen";
   var TOUR_STEPS = [
-    { id: "profile", view: "today", target: ".bib-avatar-wrap",
-      title: "Your profile lives here",
-      text: "Tap the pencil on your picture to edit your athlete profile, account and sync. Your nickname and level stay in this slim header on every tab." },
+    { id: "profile", view: "today", target: ".bib-identity",
+      title: "Profile",
+      text: "Tap the pencil to edit your profile, account and sync." },
     { id: "today", view: "today", target: "#log-today-btn",
-      title: "Today: your next session",
-      text: "Your session waits for you — complete it to unlock the next one. Skipping days never skips sessions, and Log this session prefills everything." },
+      title: "Today's session",
+      text: "It waits for you. Complete it to unlock the next; skipping days never skips sessions." },
     { id: "week", view: "week", target: "#week-list",
-      title: "Week: what is coming",
-      text: "The upcoming sequence in order, including Test Days and deload weeks. Nothing is tied to calendar dates — it moves when you complete sessions." },
+      title: "Week",
+      text: "Your upcoming sessions in order, including Test Days and deload weeks." },
     { id: "log", view: "log", target: ".quick-entry",
-      title: "Log: type it in shorthand",
-      text: "Quick Entry lets you log a workout in shorthand, one line at a time. Extra workouts are welcome; they just do not advance the plan." },
+      title: "Log",
+      text: "Quick Entry logs a workout in shorthand, one line at a time." },
     { id: "stats", view: "stats",
       target: '[aria-labelledby="distance-heading"]',
-      title: "Stats: proof you are improving",
-      text: "Distance graph with Weekly to 1Y ranges, benchmark Test Day results, and your Personal Records as they grow." },
+      title: "Stats",
+      text: "Distance, benchmark results and Personal Records — proof you are improving." },
     { id: "rewards", view: "rewards", target: "#level-list",
-      title: "Rewards: XP and levels",
-      text: "Suggested sessions earn full XP; extras earn a little. Levels reveal in hidden blocks of five as you climb." }
+      title: "Rewards",
+      text: "Earn XP, climb levels, and reveal hidden blocks of five." }
   ];
 
   /* Auto-start only for genuinely new athletes: no workouts yet, tour

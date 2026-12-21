@@ -20,8 +20,9 @@ test("tour covers profile then each tab in order, no rings step", () => {
   assert.ok(!Logic.TOUR_STEPS.some(s => s.id === "rings" ||
     /rings/.test(s.target)));
   for (const step of Logic.TOUR_STEPS) {
-    assert.ok(step.target && step.title && step.text.length > 30);
+    assert.ok(step.target && step.title && step.text.length > 20);
   }
+  assert.equal(Logic.TOUR_STEPS[0].target, ".bib-identity");
   assert.match(Logic.TOUR_STEPS[0].text, /profile, account and sync/);
   assert.match(Logic.TOUR_STEPS[2].text, /Test Days and deload/);
   assert.match(Logic.TOUR_STEPS[3].text, /shorthand/);
@@ -33,6 +34,7 @@ test("tour covers profile then each tab in order, no rings step", () => {
   }
   assert.match(Logic.TOUR_STEPS[4].text, /Personal Records/);
   assert.match(Logic.TOUR_STEPS[5].text, /hidden blocks of five/);
+  assert.equal(Logic.TOUR_STEPS[1].title, "Today's session");
   assert.equal(Logic.TOUR_KEY, "ironpulse.tourSeen");
 });
 
@@ -44,4 +46,13 @@ test("tour keeps the bottom nav on screen, undimmed", () => {
   assert.match(css, /\.tour-backdrop \{[^}]*bottom: calc\(76px/);
   assert.match(css, /body\.tour-open \.bottom-nav \{[^}]*z-index: 58/);
   assert.match(css, /\.tour-card \{[^}]*bottom: calc\(92px/);
+  /* No extra outline on the active tab: the highlighted element
+   * (profile on step 1) is the only emphasis. */
+  assert.doesNotMatch(css, /body\.tour-open \.bottom-nav \.nav-btn\.active/);
+  const app = fs.readFileSync(__dirname + "/../js/app.js", "utf8");
+  const html = fs.readFileSync(__dirname + "/../index.html", "utf8");
+  assert.match(html, /id="today-heading"[^>]*>Today's session</);
+  /* Every tour step settles at the top; no scrollIntoView jumps. */
+  assert.match(app, /switchView\(step\.view \|\| "today", true\);\s+global\.scrollTo\(\{ top: 0/);
+  assert.doesNotMatch(app, /target\.scrollIntoView/);
 });

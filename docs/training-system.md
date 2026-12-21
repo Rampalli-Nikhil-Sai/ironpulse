@@ -35,7 +35,7 @@ In cycle 1 (baseline, Session 4 — only reached after Sessions 1–3 are comple
 
 Stop-if-it-hurts guidance is part of the session. Benchmarks are never deload- or adaptation-scaled (comparability is the point); hard + high soreness never swaps Test Day away — it stays pending (rest first, test fresh), and trim/progress ratings only soften the effort guidance. Result fields prefill blank so nothing is recorded that was not done. A logged test is an ordinary workout with `session_key: "test-day"` and earns full suggested-session XP.
 
-Results feed the next block's recommendations, derived from the latest comparison only (adjustments never stack), explained by a "Benchmark update" note on Your next session / Next sessions and on the Stats Benchmarks card:
+Results feed the next block's recommendations, derived from the latest comparison only (adjustments never stack), explained by a "Benchmark update" note on Today's session / Next sessions and on the Stats Benchmarks card:
 
 | Result vs previous test | Adjustment |
 | --- | --- |
