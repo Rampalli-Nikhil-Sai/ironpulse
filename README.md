@@ -8,7 +8,7 @@ It combines running with the work that makes running sustainable: strength train
 
 ## Tests
 
-Pure logic (scheduling, adaptation, XP, Quick Entry parsing, benchmarks, rings) lives in `js/logic.js` with no DOM/storage dependencies and is covered by the Node test suite in `tests/` — run `npm test` (no dependencies, no build step). CI runs the same suite on every push (`.github/workflows/test.yml`). Screens and wiring live in `js/app.js`.
+Pure logic (scheduling, adaptation, XP, Quick Entry parsing, benchmarks, rings) lives in `js/logic.js` with no DOM/storage dependencies and is covered by the Node test suite in `tests/` — run `npm test` (no dependencies, no build step). A GitHub Actions workflow (`.github/workflows/test.yml`) is prepared to run the same suite on every push; it needs to be added by the repo owner once, as the GitHub integration used for pushes cannot write workflow files. Screens and wiring live in `js/app.js`.
 
 ## Why IronPulse exists
 
