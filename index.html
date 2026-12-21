@@ -62,8 +62,8 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 .ip-splash-bar i{width:100%}
 }
 </style>
-<link rel="stylesheet" href="css/fonts.css?v=48">
-<link rel="stylesheet" href="css/styles.css?v=48">
+<link rel="stylesheet" href="css/fonts.css?v=49">
+<link rel="stylesheet" href="css/styles.css?v=49">
 </head>
 <body>
 <div id="ip-splash" role="status" aria-label="IronPulse is loading" title="Tap to skip">
@@ -385,6 +385,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
         <li><strong>Log in shorthand.</strong> Quick Entry reads lines like <code>Squat 60x8x3</code>.</li>
         <li><strong>Earn XP.</strong> Suggested sessions earn full XP; extras earn 25%.</li>
       </ol>
+      <button type="button" class="btn btn-ghost" id="tour-replay-btn">Replay quick tour</button>
     </div>
     <div id="first-run"></div>
     <div id="today-session"></div>
@@ -599,6 +600,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
     <p>Training aid, not medical advice. Sharp or persistent pain: see a clinician.</p>
   </footer>
 </main>
+<div id="tour-root"></div>
 
 <nav class="bottom-nav" aria-label="Main">
   <button type="button" data-view="today" class="nav-btn active" aria-current="page"><span aria-hidden="true">◎</span>Today</button>
@@ -610,11 +612,11 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/library.js?v=48"></script>
-<script src="js/logic.js?v=48"></script>
-<script src="js/guides.js?v=48"></script>
-<script src="js/app.js?v=48"></script>
-<script type="module" src="js/firebase-sync.js?v=48"></script>
+<script src="js/library.js?v=49"></script>
+<script src="js/logic.js?v=49"></script>
+<script src="js/guides.js?v=49"></script>
+<script src="js/app.js?v=49"></script>
+<script type="module" src="js/firebase-sync.js?v=49"></script>
 <script>
 if ('serviceWorker' in navigator) {
   /* Cache-skew guard (Android Chrome / installed PWA): when a new

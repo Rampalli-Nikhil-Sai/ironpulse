@@ -330,7 +330,7 @@ with full format help behind a `?` button — 30px visible circle
 beside its heading, 44px hit area (same pattern reopens
 "How IronPulse works" beside "Your next session" on Today, with the
 rings pulled up tight under the title/whisper). New athletes with no logs see a
-one-time 3-step first-run card after profile onboarding ("Got it"
+guided 5-step spotlight quick tour on landing Today after profile onboarding (rings → session → tabs/Quick Entry → Stats → Rewards/profile; Next/Back/Skip, progress dots, Esc; replayable from the `?` help; existing athletes never auto-see it; completion/skip stored device-local
 stores device-local `ironpulse.firstRunSeen`, never synced; athletes
 with workouts on record never see it). Safety copy (stop-if-it-hurts,
 medical disclaimer) stays visible and unshortened in substance.

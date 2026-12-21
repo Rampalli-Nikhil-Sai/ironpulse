@@ -109,6 +109,33 @@
       (open ? "" : " hidden") + ">" + bodyHtml + "</div></div>";
   }
 
+  /* Guided quick tour for newly signed-up athletes landing on Today.
+   * Five spotlight steps; targets are selectors the screens layer
+   * highlights. Device-local seen flag, never synced. */
+  var TOUR_KEY = "ironpulse.tourSeen";
+  var TOUR_STEPS = [
+    { id: "rings", target: ".rings", title: "Your day at a glance",
+      text: "Readiness, Effort and Progress — three rings, no homework. Tap any ring to see how it is worked out." },
+    { id: "session", target: "#log-today-btn", title: "Your session waits for you",
+      text: "Complete it to unlock the next one. Skipping days never skips sessions, and Log this session prefills everything." },
+    { id: "nav", target: ".bottom-nav", placement: "top",
+      title: "Five tabs, that is it",
+      text: "Week previews what is coming. Log takes shorthand like Squat 60x8x3 — weight first, then reps." },
+    { id: "stats", target: '[data-view="stats"]', placement: "top",
+      title: "Proof you are improving",
+      text: "Stats holds your distance graph, benchmark Test Days and Personal Records as they grow." },
+    { id: "rewards", target: ".bib", title: "XP, levels and your profile",
+      text: "Suggested sessions earn full XP in Rewards. The pencil on your picture opens profile, account and sync." }
+  ];
+
+  /* Auto-start only for genuinely new athletes: no workouts yet, tour
+   * not seen, and the old first-run card not already dismissed (that
+   * would be double guidance). Existing athletes never auto-see it;
+   * anyone can replay it from the ? help. */
+  function shouldShowTour(tourSeen, firstRunSeen, workoutCount) {
+    return !tourSeen && !firstRunSeen && !(Number(workoutCount) > 0);
+  }
+
   function firstRunStepsHtml() {
     return '<ol class="first-run-steps">' + FIRST_RUN_STEPS.map(
       function (step) {
@@ -3030,6 +3057,9 @@
     FIRST_RUN_KEY: FIRST_RUN_KEY,
     FIRST_RUN_STEPS: FIRST_RUN_STEPS,
     shouldShowFirstRun: shouldShowFirstRun,
+    TOUR_KEY: TOUR_KEY,
+    TOUR_STEPS: TOUR_STEPS,
+    shouldShowTour: shouldShowTour,
     disclosureHtml: disclosureHtml,
     firstRunStepsHtml: firstRunStepsHtml,
     categoryLabel: categoryLabel,

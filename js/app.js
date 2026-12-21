@@ -25,6 +25,9 @@
   var FIRST_RUN_KEY = Logic.FIRST_RUN_KEY;
   var FIRST_RUN_STEPS = Logic.FIRST_RUN_STEPS;
   var shouldShowFirstRun = Logic.shouldShowFirstRun;
+  var TOUR_KEY = Logic.TOUR_KEY;
+  var TOUR_STEPS = Logic.TOUR_STEPS;
+  var shouldShowTour = Logic.shouldShowTour;
   var disclosureHtml = Logic.disclosureHtml;
   var firstRunStepsHtml = Logic.firstRunStepsHtml;
   var categoryLabel = Logic.categoryLabel;
@@ -167,6 +170,15 @@
   function markFirstRunSeen() {
     try { global.localStorage.setItem(FIRST_RUN_KEY, "1"); }
     catch (err) { /* in-session only */ }
+  }
+  function tourSeen() {
+    try { return global.localStorage.getItem(TOUR_KEY) === "1"; }
+    catch (err) { return false; }
+  }
+  function markTourSeen() {
+    try { global.localStorage.setItem(TOUR_KEY, "1"); }
+    catch (err) { /* in-session only */ }
+    markFirstRunSeen();
   }
   /* Suggested session the log form was prefilled from, if any.
    * Key + sequence index are stamped onto the workout at save time
@@ -555,6 +567,7 @@
     }
     global.scrollTo({ top: 0 });
     if (message) toast(message);
+    global.setTimeout(maybeStartTour, 350);
   }
 
   function skipProfileOnboarding() {
@@ -753,7 +766,11 @@
   function renderFirstRun() {
     var host = $("first-run");
     if (!host) return;
-    if (!shouldShowFirstRun(firstRunSeen(), state.workouts.length)) {
+    /* The guided tour replaces the first-run card for new athletes,
+     * and once the tour is done the card would be double guidance. */
+    if (tourSeen() ||
+        shouldShowTour(tourSeen(), firstRunSeen(), state.workouts.length) ||
+        !shouldShowFirstRun(firstRunSeen(), state.workouts.length)) {
       host.innerHTML = "";
       return;
     }
@@ -767,6 +784,120 @@
     });
   }
 
+
+
+  /* ---------- guided quick tour (new athletes) ---------- */
+  var tourActive = false;
+  var tourStepIndex = 0;
+  var tourReturnFocus = null;
+
+  function tourReducedMotion() {
+    return !!(global.matchMedia &&
+      global.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
+
+  function clearTourHighlight() {
+    document.querySelectorAll(".tour-highlight").forEach(function (el) {
+      el.classList.remove("tour-highlight");
+    });
+  }
+
+  function endTour(markSeen) {
+    if (!tourActive) return;
+    tourActive = false;
+    clearTourHighlight();
+    var root = $("tour-root");
+    if (root) root.innerHTML = "";
+    document.body.classList.remove("tour-open");
+    if (markSeen) markTourSeen();
+    renderFirstRun();
+    var target = (tourReturnFocus &&
+        document.contains(tourReturnFocus))
+      ? tourReturnFocus : $("today-heading");
+    tourReturnFocus = null;
+    if (target && target.focus) {
+      target.setAttribute("tabindex", "-1");
+      target.focus({ preventScroll: true });
+    }
+  }
+
+  function showTourStep(focusCard) {
+    var step = TOUR_STEPS[tourStepIndex];
+    var root = $("tour-root");
+    if (!step || !root) { endTour(true); return; }
+    clearTourHighlight();
+    var target = document.querySelector(step.target);
+    if (target) {
+      target.classList.add("tour-highlight");
+      if (step.placement !== "top" && target.scrollIntoView) {
+        target.scrollIntoView({
+          behavior: tourReducedMotion() ? "auto" : "smooth",
+          block: "center"
+        });
+      }
+    }
+    var last = tourStepIndex === TOUR_STEPS.length - 1;
+    var dots = TOUR_STEPS.map(function (_, i) {
+      return '<span class="tour-dot' +
+        (i === tourStepIndex ? " active" : "") +
+        '" aria-hidden="true"></span>';
+    }).join("");
+    root.innerHTML =
+      '<div class="tour-backdrop"></div>' +
+      '<div class="tour-card' +
+      (step.placement === "top" ? " tour-card-top" : "") +
+      '" role="dialog" aria-modal="true" aria-labelledby="tour-title" ' +
+      'aria-describedby="tour-text">' +
+      '<p class="tour-kicker">Quick tour · ' + (tourStepIndex + 1) +
+      " of " + TOUR_STEPS.length + "</p>" +
+      '<h3 id="tour-title" tabindex="-1">' + escapeHtml(step.title) +
+      '</h3><p id="tour-text">' + escapeHtml(step.text) + "</p>" +
+      '<div class="tour-dots" aria-hidden="true">' + dots + "</div>" +
+      '<div class="tour-actions">' +
+      '<button type="button" class="btn btn-ghost" id="tour-skip">' +
+      "Skip tour</button>" +
+      (tourStepIndex > 0
+        ? '<button type="button" class="btn btn-ghost" id="tour-back">' +
+          "Back</button>" : "") +
+      '<button type="button" class="btn btn-primary" id="tour-next">' +
+      (last ? "Done" : "Next") + "</button></div></div>";
+    $("tour-skip").addEventListener("click", function () {
+      endTour(true);
+    });
+    var back = $("tour-back");
+    if (back) back.addEventListener("click", function () {
+      tourStepIndex -= 1; showTourStep(true);
+    });
+    $("tour-next").addEventListener("click", function () {
+      if (last) { endTour(true); return; }
+      tourStepIndex += 1; showTourStep(true);
+    });
+    if (focusCard) $("tour-next").focus({ preventScroll: true });
+  }
+
+  function startTour() {
+    if (tourActive) return;
+    tourActive = true;
+    tourStepIndex = 0;
+    tourReturnFocus = document.activeElement;
+    document.body.classList.add("tour-open");
+    switchView("today");
+    showTourStep(true);
+  }
+
+  /* Auto-start once a new athlete actually lands inside Today:
+   * gate resolved, profile onboarding finished, Today visible. */
+  function maybeStartTour() {
+    if (tourActive || profileOnboardingActive || profileSheetOpen) return;
+    var rootEl = document.documentElement;
+    if (rootEl.classList.contains("gate-pending") ||
+        rootEl.classList.contains("profile-pending")) return;
+    var today = $("view-today");
+    if (!today || today.classList.contains("hidden")) return;
+    if (!shouldShowTour(tourSeen(), firstRunSeen(),
+        state.workouts.length)) return;
+    startTour();
+  }
 
   /* Today dashboard: three rings, athlete strip, one insight.
    * Ring = SVG circle, stroke-dasharray from score; tapping a ring
@@ -2296,6 +2427,8 @@
     renderStats();
     renderRewards();
     evaluateProfileFlow();
+    if (tourActive) showTourStep(false);
+    else global.setTimeout(maybeStartTour, 350);
   }
 
   /* ---------- navigation & events ---------- */
@@ -2348,8 +2481,29 @@
       if (event.target === event.currentTarget) closeProfileSheet();
     });
     document.addEventListener("keydown", function (event) {
+      if (tourActive && event.key === "Escape") { endTour(true); return; }
+      if (tourActive && event.key === "Tab") {
+        var card = document.querySelector(".tour-card");
+        if (card) {
+          var btns = card.querySelectorAll("button");
+          var first = btns[0], lastBtn = btns[btns.length - 1];
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault(); lastBtn.focus();
+          } else if (!event.shiftKey &&
+              document.activeElement === lastBtn) {
+            event.preventDefault(); first.focus();
+          }
+        }
+        return;
+      }
       if (event.key === "Escape" && profileSheetOpen) closeProfileSheet();
       trapProfileSheetTab(event);
+    });
+    var replay = $("tour-replay-btn");
+    if (replay) replay.addEventListener("click", function () {
+      var panel = $("today-help");
+      if (panel) panel.hidden = true;
+      startTour();
     });
     $("custom-category").innerHTML = categoryOptionsHtml("strength");
     buildLogForm(null);
