@@ -191,6 +191,11 @@
    * untouched, Quick Entry / save may correct the default (Run) to
    * the dominant exercise category; an explicit choice always wins. */
   var logCategoryTouched = false;
+  /* Run minutes/km the suggested-session prefill started with. While
+   * the athlete leaves the run entries alone, the prefilled overall
+   * totals stand; once an entry edit moves a total away from this
+   * baseline, the edited entries become the recorded totals. */
+  var prefillRunTotals = null;
 
   function loadState() {
     try {
@@ -1244,14 +1249,8 @@
     refreshAutoTotals();
   }
 
-  /*
-   * Live overall totals: while the overall Duration/Distance fields are
-   * blank or were auto-filled from run entries (data-auto), keep them in
-   * step with the run minutes/kilometres typed below. The moment the
-   * athlete edits an overall field by hand it stops auto-updating and
-   * their value wins at save time (see deriveWorkoutTotals).
-   */
-  function refreshAutoTotals() {
+  /* Run minutes/kilometres currently typed into the exercise blocks. */
+  function currentRunTotals() {
     var exercises = [];
     document.querySelectorAll("#log-exercises .log-exercise").forEach(function (block) {
       var name = block.querySelector(".exercise-select").value;
@@ -1263,16 +1262,46 @@
         sets: readBlockSets(block)
       });
     });
-    var totals = runTotals(exercises);
-    [["log-duration", totals.durationMin], ["log-distance", totals.distanceKm]]
+    return runTotals(exercises);
+  }
+
+  /*
+   * Live overall totals: while the overall Duration/Distance fields are
+   * blank or were auto-filled from run entries (data-auto), keep them in
+   * step with the run minutes/kilometres typed below. A suggested-
+   * session prefill (data-prefill) stands only while the run entries
+   * are untouched — editing an entry (4.7 km → 3 km) moves its total
+   * off the prefill baseline and the edited entries take over. The
+   * moment the athlete edits an overall field by hand it stops
+   * auto-updating and their value wins at save time.
+   */
+  function refreshAutoTotals() {
+    var totals = currentRunTotals();
+    [["log-duration", totals.durationMin,
+      prefillRunTotals && prefillRunTotals.durationMin],
+     ["log-distance", totals.distanceKm,
+      prefillRunTotals && prefillRunTotals.distanceKm]]
       .forEach(function (pair) {
         var input = $(pair[0]);
         if (!input) return;
-        if (input.value === "" || input.getAttribute("data-auto") === "1") {
+        var prefillEdited = input.getAttribute("data-prefill") === "1" &&
+          Math.abs(pair[1] - (Number(pair[2]) || 0)) > 0.001;
+        if (input.value === "" ||
+            input.getAttribute("data-auto") === "1" || prefillEdited) {
           input.value = pair[1] > 0 ? pair[1] : "";
+          input.removeAttribute("data-prefill");
           input.setAttribute("data-auto", "1");
         }
       });
+  }
+
+  /* Where an overall total came from: typed by hand, auto-filled from
+   * run entries, or the untouched suggested-session prefill. */
+  function totalSource(id) {
+    var input = $(id);
+    if (input.getAttribute("data-auto") === "1") return "auto";
+    if (input.getAttribute("data-prefill") === "1") return "prefill";
+    return "hand";
   }
 
   function wireExerciseBlock(block) {
@@ -1437,10 +1466,15 @@
     $("log-category").innerHTML = categoryOptionsHtml(session ? session.category : "run");
     $("log-duration").value = session ? session.durationMin : "";
     $("log-distance").value = session && session.distanceKm ? session.distanceKm : "";
-    /* Session-prefilled overall values count as the athlete's own: run
-     * entries below must not overwrite them (no double counting). */
-    $("log-duration").removeAttribute("data-auto");
-    $("log-distance").removeAttribute("data-auto");
+    /* Session-prefilled overall values are estimates, not hand-typed:
+     * they stand while the run entries are untouched, but editing an
+     * entry makes the edited values the recorded totals. */
+    prefillRunTotals = null;
+    ["log-duration", "log-distance"].forEach(function (id) {
+      $(id).removeAttribute("data-auto");
+      if (session) $(id).setAttribute("data-prefill", "1");
+      else $(id).removeAttribute("data-prefill");
+    });
     $("log-soreness").value = "0";
     var felt = document.querySelector('input[name="felt"][value="just_right"]');
     if (felt) felt.checked = true;
@@ -1471,6 +1505,8 @@
        * stays collapsed until Add exercise / Quick Entry creates one. */
       setExercisesExpanded(false);
     }
+    /* Baseline for spotting edits to the prefilled run entries. */
+    if (session) prefillRunTotals = currentRunTotals();
   }
 
   /* ---------- Quick Entry + Repeat last workout ---------- */
@@ -1806,8 +1842,11 @@
     $("log-category").innerHTML = categoryOptionsHtml(last.category || "strength");
     $("log-duration").value = "";
     $("log-distance").value = "";
-    $("log-duration").setAttribute("data-auto", "1");
-    $("log-distance").setAttribute("data-auto", "1");
+    prefillRunTotals = null;
+    ["log-duration", "log-distance"].forEach(function (id) {
+      $(id).removeAttribute("data-prefill");
+      $(id).setAttribute("data-auto", "1");
+    });
     $("log-soreness").value = "0";
     var felt = document.querySelector('input[name="felt"][value="just_right"]');
     if (felt) felt.checked = true;
@@ -1870,9 +1909,30 @@
       duration_min: cleanSetNumber($("log-duration").value, 1440, 1),
       exercises: exercises
     };
-    /* Blank overall fields inherit the run minutes/kilometres; typed
-     * overall values win and are never added to (no double counting). */
-    deriveWorkoutTotals(workout);
+    /* Edited run entries are the source of truth: auto-filled totals
+     * follow them, an untouched prefill stands only while its entries
+     * are unedited, and only an overall value the athlete actually
+     * typed wins over the entries. Never added together. */
+    var durationSource = totalSource("log-duration");
+    var distanceSource = totalSource("log-distance");
+    deriveWorkoutTotals(workout, {
+      durationSource: durationSource,
+      distanceSource: distanceSource,
+      baselineDurationMin: prefillRunTotals && prefillRunTotals.durationMin,
+      baselineDistanceKm: prefillRunTotals && prefillRunTotals.distanceKm
+    });
+    if (durationSource === "hand" && workout.duration_min != null) {
+      workout.duration_hand = true;
+    }
+    if (distanceSource === "hand" && workout.distance_km != null) {
+      workout.distance_hand = true;
+    }
+    if (durationSource === "auto" ||
+        (durationSource === "prefill" && prefillRunTotals &&
+         Math.abs(runTotals(exercises).durationMin -
+           prefillRunTotals.durationMin) > 0.001)) {
+      workout.duration_derived = true;
+    }
     if (pendingLogSessionKey) workout.session_key = pendingLogSessionKey;
     workout.session_index = pendingLogSessionIndex;
     workout.xp_awarded = xpForWorkout(workout);
@@ -2608,10 +2668,12 @@
     $("repeat-last").addEventListener("click", repeatLastWorkout);
     updateRepeatButton();
 
-    /* Hand-editing an overall total stops it auto-following run entries. */
+    /* Hand-editing an overall total makes it the athlete's own: it
+     * stops auto-following run entries and wins at save time. */
     ["log-duration", "log-distance"].forEach(function (id) {
       $(id).addEventListener("input", function (event) {
         event.target.removeAttribute("data-auto");
+        event.target.removeAttribute("data-prefill");
       });
     });
 

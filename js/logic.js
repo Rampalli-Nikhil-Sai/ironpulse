@@ -499,18 +499,35 @@
   }
 
   /*
-   * Fill blank overall duration/distance from the run entries. Values the
-   * athlete typed into the overall fields always win, and run entries are
-   * never added on top of them — so totals can never double-count.
+   * Resolve overall duration/distance against the run entries, which are
+   * the source of truth once edited. Source per field (options):
+   *   "hand"    — athlete actually typed the overall field: it wins.
+   *   "auto"    — overall field auto-filled from run entries: follow them.
+   *   "prefill" — suggested-session estimate: keep it while the run
+   *               entries are untouched, but the moment their total
+   *               moves away from the prefill baseline, the edited
+   *               entries win (editing 4.7 km to 3 km records 3 km).
+   * No source (legacy/import): blank fields inherit run totals only.
+   * Run entries are never added on top of an overall value, so totals
+   * can never double-count.
    */
-  function deriveWorkoutTotals(workout) {
+  function deriveWorkoutTotals(workout, options) {
+    var opts = options || {};
     var totals = runTotals(workout.exercises);
-    if (workout.duration_min == null && totals.durationMin > 0) {
-      workout.duration_min = totals.durationMin;
-    }
-    if (workout.distance_km == null && totals.distanceKm > 0) {
-      workout.distance_km = totals.distanceKm;
-    }
+    [["duration_min", totals.durationMin, opts.durationSource,
+      opts.baselineDurationMin],
+     ["distance_km", totals.distanceKm, opts.distanceSource,
+      opts.baselineDistanceKm]].forEach(function (field) {
+      var key = field[0], total = field[1], source = field[2],
+        baseline = field[3];
+      if (source === "auto" ||
+          (source === "prefill" &&
+           Math.abs(total - (Number(baseline) || 0)) > 0.001)) {
+        workout[key] = total > 0 ? total : null;
+      } else if (workout[key] == null && total > 0) {
+        workout[key] = total;
+      }
+    });
     return workout;
   }
 
@@ -576,6 +593,16 @@
     else delete out.session_index;
     out.duration_min = cleanSetNumber(workout.duration_min, 1440, 1);
     out.distance_km = cleanSetNumber(workout.distance_km, 500, 2);
+    /* How the overall totals were set. Only a literal true survives:
+     * *_hand = athlete typed the overall field (it wins over the run
+     * entries); duration_derived = overall duration follows the run
+     * entries. Legacy logs carry neither flag. */
+    if (workout.duration_hand === true) out.duration_hand = true;
+    else delete out.duration_hand;
+    if (workout.distance_hand === true) out.distance_hand = true;
+    else delete out.distance_hand;
+    if (workout.duration_derived === true) out.duration_derived = true;
+    else delete out.duration_derived;
     out.exercises = (Array.isArray(workout.exercises) ? workout.exercises : [])
       .map(function (ex) {
         if (!ex || typeof ex !== "object") return null;
@@ -590,7 +617,24 @@
         };
       })
       .filter(Boolean);
-    return deriveWorkoutTotals(out);
+    deriveWorkoutTotals(out);
+    /* Edited run entries are the source of truth for distance: unless
+     * the athlete hand-typed the overall distance, it always equals
+     * the run sets' kilometres. This also heals logs saved before the
+     * prefill fix, where an edited set (3 km) was recorded under the
+     * untouched prefilled total (4.7 km). Duration keeps the session
+     * total (warm-up etc. included) unless it was derived from the
+     * run entries, in which case it follows them. */
+    var totals = runTotals(out.exercises);
+    if (!out.distance_hand && totals.distanceKm > 0) {
+      out.distance_km = totals.distanceKm;
+    }
+    if (out.duration_derived && totals.durationMin > 0 &&
+        out.duration_min !== totals.durationMin) {
+      out.duration_min = totals.durationMin;
+      if (out.xp_awarded != null) out.xp_awarded = xpForWorkout(out);
+    }
+    return out;
   }
 
   function formatPace(durationMin, distanceKm) {
@@ -2489,8 +2533,8 @@
   /* Distance graph ranges (Stats): Weekly = last 8 Monday-start
    * weeks, Monthly = last 6 calendar months, 6M = last 26 weeks,
    * 1Y = last 12 calendar months. Distance comes only from
-   * workout.distance_km, which is derived from run entries at save /
-   * sanitise time when blank (hand-typed totals win), so a run logged
+   * workout.distance_km, which follows the (edited) run entries at
+   * save / sanitise time unless hand-typed, so a run logged
    * with both set kilometres and an overall distance is never counted
    * twice. Future-dated workouts are excluded. */
   var DISTANCE_RANGES = [
