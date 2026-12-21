@@ -110,22 +110,31 @@
   }
 
   /* Guided quick tour for newly signed-up athletes landing on Today.
-   * Five spotlight steps; targets are selectors the screens layer
-   * highlights. Device-local seen flag, never synced. */
+   * Six spotlight steps, one per area: profile, then each tab in
+   * order. Each step names the view to switch to and the selector
+   * the screens layer highlights. Device-local seen flag, never
+   * synced. */
   var TOUR_KEY = "ironpulse.tourSeen";
   var TOUR_STEPS = [
-    { id: "rings", target: ".rings", title: "Your day at a glance",
-      text: "Readiness, Effort and Progress — three rings, no homework. Tap any ring to see how it is worked out." },
-    { id: "session", target: "#log-today-btn", title: "Your session waits for you",
-      text: "Complete it to unlock the next one. Skipping days never skips sessions, and Log this session prefills everything." },
-    { id: "nav", target: ".bottom-nav", placement: "top",
-      title: "Five tabs, that is it",
-      text: "Week previews what is coming. Log takes shorthand like Squat 60x8x3 — weight first, then reps." },
-    { id: "stats", target: '[data-view="stats"]', placement: "top",
-      title: "Proof you are improving",
-      text: "Stats holds your distance graph, benchmark Test Days and Personal Records as they grow." },
-    { id: "rewards", target: ".bib", title: "XP, levels and your profile",
-      text: "Suggested sessions earn full XP in Rewards. The pencil on your picture opens profile, account and sync." }
+    { id: "profile", view: "today", target: ".bib-avatar-wrap",
+      title: "Your profile lives here",
+      text: "Tap the pencil on your picture to edit your athlete profile, account and sync. Your nickname and level stay in this slim header on every tab." },
+    { id: "today", view: "today", target: "#log-today-btn",
+      title: "Today: your next session",
+      text: "Your session waits for you — complete it to unlock the next one. Skipping days never skips sessions, and Log this session prefills everything." },
+    { id: "week", view: "week", target: "#week-list",
+      title: "Week: what is coming",
+      text: "The upcoming sequence in order, including Test Days and deload weeks. Nothing is tied to calendar dates — it moves when you complete sessions." },
+    { id: "log", view: "log", target: ".quick-entry",
+      title: "Log: type it in shorthand",
+      text: "Quick Entry takes lines like Squat 60x8x3 — weight first, then reps (60 kg, 8 reps, 3 sets). Extra workouts are welcome; they just do not advance the plan." },
+    { id: "stats", view: "stats",
+      target: '[aria-labelledby="distance-heading"]',
+      title: "Stats: proof you are improving",
+      text: "Distance graph with Weekly to 1Y ranges, benchmark Test Day results, and your Personal Records as they grow." },
+    { id: "rewards", view: "rewards", target: "#level-list",
+      title: "Rewards: XP and levels",
+      text: "Suggested sessions earn full XP; extras earn a little. Levels reveal in hidden blocks of five as you climb." }
   ];
 
   /* Auto-start only for genuinely new athletes: no workouts yet, tour

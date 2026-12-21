@@ -810,6 +810,8 @@
     if (root) root.innerHTML = "";
     document.body.classList.remove("tour-open");
     if (markSeen) markTourSeen();
+    /* The tour walks the tabs; always land back on Today. */
+    switchView("today", true);
     renderFirstRun();
     var target = (tourReturnFocus &&
         document.contains(tourReturnFocus))
@@ -826,6 +828,8 @@
     var root = $("tour-root");
     if (!step || !root) { endTour(true); return; }
     clearTourHighlight();
+    /* Each step lives on its own tab; switch before highlighting. */
+    switchView(step.view || "today", true);
     var target = document.querySelector(step.target);
     if (target) {
       target.classList.add("tour-highlight");
@@ -2433,7 +2437,7 @@
 
   /* ---------- navigation & events ---------- */
 
-  function switchView(view) {
+  function switchView(view, instant) {
     ["today", "week", "log", "stats", "rewards"].forEach(function (name) {
       $("view-" + name).classList.toggle("hidden", name !== view);
     });
@@ -2443,7 +2447,7 @@
       if (active) btn.setAttribute("aria-current", "page");
       else btn.removeAttribute("aria-current");
     });
-    global.scrollTo({ top: 0, behavior: "smooth" });
+    global.scrollTo({ top: 0, behavior: instant ? "auto" : "smooth" });
   }
 
   function numberOrNull(value) {
