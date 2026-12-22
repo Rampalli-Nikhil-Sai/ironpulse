@@ -8,7 +8,7 @@ const Logic = require("../js/logic.js");
 const root = path.join(__dirname, "..");
 const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
 
-test("Christmas season is Dec 20-Jan 1 local, then normal returns", () => {
+test("Christmas season is Dec 20-Jan 1 local, then snow/logo retire", () => {
   const at = (y, m, d) => new Date(y, m - 1, d, 12);
   assert.equal(Logic.isChristmasSeason(at(2026, 12, 19)), false);
   assert.equal(Logic.isChristmasSeason(at(2026, 12, 20)), true);
@@ -56,10 +56,11 @@ test("Christmas CSS: unified tokens, snow sparkle, reduced motion", () => {
   assert.doesNotMatch(css, /html\.christmas \.bottom-nav \{[^}]*display/);
 });
 
-function christmasTokens(css, marker) {
+function christmasTokens(css, marker, selector = "html.christmas:root {") {
   const at = css.indexOf(marker);
   assert.ok(at >= 0, `missing ${marker}`);
-  const open = css.indexOf("html.christmas:root {", at);
+  const open = css.indexOf(selector, at);
+  assert.ok(open >= 0, `missing ${selector} after ${marker}`);
   const block = css.slice(open, css.indexOf("\n  }", open));
   const tokens = {};
   for (const m of block.matchAll(/(--[a-z-]+):\s*(#[0-9a-f]{6})/gi)) {
@@ -77,9 +78,9 @@ function contrast(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-test("Christmas light scheme white/blue/red, AA pairs, dark untouched", () => {
+test("Permanent light white/blue/red year-round, AA pairs, darks untouched", () => {
   const css = read("css/styles.css");
-  const light = christmasTokens(css, "Christmas light scheme, white/blue/red");
+  const light = christmasTokens(css, "Permanent light scheme, white/blue/red", ":root {");
   // Only white, blue and red: pale-blue canvas, white cards, navy text.
   assert.equal(light["--paper"], "#eef5ff");
   assert.equal(light["--card"], "#ffffff");
@@ -112,20 +113,42 @@ test("Christmas light scheme white/blue/red, AA pairs, dark untouched", () => {
     assert.ok(contrast(arc, light["--track"]) >= 3, `${arc} vs track`);
     assert.ok(contrast(arc, light["--ring-disc"]) >= 3, `${arc} vs disc`);
   }
-  // Light-only component overrides live inside the light media block,
-  // with pale-blue/white snow and no pine/gold leftovers.
-  const lightBlock = css.slice(css.indexOf("Christmas light scheme, white/blue/red"));
-  assert.match(lightBlock, /@media \(prefers-color-scheme: light\)/);
-  assert.match(lightBlock, /christmas-sparkle-light/);
-  assert.match(lightBlock, /rgba\(125,184,255/);
-  assert.match(lightBlock, /html\.christmas \.ring-progress \.ring-arc \{ stroke: #1d5fae; \}/);
-  assert.match(lightBlock, /html\.christmas \.ring-effort \.ring-arc \{ stroke: #b51f38; \}/);
-  assert.match(lightBlock, /html\.christmas \.bottom-nav \{/);
-  assert.doesNotMatch(lightBlock, /#0f4427|#175c36|#082417|#dde8d0|#8a5a00|#d99a26|rgba\(20,83,45|rgba\(185,122,18/);
-  // Critical splash/welcome styles carry the same light palette.
+  // Permanent components are NOT christmas-scoped: they apply on
+  // Jan 2 and in July exactly as on Dec 25. No pine/gold leftovers.
+  const permBlock = css.slice(css.indexOf("Permanent light scheme"),
+    css.indexOf("Christmas season (Dec 20-Jan 1"));
+  assert.match(permBlock, /@media \(prefers-color-scheme: light\)/);
+  assert.match(permBlock, /\.ring-progress \.ring-arc \{ stroke: #1d5fae; \}/);
+  assert.match(permBlock, /\.ring-effort \.ring-arc \{ stroke: #b51f38; \}/);
+  assert.match(permBlock, /\.ring-readiness \.ring-arc \{ stroke: #1456a0; \}/);
+  assert.match(permBlock, /\.bottom-nav \{/);
+  assert.match(permBlock, /\.btn-primary \{/);
+  assert.doesNotMatch(permBlock, /christmas|sparkle/);
+  assert.doesNotMatch(permBlock, /#0f4427|#175c36|#082417|#dde8d0|#8a5a00|#d99a26|#f2622e|#6d3bd1|rgba\(20,83,45|rgba\(185,122,18/);
+  // Snow is seasonal only, in both schemes.
+  assert.match(css, /html\.christmas body::before/);
+  assert.doesNotMatch(css, /(?<!html\.christmas )body::before \{[^}]*christmas-sparkle/);
+  const lightXmas = css.slice(css.indexOf("Christmas light scheme:"));
+  assert.match(lightXmas, /christmas-sparkle-light/);
+  assert.match(lightXmas, /rgba\(125,184,255/);
+  // Pine Christmas tokens/components are dark-scheme only, so they
+  // can never override the permanent light scheme in season.
+  assert.match(css, /@media \(prefers-color-scheme: dark\) \{\nhtml\.christmas:root \{\n  --ink-navy: #0a2a1c;/);
+  assert.match(css, /@media \(prefers-color-scheme: dark\) \{\nhtml\.christmas \.bib \{/);
+  // Critical splash/welcome styles: permanent light palette without
+  // snow; Christmas light adds the snow dots on the same palette.
   const html = read("index.html");
+  assert.match(html, /@media \(prefers-color-scheme:light\)\{\nhtml,body\{background:#eef5ff\}/);
   assert.match(html, /prefers-color-scheme:light[\s\S]*html\.christmas #ip-splash\{color:#0a1f44/);
   assert.match(html, /#eef5ff/);
+  // Date x scheme matrix for theme-color, pre-paint and in app.js:
+  // light always #eef5ff, dark classic #060d1d, dark Christmas pine.
+  assert.match(html, /light\?"#eef5ff":\(festive\?"#071a12":"#060d1d"\)/);
+  assert.match(read("js/app.js"),
+    /light \? "#eef5ff" : \(festive \? "#071a12" : "#060d1d"\)/);
+  // Classic dark (outside Christmas) tokens unchanged.
+  assert.match(css, /--paper: #060d1d;/);
+  assert.match(css, /--card: #101a2e;/);
   // Dark scheme values exactly as shipped in v60 — do not drift.
   const dark = christmasTokens(css, "html.christmas:root {\n    --paper: #07130f");
   assert.deepEqual(

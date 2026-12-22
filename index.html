@@ -14,13 +14,16 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon.svg">
 <script>
-/* Seasonal theme decided before paint (mirrors isChristmasSeason in
- * js/logic.js): Dec 20-Jan 1 local gets the Christmas logo/theme. */
+/* Theme decided before paint (mirrors isChristmasSeason in
+ * js/logic.js): light scheme is permanent white/blue/red; Dec 20-Jan 1
+ * local adds the Christmas logo/snow and pine dark scheme. */
 (function(){var d=new Date(),m=d.getMonth(),day=d.getDate();
-if((m===11&&day>=20)||(m===0&&day===1)){
-document.documentElement.classList.add("christmas");
+var festive=(m===11&&day>=20)||(m===0&&day===1);
+var light=window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches;
 var t=document.querySelector('meta[name="theme-color"]');
-if(t)t.setAttribute("content",window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches?"#eef5ff":"#071a12");
+if(t)t.setAttribute("content",light?"#eef5ff":(festive?"#071a12":"#060d1d"));
+if(festive){
+document.documentElement.classList.add("christmas");
 var i=document.querySelector('link[rel="icon"]');
 if(i)i.setAttribute("href","icons/icon-christmas.svg");
 var a=document.querySelector('link[rel="apple-touch-icon"]');
@@ -77,6 +80,15 @@ html.christmas .ip-splash-greeting{color:#ffe3a3}
 html.christmas .ip-splash-bar i{background:linear-gradient(90deg,#c1273f,#f2c14e)}
 html.christmas .welcome,html.christmas .profile-onboarding{background:linear-gradient(160deg,#04120c 0%,#0a2a1c 58%,#14532d 100%)}
 @media (prefers-color-scheme:light){
+html,body{background:#eef5ff}
+#ip-splash{color:#0a1f44;background:radial-gradient(circle at 68% 78%,rgba(125,184,255,.35),transparent 42%),radial-gradient(circle at 12% 92%,rgba(193,39,63,.20),transparent 46%),linear-gradient(160deg,#ffffff 0%,#eef5ff 55%,#dbeafe 100%)}
+.ip-splash-brand span{color:#c1273f}
+.ip-splash-pulse path{stroke:#c1273f;filter:drop-shadow(0 0 8px rgba(193,39,63,.45))}
+.ip-splash-greeting{color:#123f7b}
+.ip-splash-bar{background:rgba(18,63,123,.18)}
+.ip-splash-bar i{background:linear-gradient(90deg,#1d5fae,#c1273f)}
+.welcome-brand span{color:#ff8fa3}
+html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome,html.profile-pending .profile-onboarding{background:radial-gradient(circle at 88% -10%,rgba(125,184,255,.38),transparent 46%),radial-gradient(circle at 8% 0%,rgba(193,39,63,.34),transparent 42%),linear-gradient(160deg,#071c3d 0%,#0a2c5c 58%,#1456a0 100%)}
 html.christmas body{background:#eef5ff}
 html.christmas #ip-splash{color:#0a1f44;background:radial-gradient(circle at 18% 12%,rgba(125,184,255,.55) 0 2px,transparent 3px),radial-gradient(circle at 82% 22%,rgba(29,95,174,.35) 0 2px,transparent 3px),radial-gradient(circle at 68% 78%,rgba(125,184,255,.35),transparent 42%),radial-gradient(circle at 12% 92%,rgba(193,39,63,.20),transparent 46%),linear-gradient(160deg,#ffffff 0%,#eef5ff 55%,#dbeafe 100%)}
 html.christmas .ip-splash-brand span,html.christmas .welcome-brand span{color:#c1273f}
@@ -93,8 +105,8 @@ html.christmas .welcome,html.christmas .profile-onboarding{background:radial-gra
 .ip-splash-bar i{width:100%}
 }
 </style>
-<link rel="stylesheet" href="css/fonts.css?v=64">
-<link rel="stylesheet" href="css/styles.css?v=64">
+<link rel="stylesheet" href="css/fonts.css?v=65">
+<link rel="stylesheet" href="css/styles.css?v=65">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -664,11 +676,11 @@ html.christmas .welcome,html.christmas .profile-onboarding{background:radial-gra
 
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-<script defer src="js/library.js?v=64"></script>
-<script defer src="js/logic.js?v=64"></script>
-<script defer src="js/guides.js?v=64"></script>
-<script defer src="js/app.js?v=64"></script>
-<script type="module" src="js/firebase-sync.js?v=64"></script>
+<script defer src="js/library.js?v=65"></script>
+<script defer src="js/logic.js?v=65"></script>
+<script defer src="js/guides.js?v=65"></script>
+<script defer src="js/app.js?v=65"></script>
+<script type="module" src="js/firebase-sync.js?v=65"></script>
 <script>
 if ('serviceWorker' in navigator) {
   /* Cache-skew guard (Android Chrome / installed PWA): when a new

@@ -127,8 +127,8 @@
   }
 
   /* Christmas season: Dec 20-Jan 1 local time. The screens layer
-   * toggles html.christmas from this; outside the window the normal
-   * unified theme returns automatically. */
+   * toggles html.christmas from this (logo, snow, pine dark scheme);
+   * the light white/blue/red scheme is permanent year-round. */
   function isChristmasSeason(date) {
     var d = date instanceof Date ? date : new Date(date);
     if (isNaN(d.getTime())) return false;

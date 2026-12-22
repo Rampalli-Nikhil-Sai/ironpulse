@@ -1751,11 +1751,105 @@ body.tour-open { overflow: hidden; }
   .tour-card, .tour-highlight { transition: none; animation: none; }
 }
 
+/* ---------- Permanent light scheme, white/blue/red (2026-12-22) ----------
+ * The Christmas light palette the athlete liked, now year-round:
+ * white cards on a very pale blue canvas, navy text, blue
+ * borders/buttons/nav/rings, cranberry-red accent. No pine, gold,
+ * orange or violet in light tokens/components (asserted in tests);
+ * AA text pairs. Snow and the wreath logo stay Christmas-only
+ * (below); dark classic and Christmas dark are untouched. */
+@media (prefers-color-scheme: light) {
+  :root {
+    --ink-navy: #071c3d;
+    --navy: #123f7b;
+    --navy-2: #1d5fae;
+    --pulse: #c1273f;
+    --pulse-deep: #8f0f2e;
+    --pulse-soft: #fde7ec;
+    --gold: #1d5fae;
+    --gold-deep: #123f7b;
+    --gold-soft: #dbeafe;
+    --paper: #eef5ff;
+    --card: #ffffff;
+    --card-soft: #e3efff;
+    --ink: #0a1f44;
+    --ink-soft: #38517a;
+    --line: #b9d2f2;
+    --line-strong: #6f97c9;
+    --success: #1456a0;
+    --success-soft: #dbeafe;
+    --danger: #a31621;
+    --danger-soft: #fde7ec;
+    --warn-soft: #dbeafe;
+    --warn-line: #1d5fae;
+    --violet: #1d5fae;
+    --violet-deep: #123f7b;
+    --violet-soft: #dbeafe;
+    --info: #1456a0;
+    --info-soft: #dbeafe;
+    --ring-disc: #eef5ff;
+    --glow: rgba(43, 108, 216, 0.20);
+    --btn-bg: #123f7b;
+    --btn-fg: #ffffff;
+    --btn-bg-hover: #0a2c5c;
+    --chip-bg: #dbeafe;
+    --chip-fg: #123f7b;
+    --track: #c7dcf7;
+    --nav-bg: rgba(255, 255, 255, 0.97);
+    --focus: rgba(143, 15, 46, 0.7);
+    --shadow: 0 1px 3px rgba(10, 31, 68, 0.12), 0 12px 30px rgba(18, 63, 123, 0.16);
+    --shadow-lift: 0 3px 8px rgba(10, 31, 68, 0.14), 0 18px 40px rgba(18, 63, 123, 0.20);
+  }
+  .bib {
+    background:
+      radial-gradient(circle at 92% -60%, rgba(125, 184, 255, 0.50), transparent 52%),
+      radial-gradient(circle at 4% 130%, rgba(193, 39, 63, 0.38), transparent 44%),
+      linear-gradient(155deg, #071c3d 0%, #0a2c5c 52%, #1456a0 100%);
+  }
+  .card { border-color: #a9c6ec; }
+  input[type="text"], input[type="number"],
+  input[type="date"], input[type="email"],
+  input[type="password"], select {
+    background: #ffffff;
+  }
+  .ring-svg-wrap {
+    box-shadow: inset 0 0 0 1px var(--line-strong), 0 8px 22px rgba(18, 63, 123, 0.18);
+  }
+  .ring-readiness .ring-arc { stroke: #1456a0; }
+  .ring-effort .ring-arc { stroke: #b51f38; }
+  .ring-progress .ring-arc { stroke: #1d5fae; }
+  .xp-fill { background: linear-gradient(90deg, #1d5fae, #c1273f); }
+  .bar-fill { background: linear-gradient(90deg, #1456a0, #4d96ff); }
+  .dist-bar { background: linear-gradient(180deg, #4d96ff, #1456a0); }
+  .dist-col.current .dist-bar {
+    background: linear-gradient(180deg, #e63950, #b51f38);
+  }
+  .btn-primary {
+    background: linear-gradient(160deg, #1d5fae, #0a2c5c);
+    box-shadow: inset 0 -3px 0 #c1273f, 0 8px 20px rgba(18,63,123,.35);
+  }
+  .btn-primary:hover { background: #123f7b; }
+  .bottom-nav {
+    border-top-color: var(--line-strong);
+    box-shadow: 0 -6px 24px rgba(18, 63, 123, 0.16);
+  }
+  .nav-btn.active::after { background: #b51f38; }
+  .welcome-brand span { color: #ff8fa3; }
+  .welcome,
+  .profile-onboarding {
+    background:
+      radial-gradient(circle at 88% -10%, rgba(125,184,255,.38), transparent 46%),
+      radial-gradient(circle at 8% 0%, rgba(193,39,63,.34), transparent 42%),
+      linear-gradient(160deg, #071c3d 0%, #0a2c5c 58%, #1456a0 100%);
+  }
+}
+
 /* ---------- Christmas season (Dec 20-Jan 1, html.christmas) ----------
- * One unified festive skin over the classic system: deep pine,
- * cranberry and warm gold, subtle snow sparkle. Same layout, copy,
- * tour and navigation; normal theme returns automatically Jan 2.
- * Text pairs checked AA in both schemes. */
+ * Seasonal layer only: wreath logo, snow sparkle, and (dark scheme)
+ * deep pine/cranberry/gold. Light keeps the permanent white/blue/red
+ * scheme above plus snow/logo. Same layout, copy, tour and
+ * navigation; on Jan 2 snow/logo and Christmas dark retire, light
+ * white/blue/red stays. Text pairs checked AA in both schemes. */
 .season-logo { display: none; }
 html.christmas .season-logo { display: block; }
 html.christmas .season-logo-header {
@@ -1766,6 +1860,7 @@ html.christmas .season-logo-welcome {
   width: 72px; height: 72px; margin-bottom: 14px; border-radius: 18px;
   box-shadow: 0 10px 28px rgba(0,0,0,.35);
 }
+@media (prefers-color-scheme: dark) {
 html.christmas:root {
   --ink-navy: #0a2a1c;
   --navy: #14532d;
@@ -1800,7 +1895,6 @@ html.christmas:root {
   --shadow: 0 1px 3px rgba(10, 42, 28, 0.08), 0 10px 28px rgba(20, 83, 45, 0.12);
   --shadow-lift: 0 3px 6px rgba(10, 42, 28, 0.12), 0 16px 38px rgba(20, 83, 45, 0.18);
 }
-@media (prefers-color-scheme: dark) {
   html.christmas:root {
     --paper: #07130f;
     --card: #102019;
@@ -1847,6 +1941,7 @@ html.christmas body::before {
 @keyframes christmas-sparkle {
   from { opacity: 0.22; } to { opacity: 0.42; }
 }
+@media (prefers-color-scheme: dark) {
 html.christmas .bib {
   background:
     radial-gradient(circle at 92% -60%, rgba(242, 193, 78, 0.38), transparent 52%),
@@ -1861,13 +1956,11 @@ html.christmas .btn-primary {
   color: #fff; box-shadow: inset 0 -3px 0 #c1273f, 0 8px 20px rgba(20,83,45,.28);
 }
 html.christmas .btn-primary:hover { background: #14532d; }
-@media (prefers-color-scheme: dark) {
-  html.christmas .btn-primary {
-    background: linear-gradient(160deg, #f2c14e, #d99a26);
-    color: #10231a; box-shadow: inset 0 -3px 0 #c1273f, 0 8px 20px rgba(217,154,38,.25);
-  }
-  html.christmas .btn-primary:hover { background: #f2c14e; }
+html.christmas .btn-primary {
+  background: linear-gradient(160deg, #f2c14e, #d99a26);
+  color: #10231a; box-shadow: inset 0 -3px 0 #c1273f, 0 8px 20px rgba(217,154,38,.25);
 }
+html.christmas .btn-primary:hover { background: #f2c14e; }
 html.christmas .ring-effort .ring-arc { stroke: #e63950; }
 html.christmas .ring-progress .ring-arc { stroke: var(--gold); }
 html.christmas .nav-btn.active { color: var(--info); background: var(--info-soft); }
@@ -1881,56 +1974,12 @@ html.christmas .profile-onboarding {
     radial-gradient(circle at 8% 0%, rgba(193,39,63,.28), transparent 42%),
     linear-gradient(160deg, #04120c 0%, #0a2a1c 58%, #14532d 100%);
 }
-/* Christmas light scheme, white/blue/red (2026-12-22): phone
- * feedback asked for only white, blue and red in light mode, with a
- * light snow effect. Light-only overrides, so the pine/cranberry/gold
- * dark scheme above is untouched: white cards on a very pale blue
- * canvas, navy text, blue borders/buttons/nav/rings, cranberry-red
- * accent, pale-blue snow. The wreath logo itself is unchanged. */
+}
+/* Christmas light scheme: the permanent white/blue/red scheme above
+ * already applies; the season adds only light snow (pale-blue and
+ * white flecks at low opacity, visible on the pale canvas without
+ * dirtying white cards) and the wreath logo. */
 @media (prefers-color-scheme: light) {
-  html.christmas:root {
-    --ink-navy: #071c3d;
-    --navy: #123f7b;
-    --navy-2: #1d5fae;
-    --pulse: #c1273f;
-    --pulse-deep: #8f0f2e;
-    --pulse-soft: #fde7ec;
-    --gold: #1d5fae;
-    --gold-deep: #123f7b;
-    --gold-soft: #dbeafe;
-    --paper: #eef5ff;
-    --card: #ffffff;
-    --card-soft: #e3efff;
-    --ink: #0a1f44;
-    --ink-soft: #38517a;
-    --line: #b9d2f2;
-    --line-strong: #6f97c9;
-    --success: #1456a0;
-    --success-soft: #dbeafe;
-    --danger: #a31621;
-    --danger-soft: #fde7ec;
-    --warn-soft: #dbeafe;
-    --warn-line: #1d5fae;
-    --violet: #1d5fae;
-    --violet-deep: #123f7b;
-    --violet-soft: #dbeafe;
-    --info: #1456a0;
-    --info-soft: #dbeafe;
-    --ring-disc: #eef5ff;
-    --glow: rgba(43, 108, 216, 0.20);
-    --btn-bg: #123f7b;
-    --btn-fg: #ffffff;
-    --btn-bg-hover: #0a2c5c;
-    --chip-bg: #dbeafe;
-    --chip-fg: #123f7b;
-    --track: #c7dcf7;
-    --nav-bg: rgba(255, 255, 255, 0.97);
-    --focus: rgba(143, 15, 46, 0.7);
-    --shadow: 0 1px 3px rgba(10, 31, 68, 0.12), 0 12px 30px rgba(18, 63, 123, 0.16);
-    --shadow-lift: 0 3px 8px rgba(10, 31, 68, 0.14), 0 18px 40px rgba(18, 63, 123, 0.20);
-  }
-  /* Light snow: pale-blue and white flecks at low opacity, visible
-   * on the pale canvas without dirtying white cards. */
   html.christmas body::before {
     background-image:
       radial-gradient(circle, rgba(29,95,174,.42) 1.3px, transparent 1.7px),
@@ -1940,48 +1989,6 @@ html.christmas .profile-onboarding {
   }
   html.christmas .season-logo-header {
     box-shadow: 0 0 0 2px rgba(29, 95, 174, 0.65), 0 4px 12px rgba(10, 31, 68, 0.25);
-  }
-  html.christmas .bib {
-    background:
-      radial-gradient(circle at 92% -60%, rgba(125, 184, 255, 0.50), transparent 52%),
-      radial-gradient(circle at 4% 130%, rgba(193, 39, 63, 0.38), transparent 44%),
-      linear-gradient(155deg, #071c3d 0%, #0a2c5c 52%, #1456a0 100%);
-  }
-  html.christmas .card { border-color: #a9c6ec; }
-  html.christmas input[type="text"], html.christmas input[type="number"],
-  html.christmas input[type="date"], html.christmas input[type="email"],
-  html.christmas input[type="password"], html.christmas select {
-    background: #ffffff;
-  }
-  html.christmas .ring-svg-wrap {
-    box-shadow: inset 0 0 0 1px var(--line-strong), 0 8px 22px rgba(18, 63, 123, 0.18);
-  }
-  html.christmas .ring-readiness .ring-arc { stroke: #1456a0; }
-  html.christmas .ring-effort .ring-arc { stroke: #b51f38; }
-  html.christmas .ring-progress .ring-arc { stroke: #1d5fae; }
-  html.christmas .xp-fill { background: linear-gradient(90deg, #1d5fae, #c1273f); }
-  html.christmas .bar-fill { background: linear-gradient(90deg, #1456a0, #4d96ff); }
-  html.christmas .dist-bar { background: linear-gradient(180deg, #4d96ff, #1456a0); }
-  html.christmas .dist-col.current .dist-bar {
-    background: linear-gradient(180deg, #e63950, #b51f38);
-  }
-  html.christmas .btn-primary {
-    background: linear-gradient(160deg, #1d5fae, #0a2c5c);
-    box-shadow: inset 0 -3px 0 #c1273f, 0 8px 20px rgba(18,63,123,.35);
-  }
-  html.christmas .btn-primary:hover { background: #123f7b; }
-  html.christmas .bottom-nav {
-    border-top-color: var(--line-strong);
-    box-shadow: 0 -6px 24px rgba(18, 63, 123, 0.16);
-  }
-  html.christmas .nav-btn.active::after { background: #b51f38; }
-  html.christmas .welcome-brand span { color: #ff8fa3; }
-  html.christmas .welcome,
-  html.christmas .profile-onboarding {
-    background:
-      radial-gradient(circle at 88% -10%, rgba(125,184,255,.38), transparent 46%),
-      radial-gradient(circle at 8% 0%, rgba(193,39,63,.34), transparent 42%),
-      linear-gradient(160deg, #071c3d 0%, #0a2c5c 58%, #1456a0 100%);
   }
 }
 @keyframes christmas-sparkle-light {

@@ -126,33 +126,38 @@ Rejected:
 
 | Token | Light | Role | Key contrast |
 |---|---|---|---|
-| `--ink-navy` | `#0a1e3c` | Hero, splash, deepest ink | White on it: 16.62:1 |
-| `--navy` | `#0e2242` | Headings, links, primary button | White on it: 15.84:1 |
-| `--pulse` | `#f2622e` | Energy accent, graphic/large only | On ink-navy: 5.19:1; on white 3.20:1 (never body text) |
-| `--pulse-deep` | `#a3330e` | Accent as text on light | On white: 6.91:1; on `--pulse-soft`: 5.20:1; on `--paper`: 5.44:1 |
-| `--paper` | `#e9eef6` | Canvas (pale blue-grey) | `--ink` on it: 15.30:1 |
-| `--card` | `#ffffff` | Card surface | `--ink` on it: 17.82:1 |
-| `--ink` | `#0a1730` | Body text (deep navy) | See above |
-| `--ink-soft` | `#3d4c66` | Secondary text | On white: 8.66:1; on paper: 7.44:1 |
-| `--violet-deep` | `#5527ad` | Progress / test text | On `--violet-soft` `#e7defc`: 7.13:1 |
-| `--info` | `#1759c9` | Blue info / active nav | On white: 6.35:1; on `--info-soft`: 5.13:1 |
-| `--success` | `#0b6b4f` | Done / healthy / recovery | On white: 6.50:1; on soft `#cfe8dc`: 5.02:1 |
-| `--gold-deep` | `#8a5a00` | Rewards text | On `--gold-soft` `#fdeec4`: 5.14:1 |
-| `--danger` | `#b3261e` | Errors, delete | On `--danger-soft` `#f8d7d3`: 4.87:1 |
+| `--ink-navy` | `#071c3d` | Hero, splash, deepest ink | White on it: 16.90:1 |
+| `--navy` | `#123f7b` | Headings, links, primary button | White on it: 10.38:1 |
+| `--pulse` | `#c1273f` | Cranberry-red accent, graphic/large only | On white: 5.79:1 (never body text) |
+| `--pulse-deep` | `#8f0f2e` | Accent as text on light | On white: 9.23:1; on `--pulse-soft`: 7.83:1; on `--paper`: 8.41:1 |
+| `--paper` | `#eef5ff` | Canvas (very pale blue) | `--ink` on it: 14.81:1 |
+| `--card` | `#ffffff` | Card surface | `--ink` on it: 16.25:1 |
+| `--ink` | `#0a1f44` | Body text (deep navy) | See above |
+| `--ink-soft` | `#38517a` | Secondary text | On white: 8.00:1; on paper: 7.29:1 |
+| `--violet-deep` | `#123f7b` | Progress / test text (blue in light) | On `--violet-soft` `#dbeafe`: 8.51:1 |
+| `--info` | `#1456a0` | Blue info / active nav | On white: 7.32:1; on `--info-soft`: 6.00:1 |
+| `--success` | `#1456a0` | Done / healthy / recovery (blue in light) | On white: 7.32:1; on soft `#dbeafe`: 6.00:1 |
+| `--gold-deep` | `#123f7b` | Rewards text (blue in light) | On `--gold-soft` `#dbeafe`: 8.51:1 |
+| `--danger` | `#a31621` | Errors, delete | On `--danger-soft` `#fde7ec`: 6.61:1 |
 
 Dark scheme (`prefers-color-scheme: dark`): deep ink-navy canvas
 `#060d1d`, charcoal-navy card `#101a2e`, ink `#eef3fb` (15.59:1 on
 card), secondary `#a9b8d0` (8.65:1), accent text `#ffb08a`,
 violet text `#c9b3ff` on `#241a44` (8.71:1), info `#7fb0ff` on
 `#12294f` (6.56:1), success `#4cc79a` (8.22:1 on card), primary
-button inverts to white with ink-navy text (16.62:1). Header and
-splash carry the navy gradient + blue glow in both schemes; accent
-semantics are consistent: green readiness/good, pulse orange
-effort, violet progress/test, blue info.
+button inverts to white with ink-navy text (16.62:1). Header carries the
+navy gradient + blue glow in both schemes (light splash is
+white/pale-blue with red pulse). Light scheme is permanently
+white/blue/red (2026-12-22, promoted from the Christmas light
+palette the athlete liked): blue readiness/progress/info, red
+effort/accent, no pine/gold/orange/violet in light tokens. Dark
+classic keeps green readiness/good, pulse orange effort, violet
+progress/test, blue info.
 
 Noise-inspired theme (2026-12-20, after studying NoiseFit
-screenshots): light canvas moved from warm stone to pale blue-grey
-`#e9eef6` with white cards and navy text; dark canvas deepened to
+screenshots): light canvas moved from warm stone to pale blue-grey,
+then (2026-12-22) to the permanent white/blue/red scheme above
+(`#eef5ff` canvas, white cards, navy text); dark canvas deepened to
 `#060d1d` with charcoal-navy cards; a soft blue glow (`--glow`)
 washes the header/rings zone and page top; ring centres sit on a
 disc (`--ring-disc`). Ambience is rationed to those zones — cards
@@ -375,29 +380,38 @@ gap, and benchmark trend (new athletes 75, "Fresh start"); Effort =
 10 km); Progress = XP percent through the current level.
 
 
-## Christmas season (Dec 20–Jan 1)
+## Permanent light scheme + Christmas season (Dec 20–Jan 1)
 
-A single festive skin over the classic system, decided pre-paint from
-the local date (`isChristmasSeason` in `js/logic.js`, mirrored inline
-in `index.html`): `html.christmas` swaps tokens per colour scheme. Dark
-keeps deep pine (`#0a2a1c`/`#14532d`), cranberry (`#c1273f`, text
-`#ffb3ab`) and warm gold (`#f2c14e`). Light, after phone feedback, is
-only white, blue and red: very pale blue canvas (`#eef5ff`), white
-cards with blue borders/shadows, navy text (`#0a1f44`), blue
-buttons/nav/rings (`#123f7b`/`#1d5fae`/`#1456a0`), cranberry-red accent
-(`#c1273f`, text `#8f0f2e`), and pale-blue/white light snow — no pine
-or gold in light tokens or components (asserted in tests), AA text
-pairs in both schemes, dark values unchanged. The logo
-(`icons/icon-christmas.svg`) is a pine wreath with berries, gold star
-and baubles, the cranberry pulse line through its centre, a Santa hat
-resting on the wreath, and subtle snow dots; it appears in the slim
-header, splash ("Merry Christmas" greeting), welcome/onboarding,
-favicon and manifest (normal icon retained as second manifest entry).
-Snow sparkle is a fixed, pointer-transparent dot layer below the nav
-and dialogs, opacity-breathing only and stilled under reduced motion.
-Rings, buttons and nav take seasonal accents (dark: cranberry Effort,
-gold Progress; light: red Effort, blue Readiness/Progress); layout, copy, tour and tab order never change. On Jan 2
-the normal theme returns automatically — no toggle to forget.
+Light scheme is white/blue/red **year-round** (2026-12-22: the
+Christmas light palette was liked and made permanent). Very pale
+blue canvas (`#eef5ff`), white cards with blue borders/shadows,
+navy text (`#0a1f44`), blue buttons/nav/rings
+(`#123f7b`/`#1d5fae`/`#1456a0`), cranberry-red accent (`#c1273f`,
+text `#8f0f2e`), white/pale-blue splash with red pulse — no pine,
+gold, orange or violet in light tokens or components (asserted in
+tests), AA text pairs. It applies on Jan 2 and in July exactly as
+on Dec 25; there is no seasonal light variant to revert.
+
+Christmas (Dec 20–Jan 1 local, `isChristmasSeason` in
+`js/logic.js`, mirrored inline in `index.html`) is now a seasonal
+layer only: the wreath-pulse logo (`icons/icon-christmas.svg` —
+pine wreath, berries, gold star/baubles, cranberry pulse line,
+Santa hat, snow dots) in header/splash/welcome/favicon/manifest
+(normal icon retained as second manifest entry), a gentle snow
+sparkle (fixed, pointer-transparent, below nav/dialogs, opacity
+breathing only, stilled under reduced motion; pale-blue/white in
+light), "Merry Christmas" splash greeting, and — dark scheme only
+— deep pine (`#0a2a1c`/`#14532d`), cranberry (`#e63950`, text
+`#ffb3ab`) and warm gold (`#f2c14e`) tokens/components. Pine
+Christmas rules are scoped to `prefers-color-scheme: dark` so they
+can never override the permanent light scheme. Dark outside the
+season is the classic ink-navy theme. Layout, copy, tour and tab
+order never change; on Jan 2 snow/logo retire and Christmas dark
+returns to classic dark, while light stays white/blue/red.
+
+Date × scheme matrix (theme-color matches): light any date =
+white/blue/red (`#eef5ff`); dark Dec 20–Jan 1 = Christmas pine
+(`#071a12`); dark otherwise = classic navy (`#060d1d`).
 
 ## 14 UI design principles — checklist & audit (2026-12-22, v63)
 
@@ -411,8 +425,9 @@ the v63 audit of all tabs/flows (fixes landed in the same release;
    remove buttons now name their target for screen readers;
    Quick Entry and weigh-in hints wired via `aria-describedby`.
 2. **Consistency** — one component set (pill buttons, chips, cards,
-   disclosure chevrons), one theme per scheme (Christmas light
-   white/blue/red, dark pine), same patterns every tab. Pass.
+   disclosure chevrons), one theme per scheme (permanent light
+   white/blue/red, classic dark, Christmas dark pine in season),
+   same patterns every tab. Pass.
 3. **Visual hierarchy** — rings + Today's session lead Today;
    primary CTA is the only filled button per card; small muted
    labels, large tabular numerals. Pass.

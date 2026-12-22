@@ -3015,7 +3015,12 @@
     var festive = isChristmasSeason(new Date());
     document.documentElement.classList.toggle("christmas", festive);
     var theme = document.querySelector('meta[name="theme-color"]');
-    if (theme) theme.setAttribute("content", festive ? "#071a12" : "#060d1d");
+    var light = global.matchMedia &&
+      global.matchMedia("(prefers-color-scheme: light)").matches;
+    /* Light is permanent white/blue/red; dark is classic navy, or
+     * pine during Christmas. */
+    if (theme) theme.setAttribute("content",
+      light ? "#eef5ff" : (festive ? "#071a12" : "#060d1d"));
     var icon = document.querySelector('link[rel="icon"]');
     if (icon) icon.setAttribute("href",
       festive ? "icons/icon-christmas.svg" : "icons/icon.svg");
