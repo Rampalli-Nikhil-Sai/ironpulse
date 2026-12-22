@@ -453,3 +453,63 @@ Remaining known limits: no screenshot/visual-regression harness
 (consistent and accessible, but not themed); undo covers deletes
 and import, not in-form set/exercise removal (values are re-typable
 and nothing is saved until Save).
+
+## Mobile UX 10 practices — checklist & audit (2026-12-22, v64)
+
+Small screen, one hand, weak signal, half attention: the task must
+be short, work offline, and survive interruption. Status from the
+v64 audit (`tests/mobile-ux.test.js` guards the wiring):
+
+1. **Tap targets for fingers** — primary buttons 48px+, bottom nav
+   56px with 8px gaps, secondary/icon controls 44px minimum (help
+   `?` keeps a 30px visible circle inside a 44px hit area), chips/
+   suggestions/toggles 44px+, 8–10px between adjacent targets.
+   Fixed: nav gap/min-height, distance-toggle gap.
+2. **Key actions in thumb reach** — bottom nav; Today’s Log this
+   session is full-width low in the card; fixed: Log’s Save workout
+   now sticks in a bar above the bottom nav while scrolling the
+   form, releasing at the card end so History is never covered.
+3. **Cut down typing** — Quick Entry shorthand + voice + autocomplete
+   + repeat-last; numeric/decimal keyboards, `enterkeyhint`,
+   autocorrect/spellcheck off for shorthand and auth fields,
+   name/email autofill where the platform offers it. Fixed: hints
+   on every field including dynamic set editors and sign-in.
+4. **One main action per screen** — one filled button per screen/
+   card (Log this session, Save workout, Save profile, Log
+   weigh-in, Create account/Sign in); everything else ghost/quiet.
+   Fixed: Quick Add and first-run “Got it” demoted to secondary.
+5. **Respond to every tap** — global `:active` press feedback on
+   buttons/summaries/labels (transform/opacity only, removed under
+   reduced motion), `touch-action: manipulation`, toasts/whisper/
+   listening states; nothing looks tappable that is not. Fixed:
+   quiet text buttons and icon toggles now answer too.
+6. **Platform navigation** — 5 icon+label bottom destinations;
+   fixed: tabs are hash routes (`#today`…`#rewards`) so the
+   platform Back button walks tabs instead of leaving the app,
+   deep links land on the right tab, tour steps add no history.
+7. **Value before ask** — welcome states the value before sign-in
+   (gate itself is the owner’s chosen flow); mic permission only
+   when Voice is tapped, photo only from its picker, no permission
+   prompts on load. Pass.
+8. **Speed as design** — dependency-free static PWA, precached
+   shell, offline after first load; fixed: app scripts `defer`,
+   splash minimum 1050ms → 650ms (tap-to-skip, 2.5s fallback).
+   Remaining: embedded Inter (`css/fonts.css`, ~130 KB) is
+   render-blocking; kept for offline/no-flash type.
+9. **Interruptions & errors** — fixed: the log form autosaves a
+   device-local draft (`ironpulse.logDraft`, never synced) on every
+   edit, flushes on hide/pagehide, restores after reload with a
+   “Draft restored” status + Clear draft, clears on save, survives
+   cloud-sync rebuilds, and expires after 14 days. Offline queue +
+   sync whisper + specific errors already covered sync failures.
+10. **Accessibility built in** — AA contrast both schemes, pinch-
+    zoom left on (no `user-scalable=no`/`maximum-scale`), rem type
+    so 200% text scaling reflows, inputs `max(16px, 1rem)` (no iOS
+    focus-zoom, still grows with system text), focus-visible,
+    aria state, reduced motion. Fixed: skip-to-content link was
+    trapped inside a CSS comment; it is real markup now.
+
+Remaining known limits: no real-device timing/screenshot harness
+(phone checks are the proof — sticky Save clearance, Back walking
+tabs, draft restore after killing the tab); sticky Save bar is
+inside the Exercises card, so it releases before History by design.

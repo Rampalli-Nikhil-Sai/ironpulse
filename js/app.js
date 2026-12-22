@@ -28,6 +28,12 @@
   var shouldShowFirstRun = Logic.shouldShowFirstRun;
   var TOUR_KEY = Logic.TOUR_KEY;
   var INSIGHT_DISMISSED_KEY = Logic.INSIGHT_DISMISSED_KEY;
+  var APP_VIEWS = Logic.APP_VIEWS;
+  var viewFromHash = Logic.viewFromHash;
+  var hashForView = Logic.hashForView;
+  var LOG_DRAFT_KEY = Logic.LOG_DRAFT_KEY;
+  var sanitiseLogDraft = Logic.sanitiseLogDraft;
+  var logDraftHasContent = Logic.logDraftHasContent;
   var TOUR_STEPS = Logic.TOUR_STEPS;
   var shouldShowTour = Logic.shouldShowTour;
   var disclosureHtml = Logic.disclosureHtml;
@@ -215,6 +221,12 @@
    * totals stand; once an entry edit moves a total away from this
    * baseline, the edited entries become the recorded totals. */
   var prefillRunTotals = null;
+  /* Mobile UX state: current hash-routed tab, and whether the log
+   * form holds unsaved athlete work worth autosaving as a draft. */
+  var currentView = "today";
+  var logDraftDirty = false;
+  var logDraftTimer = null;
+  var restoringLogDraft = false;
 
   function loadState() {
     try {
@@ -292,7 +304,11 @@
         state = normaliseState(remoteState);
         saveState({ keepTimestamp: true, fromSync: true });
         if (typeof document !== "undefined") {
-          buildLogForm(null);
+          /* A cloud update must never eat a half-typed log: capture
+           * the draft, rebuild against the new state, restore it. */
+          var draft = logDraftDirty ? captureLogDraft() : null;
+          buildLogForm(null, { keepDraft: true });
+          if (draft && logDraftHasContent(draft)) restoreLogDraft(draft);
           renderAll();
         }
         return { backupKey: backupKey };
@@ -602,6 +618,7 @@
 
   function finishProfileOnboarding(message) {
     hideProfileOnboarding();
+    switchView("today", true, { history: "replace" });
     var heading = $("today-heading");
     if (heading) {
       heading.setAttribute("tabindex", "-1");
@@ -818,7 +835,7 @@
     }
     host.innerHTML = '<article class="card first-run-card">' +
       "<h3>How IronPulse works</h3>" + firstRunStepsHtml() +
-      '<button type="button" class="btn btn-primary" id="first-run-btn">' +
+      '<button type="button" class="btn btn-ghost" id="first-run-btn">' +
       "Got it</button></article>";
     $("first-run-btn").addEventListener("click", function () {
       markFirstRunSeen();
@@ -844,7 +861,7 @@
     });
   }
 
-  function endTour(markSeen) {
+  function endTour(markSeen, skipSwitch) {
     if (!tourActive) return;
     tourActive = false;
     clearTourHighlight();
@@ -852,8 +869,9 @@
     if (root) root.innerHTML = "";
     document.body.classList.remove("tour-open");
     if (markSeen) markTourSeen();
-    /* The tour walks the tabs; always land back on Today. */
-    switchView("today", true);
+    /* The tour walks the tabs; always land back on Today (without
+     * adding history entries the Back button would have to unwind). */
+    if (!skipSwitch) switchView("today", true, { history: "none" });
     global.scrollTo({ top: 0, behavior: "auto" });
     renderFirstRun();
     var target = (tourReturnFocus &&
@@ -874,7 +892,7 @@
     /* Each step lives on its own tab. Switch and settle at the very
      * top before highlighting, so the page never jumps mid-tour and
      * the highlighted element is the only thing emphasised. */
-    switchView(step.view || "today", true);
+    switchView(step.view || "today", true, { history: "none" });
     global.scrollTo({ top: 0, behavior: "auto" });
     var target = document.querySelector(step.target);
     if (target) target.classList.add("tour-highlight");
@@ -923,7 +941,7 @@
     tourStepIndex = 0;
     tourReturnFocus = document.activeElement;
     document.body.classList.add("tour-open");
-    switchView("today", true);
+    switchView("today", true, { history: "none" });
     global.scrollTo({ top: 0, behavior: "auto" });
     showTourStep(true);
   }
@@ -1217,9 +1235,9 @@
       var pace = formatPace(minutes, set.distance_km);
       editor = '<div class="set-editor set-editor-run" id="' + editorId + '"' +
         (expanded ? "" : " hidden") + ">" +
-        '<label>Minutes<input type="number" data-field="duration_min" min="0" max="1440" step="1" inputmode="decimal" placeholder="e.g. 32" value="' +
+        '<label>Minutes<input type="number" data-field="duration_min" min="0" max="1440" step="1" inputmode="decimal" autocomplete="off" enterkeyhint="next" placeholder="e.g. 32" value="' +
           minutes + '"></label>' +
-        '<label>Kilometres<input type="number" data-field="distance_km" min="0" max="300" step="0.01" inputmode="decimal" placeholder="e.g. 4.6" value="' +
+        '<label>Kilometres<input type="number" data-field="distance_km" min="0" max="300" step="0.01" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="e.g. 4.6" value="' +
           (set.distance_km != null ? set.distance_km : "") + '"></label>' +
         '<span class="set-pace" aria-label="Pace">' + (pace || "— /km") + "</span>" +
         '<button type="button" class="btn btn-danger btn-small remove-set" aria-label="Remove set " + (index + 1) + "">✕</button>' +
@@ -1229,11 +1247,11 @@
         : (set.duration_min != null ? Math.round(set.duration_min * 60) : "");
       editor = '<div class="set-editor" id="' + editorId + '"' +
         (expanded ? "" : " hidden") + ">" +
-        '<label>Reps<input type="number" data-field="reps" min="0" max="1000" step="1" inputmode="numeric" value="' +
+        '<label>Reps<input type="number" data-field="reps" min="0" max="1000" step="1" inputmode="numeric" autocomplete="off" enterkeyhint="next" value="' +
           (set.reps != null ? set.reps : "") + '"></label>' +
-        '<label>Weight (kg)<input type="number" data-field="weight_kg" min="0" max="500" step="0.5" inputmode="decimal" value="' +
+        '<label>Weight (kg)<input type="number" data-field="weight_kg" min="0" max="500" step="0.5" inputmode="decimal" autocomplete="off" enterkeyhint="next" value="' +
           (set.weight_kg != null ? set.weight_kg : "") + '"></label>' +
-        '<label>Seconds<input type="number" data-field="duration_sec" min="0" max="86400" step="1" inputmode="numeric" value="' +
+        '<label>Seconds<input type="number" data-field="duration_sec" min="0" max="86400" step="1" inputmode="numeric" autocomplete="off" enterkeyhint="next" value="' +
           seconds + '"></label>' +
         '<label class="set-flag"><input type="checkbox" data-flag="failure"' +
           (set.failure ? " checked" : "") + "> To failure</label>" +
@@ -1302,7 +1320,7 @@
       '<div class="sets-stepper">' +
       '<button type="button" class="sets-dec" aria-label="One fewer set">−</button>' +
       '<input type="number" class="sets-count-input" min="1" max="' + MAX_SETS +
-        '" step="1" inputmode="numeric" aria-label="Number of sets" value="' +
+        '" step="1" inputmode="numeric" autocomplete="off" enterkeyhint="done" aria-label="Number of sets" value="' +
         sets.length + '">' +
       '<button type="button" class="sets-inc" aria-label="One more set">+</button>' +
       "</div>" +
@@ -1573,7 +1591,7 @@
     return block;
   }
 
-  function buildLogForm(session) {
+  function buildLogForm(session, options) {
     pendingLogSessionKey = session ? cleanSessionKey(session.key) : null;
     pendingLogSessionIndex = session && session.sessionIndex != null
       ? session.sessionIndex : 0;
@@ -1624,6 +1642,157 @@
     }
     /* Baseline for spotting edits to the prefilled run entries. */
     if (session) prefillRunTotals = currentRunTotals();
+    /* Draft lifecycle: a suggested-session prefill is unsaved work
+     * worth keeping across an interruption; a blank rebuild (after
+     * save/import/Log another) clears the draft, unless the caller
+     * is about to restore one (init, cloud update). */
+    logDraftDirty = !!session;
+    if (session) saveLogDraftNow();
+    else if (!(options && options.keepDraft)) clearLogDraft();
+    else updateLogDraftStatus("");
+  }
+
+  /* ---------- log draft autosave (interruptions) ---------- */
+
+  function captureLogDraft() {
+    var exercises = [];
+    document.querySelectorAll("#log-exercises .log-exercise")
+      .forEach(function (block) {
+        var name = block.querySelector(".exercise-select").value;
+        var known = exerciseByName(state, name);
+        exercises.push({
+          name: name,
+          category: known ? known.category : $("log-category").value,
+          sets: readBlockSets(block)
+        });
+      });
+    var feltEl = document.querySelector('input[name="felt"]:checked');
+    return sanitiseLogDraft({
+      saved_at: Date.now(),
+      dirty: logDraftDirty,
+      date: $("log-date").value,
+      title: $("log-title").value,
+      category: $("log-category").value,
+      category_touched: logCategoryTouched,
+      duration: $("log-duration").value,
+      distance: $("log-distance").value,
+      duration_source: totalSource("log-duration"),
+      distance_source: totalSource("log-distance"),
+      prefill_run_totals: prefillRunTotals,
+      pending_session_key: pendingLogSessionKey,
+      pending_session_index: pendingLogSessionIndex,
+      quick_entry: $("quick-entry").value,
+      felt: feltEl ? feltEl.value : "just_right",
+      soreness: Number($("log-soreness").value),
+      exercises_expanded: exercisesExpanded,
+      exercises: exercises
+    });
+  }
+
+  function updateLogDraftStatus(message) {
+    var wrap = $("log-draft-status");
+    if (!wrap) return;
+    wrap.classList.toggle("hidden", !message);
+    var text = $("log-draft-text");
+    if (text) text.textContent = message || "";
+  }
+
+  function draftTimeLabel(savedAt) {
+    return new Date(savedAt).toLocaleTimeString("en-GB",
+      { hour: "numeric", minute: "2-digit" });
+  }
+
+  function saveLogDraftNow() {
+    if (restoringLogDraft || typeof document === "undefined") return;
+    if (logDraftTimer) { global.clearTimeout(logDraftTimer); logDraftTimer = null; }
+    var draft = captureLogDraft();
+    if (!logDraftHasContent(draft)) {
+      try { global.localStorage.removeItem(LOG_DRAFT_KEY); } catch (e) {}
+      updateLogDraftStatus("");
+      return;
+    }
+    try {
+      global.localStorage.setItem(LOG_DRAFT_KEY, JSON.stringify(draft));
+      updateLogDraftStatus("Draft saved on this device · " +
+        draftTimeLabel(draft.saved_at) +
+        " — safe if you get interrupted.");
+    } catch (e) {
+      updateLogDraftStatus("Draft could not be saved on this device — " +
+        "keep this tab open until you save the workout.");
+    }
+  }
+
+  function scheduleLogDraftSave() {
+    if (restoringLogDraft) return;
+    logDraftDirty = true;
+    if (logDraftTimer) global.clearTimeout(logDraftTimer);
+    logDraftTimer = global.setTimeout(saveLogDraftNow, 250);
+  }
+
+  function clearLogDraft() {
+    logDraftDirty = false;
+    if (logDraftTimer) { global.clearTimeout(logDraftTimer); logDraftTimer = null; }
+    try { global.localStorage.removeItem(LOG_DRAFT_KEY); } catch (e) {}
+    updateLogDraftStatus("");
+  }
+
+  function restoreLogDraft(draftInput) {
+    var draft = draftInput;
+    if (!draft) {
+      try {
+        var raw = global.localStorage.getItem(LOG_DRAFT_KEY);
+        draft = raw ? sanitiseLogDraft(JSON.parse(raw)) : null;
+      } catch (e) { draft = null; }
+    } else {
+      draft = sanitiseLogDraft(draft);
+    }
+    if (!logDraftHasContent(draft)) {
+      if (!draftInput) clearLogDraft();
+      return false;
+    }
+    restoringLogDraft = true;
+    pendingLogSessionKey = draft.pending_session_key;
+    pendingLogSessionIndex = draft.pending_session_index;
+    logCategoryTouched = draft.category_touched;
+    prefillRunTotals = draft.prefill_run_totals;
+    $("log-date").value = draft.date || todayIso;
+    $("log-title").value = draft.title;
+    $("log-category").innerHTML = categoryOptionsHtml(draft.category);
+    $("log-duration").value = draft.duration;
+    $("log-distance").value = draft.distance;
+    [["log-duration", draft.duration_source],
+     ["log-distance", draft.distance_source]].forEach(function (pair) {
+      var input = $(pair[0]);
+      input.removeAttribute("data-auto");
+      input.removeAttribute("data-prefill");
+      if (pair[1] === "auto") input.setAttribute("data-auto", "1");
+      if (pair[1] === "prefill") input.setAttribute("data-prefill", "1");
+    });
+    $("log-soreness").value = String(draft.soreness);
+    var felt = document.querySelector(
+      'input[name="felt"][value="' + draft.felt + '"]');
+    if (felt) felt.checked = true;
+    $("log-exercises").innerHTML = "";
+    var createdCustom = false;
+    draft.exercises.forEach(function (ex) {
+      createdCustom = ensureCustomExercise(ex.name, ex.category) ||
+        createdCustom;
+    });
+    if (createdCustom) saveState();
+    draft.exercises.forEach(function (ex) {
+      addExerciseBlock({ name: ex.name, sets: ex.sets });
+    });
+    setExercisesExpanded(draft.exercises_expanded ||
+      draft.exercises.length > 0);
+    $("quick-entry").value = draft.quick_entry;
+    renderQuickPreview();
+    refreshAutoTotals();
+    restoringLogDraft = false;
+    logDraftDirty = true;
+    updateLogDraftStatus("Draft restored — saved " +
+      draftTimeLabel(draft.saved_at) +
+      ". Finish it, or clear it to start blank.");
+    return true;
   }
 
   /* ---------- Quick Entry + Repeat last workout ---------- */
@@ -1726,6 +1895,7 @@
     input.focus();
     try { input.setSelectionRange(applied.cursor, applied.cursor); } catch (e) {}
     renderQuickPreview();
+    scheduleLogDraftSave();
     return true;
   }
 
@@ -1808,6 +1978,7 @@
     hideQuickSuggestions();
     renderQuickPreview();
     refreshAutoTotals();
+    scheduleLogDraftSave();
     toast("Added " + result.entries.length +
       (result.entries.length === 1 ? " exercise" : " exercises") +
       " — tap a set chip to adjust, then save.");
@@ -1868,6 +2039,7 @@
     quickSuggestIndex = 0;
     quickSuggestDismissedFor = null;
     renderQuickPreview();
+    scheduleLogDraftSave();
     var correctedNote = converted.corrections && converted.corrections.length
       ? " (corrected " + converted.corrections.map(function (c) {
           return c.from + " → " + c.name;
@@ -2070,6 +2242,7 @@
     var submit = $("custom-submit");
     if (submit) submit.disabled = false;
     refreshAutoTotals();
+    scheduleLogDraftSave();
     toast("Added " + item.name + " from your library to this workout.");
     if (block && block.scrollIntoView) {
       var reduced = window.matchMedia &&
@@ -2140,6 +2313,8 @@
       setExercisesExpanded(false);
     }
     refreshAutoTotals();
+    logDraftDirty = true;
+    saveLogDraftNow();
     toast("Cloned “" + last.title + "” — edit what changed, then save.");
   }
 
@@ -2792,8 +2967,17 @@
 
   /* ---------- navigation & events ---------- */
 
-  function switchView(view, instant) {
-    ["today", "week", "log", "stats", "rewards"].forEach(function (name) {
+  /* Hash-routed tabs: user navigation pushes a history entry so the
+   * platform Back button walks tabs (Log → Today) instead of leaving
+   * the app. Tour steps and Back/Forward handling pass
+   * { history: "none" }; first load / onboarding use "replace" so
+   * Back never lands on a half-set-up screen. */
+  function switchView(view, instant, options) {
+    if (APP_VIEWS.indexOf(view) < 0) view = "today";
+    options = options || {};
+    var changed = view !== currentView;
+    currentView = view;
+    APP_VIEWS.forEach(function (name) {
       $("view-" + name).classList.toggle("hidden", name !== view);
     });
     document.querySelectorAll(".nav-btn").forEach(function (btn) {
@@ -2802,7 +2986,25 @@
       if (active) btn.setAttribute("aria-current", "page");
       else btn.removeAttribute("aria-current");
     });
+    try {
+      if (options.history === "replace") {
+        global.history.replaceState({ view: view }, "", hashForView(view));
+      } else if (options.history !== "none" && changed) {
+        global.history.pushState({ view: view }, "", hashForView(view));
+      }
+    } catch (e) { /* history unavailable: tabs still switch */ }
     global.scrollTo({ top: 0, behavior: instant ? "auto" : "smooth" });
+    if (view === "today" && !tourActive) {
+      global.setTimeout(maybeStartTour, 350);
+    }
+  }
+
+  function handleHistoryNavigation() {
+    var view = viewFromHash(global.location.hash) || "today";
+    if (tourActive) endTour(true, true);
+    if (view !== currentView) {
+      switchView(view, true, { history: "none" });
+    }
   }
 
   function numberOrNull(value) {
@@ -2876,8 +3078,14 @@
       startTour();
     });
     $("custom-category").innerHTML = categoryOptionsHtml("strength");
-    buildLogForm(null);
+    buildLogForm(null, { keepDraft: true });
+    var restoredDraft = restoreLogDraft();
+    switchView(viewFromHash(global.location.hash) || "today", true,
+      { history: "replace" });
     renderAll();
+    if (restoredDraft) {
+      toast("Your unfinished log draft was restored on the Log tab.");
+    }
     /* Welcome gate: an athlete with meaningful local data who has not
      * explicitly signed out is grandfathered straight inside — resolve
      * the gate now so the splash never waits on Firebase for them.
@@ -2920,8 +3128,18 @@
       renderAll();
     }
     document.addEventListener("visibilitychange", function () {
-      if (!document.hidden) refreshTodayIfRolledOver();
+      if (document.hidden) {
+        /* Call/app-switch: flush the draft before we may be killed. */
+        if (logDraftDirty) saveLogDraftNow();
+      } else {
+        refreshTodayIfRolledOver();
+      }
     });
+    global.addEventListener("pagehide", function () {
+      if (logDraftDirty) saveLogDraftNow();
+    });
+    global.addEventListener("popstate", handleHistoryNavigation);
+    global.addEventListener("hashchange", handleHistoryNavigation);
     global.addEventListener("focus", refreshTodayIfRolledOver);
     global.setInterval(refreshTodayIfRolledOver, 60000);
 
@@ -2995,6 +3213,23 @@
     });
     $("log-category").addEventListener("change", function () {
       logCategoryTouched = true;
+    });
+    /* Any athlete edit inside the log form autosaves the draft
+     * (debounced); structural taps that change exercises do too. */
+    $("log-form").addEventListener("input", scheduleLogDraftSave);
+    $("log-form").addEventListener("change", scheduleLogDraftSave);
+    $("log-form").addEventListener("click", function (event) {
+      if (event.target.closest &&
+          event.target.closest("#add-exercise, .remove-exercise, " +
+            ".add-set, .remove-set, .sets-inc, .sets-dec")) {
+        scheduleLogDraftSave();
+      }
+    });
+    $("clear-log-draft").addEventListener("click", function () {
+      if (!global.confirm(
+          "Clear the saved log draft and start with a blank form?")) return;
+      buildLogForm(null);
+      toast("Draft cleared — blank log ready.");
     });
     $("quick-add").addEventListener("click", addQuickEntry);
     $("voice-entry").addEventListener("click", toggleVoiceEntry);

@@ -53,6 +53,6 @@ test("tour keeps the bottom nav on screen, undimmed", () => {
   const html = fs.readFileSync(__dirname + "/../index.html", "utf8");
   assert.match(html, /id="today-heading"[^>]*>Today's session</);
   /* Every tour step settles at the top; no scrollIntoView jumps. */
-  assert.match(app, /switchView\(step\.view \|\| "today", true\);\s+global\.scrollTo\(\{ top: 0/);
+  assert.match(app, /switchView\(step\.view \|\| "today", true, \{ history: "none" \}\);\s+global\.scrollTo\(\{ top: 0/);
   assert.doesNotMatch(app, /target\.scrollIntoView/);
 });

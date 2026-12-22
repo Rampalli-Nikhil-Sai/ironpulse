@@ -163,6 +163,101 @@
     return !seen && !(Number(workoutCount) > 0);
   }
 
+
+  /* Mobile navigation: the five bottom-bar destinations are also
+   * hash routes (#today … #rewards), so the platform Back button
+   * walks tabs instead of leaving the app. Unknown hashes (e.g. the
+   * skip link's #main) never change the tab. */
+  var APP_VIEWS = ["today", "week", "log", "stats", "rewards"];
+  function viewFromHash(hash) {
+    var name = String(hash || "").replace(/^#\/?/, "").toLowerCase();
+    return APP_VIEWS.indexOf(name) >= 0 ? name : null;
+  }
+  function hashForView(view) {
+    return "#" + (APP_VIEWS.indexOf(view) >= 0 ? view : "today");
+  }
+
+  /* Log draft autosave (mobile interruptions: a call, a reload, a
+   * dead battery mid-workout must not lose the half-typed log).
+   * Device-local only, never synced, never part of state — the
+   * screens layer stores it under LOG_DRAFT_KEY and restores it on
+   * load. Sanitising here keeps a corrupt/old draft from breaking
+   * the form; drafts older than two weeks are stale and dropped. */
+  var LOG_DRAFT_KEY = "ironpulse.logDraft";
+  var LOG_DRAFT_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
+  function draftText(value, max) {
+    return typeof value === "string" ? value.slice(0, max) : "";
+  }
+  function sanitiseLogDraft(raw, nowMs) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    var savedAt = Number(raw.saved_at) || 0;
+    var now = Number(nowMs) || Date.now();
+    if (!savedAt || savedAt > now + 60000 ||
+        now - savedAt > LOG_DRAFT_MAX_AGE_MS) return null;
+    var categoryIds = CATEGORIES.map(function (c) { return c.id; });
+    var felt = ["easy", "just_right", "hard"].indexOf(raw.felt) >= 0
+      ? raw.felt : "just_right";
+    var sources = ["hand", "auto", "prefill"];
+    var exercises = (Array.isArray(raw.exercises) ? raw.exercises : [])
+      .slice(0, 30).map(function (ex) {
+        if (!ex || typeof ex !== "object") return null;
+        var name = draftText(ex.name, 70).trim();
+        if (!name) return null;
+        var sets = (Array.isArray(ex.sets) ? ex.sets : [])
+          .slice(0, MAX_SETS).map(sanitiseSet);
+        return {
+          name: name,
+          category: categoryIds.indexOf(ex.category) >= 0
+            ? ex.category : "strength",
+          sets: sets.length ? sets : [{}]
+        };
+      }).filter(Boolean);
+    var totals = raw.prefill_run_totals &&
+      typeof raw.prefill_run_totals === "object"
+      ? {
+          durationMin: Number(raw.prefill_run_totals.durationMin) || 0,
+          distanceKm: Number(raw.prefill_run_totals.distanceKm) || 0
+        } : null;
+    return {
+      version: 1,
+      saved_at: savedAt,
+      dirty: raw.dirty === true,
+      date: /^\d{4}-\d{2}-\d{2}$/.test(raw.date || "") ? raw.date : "",
+      title: draftText(raw.title, 90),
+      category: categoryIds.indexOf(raw.category) >= 0
+        ? raw.category : "run",
+      category_touched: raw.category_touched === true,
+      duration: draftText(String(raw.duration == null ? "" : raw.duration), 12),
+      distance: draftText(String(raw.distance == null ? "" : raw.distance), 12),
+      duration_source: sources.indexOf(raw.duration_source) >= 0
+        ? raw.duration_source : "hand",
+      distance_source: sources.indexOf(raw.distance_source) >= 0
+        ? raw.distance_source : "hand",
+      prefill_run_totals: totals,
+      pending_session_key: cleanSessionKey(raw.pending_session_key),
+      pending_session_index: cleanSessionIndex(raw.pending_session_index) || 0,
+      quick_entry: draftText(raw.quick_entry, 4000),
+      felt: felt,
+      soreness: clamp(Math.round(Number(raw.soreness) || 0), 0, 3),
+      exercises_expanded: raw.exercises_expanded === true,
+      exercises: exercises
+    };
+  }
+  /* A pristine blank form is not a draft: only athlete-entered (or
+   * prefilled/repeated) content is worth restoring. */
+  function logDraftHasContent(draft) {
+    if (!draft) return false;
+    if (draft.dirty || draft.pending_session_key ||
+        draft.pending_session_index > 0) return true;
+    if ((draft.title || "").trim() || (draft.quick_entry || "").trim() ||
+        draft.duration || draft.distance) return true;
+    return (draft.exercises || []).some(function (ex) {
+      return (ex.sets || []).some(function (set) {
+        return Object.keys(set || {}).length > 0;
+      });
+    });
+  }
+
   function disclosureHtml(id, label, bodyHtml, open) {
     return '<div class="disclosure">' +
       '<button type="button" class="disclosure-btn" data-disclosure-btn ' +
@@ -3888,6 +3983,12 @@
     FIRST_RUN_STEPS: FIRST_RUN_STEPS,
     shouldShowFirstRun: shouldShowFirstRun,
     TOUR_KEY: TOUR_KEY,
+    APP_VIEWS: APP_VIEWS,
+    viewFromHash: viewFromHash,
+    hashForView: hashForView,
+    LOG_DRAFT_KEY: LOG_DRAFT_KEY,
+    sanitiseLogDraft: sanitiseLogDraft,
+    logDraftHasContent: logDraftHasContent,
     INSIGHT_DISMISSED_KEY: INSIGHT_DISMISSED_KEY,
     TOUR_STEPS: TOUR_STEPS,
     shouldShowTour: shouldShowTour,

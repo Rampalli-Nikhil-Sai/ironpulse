@@ -27,7 +27,7 @@
  * With no config (the default), nothing here touches the network and the
  * profile Account section simply explains that cloud sync is not set up yet.
  */
-import { firebaseConfig } from "./firebase-config.js?v=63";
+import { firebaseConfig } from "./firebase-config.js?v=64";
 
 const SDK_VERSION = "12.18.0";
 const CDN = "https://www.gstatic.com/firebasejs/" + SDK_VERSION + "/";
@@ -430,9 +430,11 @@ function renderAccount() {
     '<p class="account-divider"><span>or with email</span></p>' +
     '<form id="email-auth-form">' +
     '<label>Email<input type="email" id="auth-email" autocomplete="email" ' +
-    'required placeholder="you@example.com"></label>' +
+    'inputmode="email" autocapitalize="none" autocorrect="off" ' +
+    'spellcheck="false" enterkeyhint="next" required placeholder="you@example.com"></label>' +
     '<label>Password<input type="password" id="auth-password" ' +
-    'autocomplete="current-password" required minlength="6" ' +
+    'autocomplete="current-password" autocapitalize="none" ' +
+    'autocorrect="off" spellcheck="false" enterkeyhint="go" required minlength="6" ' +
     'placeholder="At least 6 characters"></label>' +
     '<div class="button-row">' +
     '<button type="submit" class="btn btn-primary" id="email-signin-btn"' +
@@ -935,10 +937,12 @@ function renderWelcome() {
     'aria-pressed="' + signup + '">Create account</button></div>' +
     '<form id="welcome-auth-form">' +
     '<label>Email<input type="email" id="welcome-email" ' +
-    'autocomplete="email" required placeholder="you@example.com"></label>' +
+    'autocomplete="email" inputmode="email" autocapitalize="none" ' +
+    'autocorrect="off" spellcheck="false" enterkeyhint="next" required placeholder="you@example.com"></label>' +
     '<label>Password<input type="password" id="welcome-password" ' +
     'autocomplete="' + (signup ? "new-password" : "current-password") +
-    '" required minlength="6" placeholder="' +
+    '" autocapitalize="none" autocorrect="off" spellcheck="false" ' +
+    'enterkeyhint="go" required minlength="6" placeholder="' +
     (signup ? "At least 6 characters" : "Your password") + '"></label>' +
     (signup
       ? '<p class="muted welcome-verify-note">We email a verification ' +
