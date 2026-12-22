@@ -938,6 +938,30 @@ input.sets-count-input {
 .quick-preview li { margin: 4px 0; font-variant-numeric: tabular-nums; }
 .quick-preview .quick-error { color: var(--danger); font-weight: 700; }
 .quick-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+/* Voice entry: 44px mic button; listening state pulses until tapped
+ * again to stop. Interim transcript shows in .voice-status. */
+.voice-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 44px; min-width: 44px;
+}
+.voice-btn .voice-mic { flex: 0 0 auto; }
+.voice-btn.listening {
+  border-color: var(--pulse); color: var(--pulse-deep);
+  background: var(--pulse-soft);
+  animation: voice-pulse 1.2s ease-in-out infinite;
+}
+@keyframes voice-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 var(--pulse-soft); }
+  50% { box-shadow: 0 0 0 7px var(--pulse-soft); }
+}
+.voice-status {
+  margin: 0 0 12px; color: var(--ink-soft);
+  font-size: var(--text-body); overflow-wrap: anywhere;
+}
+.voice-status.hidden { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .voice-btn.listening { animation: none; }
+}
 /* Custom exercise duplicate prevention: in-flow (never overlays the
  * form), classic tokens, chips reuse .quick-suggest. */
 .custom-suggestions {

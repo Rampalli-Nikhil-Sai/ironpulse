@@ -154,7 +154,17 @@ is too much typing between sets. Three logging aids fix that:
   (exact-prefix first: `squ` → Squat, Goblet squat, …); tap or
   arrow-keys + Enter/Tab completes the name, keeping any sets
   already typed, and a partial name shows suggestions instead of a
-  parse warning.
+  parse warning. **Voice entry** sits beside Add to workout:
+  tap the mic, speak exercises naturally (“Chest press 10 reps
+  with 6 kgs”, “squat 60 kilos 8 reps 3 sets”, number words and
+  “then” between exercises included), tap again to stop; final
+  transcripts convert to the same shorthand lines in the box for
+  preview/review, interim words show in a status line, and
+  unheard/unparsed speech stays verbatim flagged by the preview.
+  Recognition uses the browser's Web Speech API (en-IN) where
+  available — support is checked at runtime — with mic-permission
+  and unsupported-browser fallbacks pointing at keyboard
+  dictation into the box.
 - **Compact set chips**: each set is one chip (`15 × 10kg`,
   `7.5kg × F`, `30min · 4.6km`, `40s`); tap to expand its editor,
   tap another to collapse. Blank sets open with fields showing;

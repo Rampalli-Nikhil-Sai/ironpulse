@@ -68,6 +68,7 @@
   var isPartialQuickName = Logic.isPartialQuickName;
   var parseQuickSets = Logic.parseQuickSets;
   var parseQuickEntry = Logic.parseQuickEntry;
+  var voiceToQuickEntry = Logic.voiceToQuickEntry;
   var emptyState = Logic.emptyState;
   var normaliseState = Logic.normaliseState;
   var stateHasData = Logic.stateHasData;
@@ -1793,6 +1794,142 @@
       " — tap a set chip to adjust, then save.");
   }
 
+  /* --- Voice entry ---
+   * Tap Voice, speak exercises ("Chest press 10 reps with 6 kgs"),
+   * tap again to stop. Final transcripts convert to Quick Entry
+   * shorthand lines appended to the box, so the athlete reviews the
+   * live preview before Add to workout — nothing is added silently.
+   * Interim words show in the status line only. Where the Web Speech
+   * API is unavailable (runtime check — iOS Safari support varies by
+   * version/context), the button explains and points at the
+   * keyboard's own dictation mic instead of failing silently. */
+  var voiceRecognition = null;
+  var voiceListening = false;
+  var voiceStopping = false;
+
+  function speechRecognitionCtor() {
+    return global.SpeechRecognition || global.webkitSpeechRecognition || null;
+  }
+
+  function setVoiceStatus(message) {
+    var el = $("voice-status");
+    if (!el) return;
+    el.textContent = message || "";
+    el.classList.toggle("hidden", !message);
+  }
+
+  function setVoiceListening(listening) {
+    voiceListening = listening;
+    var btn = $("voice-entry");
+    if (!btn) return;
+    btn.classList.toggle("listening", listening);
+    btn.setAttribute("aria-pressed", listening ? "true" : "false");
+    btn.setAttribute("aria-label", listening
+      ? "Stop voice entry" : "Voice entry: speak your exercises");
+    var label = $("voice-entry-label");
+    if (label) label.textContent = listening ? "Listening…" : "Voice";
+  }
+
+  function appendVoiceTranscript(transcript) {
+    var converted = voiceToQuickEntry(transcript, state.custom_exercises);
+    if (!converted.lines.length) return;
+    var box = $("quick-entry");
+    var existing = box.value.replace(/\s+$/, "");
+    box.value = (existing ? existing + "\n" : "") + converted.text;
+    quickSuggestIndex = 0;
+    quickSuggestDismissedFor = null;
+    renderQuickPreview();
+    setVoiceStatus(converted.unparsed.length
+      ? "Heard: “" + transcript.trim() + "” — check the flagged " +
+        "line" + (converted.unparsed.length === 1 ? "" : "s") +
+        ", then Add to workout."
+      : "Heard: “" + transcript.trim() + "” → " +
+        converted.lines.join(" · ") +
+        " — check the preview, then Add to workout.");
+  }
+
+  function stopVoiceEntry() {
+    voiceStopping = true;
+    if (voiceRecognition) {
+      try { voiceRecognition.stop(); } catch (e) { /* already stopped */ }
+    }
+    setVoiceListening(false);
+  }
+
+  function toggleVoiceEntry() {
+    if (voiceListening) { stopVoiceEntry(); return; }
+    var Ctor = speechRecognitionCtor();
+    if (!Ctor) {
+      setVoiceStatus("Voice entry isn't supported in this browser. " +
+        "Tap the mic on your keyboard and dictate into the box " +
+        "instead — “Chest press 10 reps with 6 kgs” still works " +
+        "as typed shorthand: Chest press 6kgx10.");
+      toast("Voice entry isn't supported here — use your keyboard's mic to dictate into Quick Entry.", 6000);
+      return;
+    }
+    var recognition;
+    try {
+      recognition = new Ctor();
+    } catch (e) {
+      setVoiceStatus("Voice entry could not start here. Use your " +
+        "keyboard's mic to dictate into the box instead.");
+      return;
+    }
+    voiceRecognition = recognition;
+    voiceStopping = false;
+    recognition.lang = "en-IN";
+    recognition.interimResults = true;
+    recognition.continuous = true;
+    recognition.maxAlternatives = 1;
+    recognition.onresult = function (event) {
+      var interim = "";
+      for (var i = event.resultIndex; i < event.results.length; i++) {
+        var result = event.results[i];
+        var transcript = result[0] && result[0].transcript;
+        if (!transcript) continue;
+        if (result.isFinal) appendVoiceTranscript(transcript);
+        else interim += transcript;
+      }
+      if (interim.trim()) {
+        setVoiceStatus("Listening… “" + interim.trim() + "”");
+      }
+    };
+    recognition.onerror = function (event) {
+      var error = event && event.error;
+      setVoiceListening(false);
+      if (error === "aborted" && voiceStopping) return;
+      if (error === "not-allowed" || error === "service-not-allowed") {
+        setVoiceStatus("Microphone permission was blocked. Allow mic " +
+          "access for this site in your browser settings, or dictate " +
+          "with your keyboard's mic into the box.");
+        toast("Microphone blocked — allow mic access, or use keyboard dictation.", 6000);
+      } else if (error === "no-speech") {
+        setVoiceStatus("Didn't catch that — tap Voice and try again, " +
+          "e.g. “Chest press 10 reps with 6 kgs”.");
+      } else if (error === "network") {
+        setVoiceStatus("Voice recognition needs a connection here. " +
+          "Type the shorthand, or dictate with your keyboard's mic.");
+      } else if (error !== "aborted") {
+        setVoiceStatus("Voice entry stopped (" + (error || "error") +
+          "). Tap Voice to retry, or dictate with your keyboard's mic.");
+      }
+    };
+    recognition.onend = function () {
+      if (voiceRecognition === recognition) voiceRecognition = null;
+      setVoiceListening(false);
+    };
+    try {
+      recognition.start();
+    } catch (e) {
+      setVoiceStatus("Voice entry could not start — tap Voice to " +
+        "retry, or dictate with your keyboard's mic.");
+      return;
+    }
+    setVoiceListening(true);
+    setVoiceStatus("Listening… say an exercise, e.g. “Chest press " +
+      "10 reps with 6 kgs”. Tap Voice again to stop.");
+  }
+
   /* --- Custom exercise duplicate prevention ---
    * Typing a new custom name suggests existing library/custom
    * exercises (same ranking as Quick Entry) so an overlooked
@@ -2769,6 +2906,7 @@
       logCategoryTouched = true;
     });
     $("quick-add").addEventListener("click", addQuickEntry);
+    $("voice-entry").addEventListener("click", toggleVoiceEntry);
     $("repeat-last").addEventListener("click", repeatLastWorkout);
     updateRepeatButton();
 

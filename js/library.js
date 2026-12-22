@@ -44,6 +44,7 @@
     { name: "Single-leg Romanian deadlift", category: "strength", cue: "Hips square, slow and balanced." },
     { name: "Incline bench press", category: "strength", cue: "Shoulder blades pinned, controlled touch." },
     { name: "Bench press", category: "strength", cue: "Feet planted, consistent bar path." },
+    { name: "Chest press", category: "strength", cue: "Machine or dumbbells: shoulder blades back, press without shrugging." },
     { name: "Overhead press", category: "strength", cue: "Glutes tight, ribs down." },
     { name: "Lat pulldown", category: "strength", cue: "Pull elbows to ribs, full stretch at the top." },
     { name: "Seated cable row", category: "strength", cue: "Chest up, squeeze shoulder blades." },

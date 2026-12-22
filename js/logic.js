@@ -1162,6 +1162,254 @@
     return { entries: entries, errors: errors };
   }
 
+  /* ---------------- voice entry ----------------
+   * Spoken exercises ("Chest press 10 reps with 6 kgs") become the
+   * same Quick Entry shorthand typing produces ("Chest press 6x10"),
+   * so the live preview, autocomplete and Add-to-workout review all
+   * apply unchanged. Anything not understood is kept verbatim as a
+   * line, where the preview flags it — never silently dropped. */
+
+  var VOICE_ONES = {
+    zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6,
+    seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
+    thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16,
+    seventeen: 17, eighteen: 18, nineteen: 19
+  };
+  var VOICE_TENS = {
+    twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60,
+    seventy: 70, eighty: 80, ninety: 90
+  };
+
+  /* "sixty", "forty five", "seven point five", "one hundred twenty",
+   * "seven and a half" -> digits. Other words pass through. */
+  function voiceNumberWords(text) {
+    var tokens = String(text || "").split(/\s+/).filter(Boolean);
+    var out = [];
+    function core(tok) { return tok.replace(/,$/, ""); }
+    for (var i = 0; i < tokens.length; i++) {
+      var word = core(tokens[i]);
+      if (!(word in VOICE_ONES) && !(word in VOICE_TENS)) {
+        out.push(tokens[i]);
+        continue;
+      }
+      var total = 0, current = 0, last = i;
+      while (i < tokens.length) {
+        var w = core(tokens[i]);
+        if (w in VOICE_ONES) { current += VOICE_ONES[w]; last = i; i++; }
+        else if (w in VOICE_TENS) { current += VOICE_TENS[w]; last = i; i++; }
+        else if (w === "hundred") {
+          current = (current || 1) * 100; last = i; i++;
+        } else if (w === "and" && current >= 100 && i + 1 < tokens.length &&
+            (core(tokens[i + 1]) in VOICE_ONES ||
+             core(tokens[i + 1]) in VOICE_TENS)) {
+          i++; /* "one hundred and twenty" */
+        } else break;
+      }
+      total += current;
+      /* Decimal part: "point five" / "point 5" / "point five five". */
+      if (i < tokens.length && core(tokens[i]) === "point") {
+        var digits = "";
+        var j = i + 1;
+        while (j < tokens.length) {
+          var dw = core(tokens[j]);
+          if (dw in VOICE_ONES && VOICE_ONES[dw] < 10) {
+            digits += String(VOICE_ONES[dw]); last = j; j++;
+          } else if (/^\d$/.test(dw)) {
+            digits += dw; last = j; j++;
+          } else break;
+        }
+        if (digits) { total = Number(total + "." + digits); i = j; }
+      }
+      /* "seven and a half" -> 7.5 */
+      if (core(tokens[i] || "") === "and" &&
+          core(tokens[i + 1] || "") === "a" &&
+          core(tokens[i + 2] || "") === "half") {
+        total += 0.5; last = i + 2; i += 3;
+      }
+      i--; /* outer loop re-advances */
+      out.push(String(total) + (/,$/.test(tokens[last]) ? "," : ""));
+    }
+    return out.join(" ");
+  }
+
+  /* Split a transcript into one spoken exercise per segment:
+   * sentence breaks, "then / next / after that", "and" between two
+   * complete exercises, and comma pauses before a new exercise.
+   * Commas inside a set list ("15, 12, 10 reps") stay put. */
+  function voiceSegments(text) {
+    var rough = String(text || "")
+      .replace(/[’‘]/g, "'")
+      /* Protect decimal points ("7.5 kg") from the sentence split. */
+      .replace(/(\d)\.(\d)/g, "$1\u0001$2")
+      .split(/[\n;.]+/)
+      .reduce(function (acc, part) {
+        return acc.concat(part.split(
+          /\b(?:and then|then|next|after that|followed by)\b/i));
+      }, []);
+    var segments = [];
+    rough.forEach(function (part) {
+      var pieces = [part];
+      if (/\d/.test(part)) {
+        pieces = part.split(/\s+and\s+/i).reduce(function (acc, piece) {
+          var prev = acc[acc.length - 1];
+          if (prev && /\d/.test(prev) && /\d/.test(piece) &&
+              /^[a-z]/i.test(piece.trim()) &&
+              /\b(reps?|sets?|kg|kgs|kilos?|kilograms?|seconds?|secs?|minutes?|mins?|km|kilometres?|kilometers?|failure)\b/i
+                .test(piece)) {
+            acc.push(piece);
+          } else if (prev) {
+            acc[acc.length - 1] = prev + " and " + piece;
+          } else acc.push(piece);
+          return acc;
+        }, []);
+      }
+      pieces.forEach(function (piece) {
+        var merged = [];
+        piece.split(",").forEach(function (chunk) {
+          var prev = merged[merged.length - 1];
+          var startsNew = prev && /\d/.test(prev) && /\d/.test(chunk) &&
+            /^[a-z]/i.test(chunk.trim()) &&
+            !/^\s*(reps?|sets?|kg|kgs|kilos?|seconds?|secs?|minutes?|mins?|km|failure|hold)\b/i
+              .test(chunk);
+          if (startsNew) merged.push(chunk);
+          else if (prev) merged[merged.length - 1] = prev + "," + chunk;
+          else merged.push(chunk);
+        });
+        merged.forEach(function (seg) {
+          if (seg.trim()) {
+          segments.push(seg.trim().replace(/\u0001/g, "."));
+        }
+        });
+      });
+    });
+    return segments;
+  }
+
+  function voiceSegmentToLine(segment, customExercises) {
+    var original = String(segment || "").trim();
+    var s = " " + voiceNumberWords(original.toLowerCase())
+      .replace(/(\d)\s*(?:by|times)\s*(\d)/g, "$1x$2")
+      .replace(/\b(kilogrammes?|kilograms?|kilos?|kgs)\b/g, "kg")
+      .replace(/\b(kilometres?|kilometers?|kms)\b/g, "km")
+      .replace(/\b(minutes?|mins)\b/g, "min")
+      .replace(/\b(seconds?|secs)\b/g, "sec")
+      .replace(/\b(repetitions?)\b/g, "reps")
+      .replace(/\s+/g, " ").trim() + " ";
+
+    var eachSide = /\b(each side|per side|a side)\b/.test(s);
+    var failure = /\bfailure\b/.test(s);
+    var hold = /\bhold\b/.test(s);
+    var setsMatch = s.match(/(\d+)\s*sets?\b/);
+    var setCount = setsMatch ? Number(setsMatch[1]) : 1;
+    var minMatch = s.match(/(\d+(?:\.\d+)?)\s*min\b/);
+    var kmMatch = s.match(/(\d+(?:\.\d+)?)\s*km\b/);
+    var secMatch = s.match(/(\d+(?:\.\d+)?)\s*sec\b/);
+    var weights = [];
+    var reps = [];
+    var m;
+    var weightRe = /(\d+(?:\.\d+)?)\s*kg\b/g;
+    while ((m = weightRe.exec(s))) weights.push(Number(m[1]));
+    var repsRe = /(\d+)\s*reps?\b/g;
+    while ((m = repsRe.exec(s))) reps.push(Number(m[1]));
+    /* Reps list spoken as "15, 12, 10 reps": bare numbers before the
+     * reps word belong to the list. */
+    if (reps.length === 1) {
+      var listMatch = s.match(/((?:\d+\s*,\s*)+)(\d+)\s*reps?\b/);
+      if (listMatch) {
+        reps = listMatch[1].split(",")
+          .map(function (n) { return n.trim(); })
+          .filter(Boolean)
+          .map(Number).filter(isFinite).concat(reps);
+      }
+    }
+    /* "for 10" / "10 times" with a weight and no reps word. */
+    if (!reps.length && weights.length && !minMatch && !kmMatch && !secMatch) {
+      var forMatch = s.match(/\bfor\s+(\d+)\b(?!\s*sets?\b)/);
+      if (forMatch) reps = [Number(forMatch[1])];
+    }
+
+    /* The name is whatever is left once the numbers, units and
+     * filler are stripped. */
+    var name = s
+      .replace(/(\d+(?:\.\d+)?)\s*(kg|km|min|sec)\b/g, " ")
+      .replace(/\d+\s*(reps?|sets?)\b/g, " ")
+      .replace(/\b(each side|per side|a side)\b/g, " ")
+      .replace(/\b(to|till|until)?\s*failure\b/g, " ")
+      .replace(/\d+(?:\.\d+)?\s*x\s*(?:\d+|f)(?:\s*x\s*\d+)?/g, " ")
+      .replace(/[\d.,]+/g, " ")
+      .replace(/\b(i|did|do|done|completed|complete|performed|perform|with|at|for|of|the|a|an|exercise|workout|today|please|add|log|hold|x|by|times|and)\b/g, " ")
+      .replace(/[^a-z' -]/g, " ")
+      .replace(/\s+/g, " ").trim();
+    if (!name) return null;
+    /* Keep the spoken name ("Easy run", not the library's
+     * "Easy run (conversational)"): Quick Entry fuzzy-matches it to
+     * the library entry in the preview, and unknown names stay
+     * custom exactly as spoken. */
+    var displayName = titleCaseName(name);
+
+    var shorthand = null;
+    if (minMatch || kmMatch) {
+      shorthand = displayName +
+        (minMatch ? " " + minMatch[1] + "min" : "") +
+        (kmMatch ? " " + kmMatch[1] + "km" : "") +
+        (setCount > 1 ? " x" + setCount : "");
+    } else if (secMatch) {
+      shorthand = displayName + " " +
+        (weights.length ? weights[0] + "kg " : "") +
+        secMatch[1] + "s" + (setCount > 1 ? " x" + setCount : "");
+    } else if (weights.length && (reps.length || failure)) {
+      var pairs = [];
+      var count = Math.max(weights.length, reps.length);
+      for (var i = 0; i < count; i++) {
+        var w = weights[Math.min(i, weights.length - 1)];
+        /* A light weight ("6x10") would read as sets x reps in
+         * shorthand, so spell the kg out to keep it weight x reps. */
+        pairs.push(failure && !reps.length
+          ? w + "xF"
+          : (w <= 6 ? w + "kg" : w) + "x" +
+            reps[Math.min(i, reps.length - 1)]);
+      }
+      shorthand = displayName + " " + pairs.join(", ") +
+        (pairs.length === 1 && setCount > 1 ? "x" + setCount : "");
+    } else if (reps.length) {
+      var repList = reps.length === 1 && setCount > 1
+        ? cloneSets({ reps: reps[0] }, setCount)
+            .map(function (set) { return set.reps; })
+        : reps;
+      shorthand = displayName + " " + repList.join(",");
+    } else if (weights.length) {
+      var weightList = weights.length === 1 && setCount > 1
+        ? cloneSets({ weight_kg: weights[0] }, setCount)
+            .map(function (set) { return set.weight_kg; })
+        : weights;
+      shorthand = displayName + " " + weightList.join(",");
+    } else if (failure) {
+      shorthand = displayName + " " + setCount + " sets failure";
+    } else if (hold) {
+      shorthand = displayName + " hold";
+    }
+    if (!shorthand) return null;
+    if (eachSide) shorthand += " each side";
+    /* Only hand back shorthand the Quick Entry parser itself reads;
+     * anything else stays as the spoken words for the athlete to fix. */
+    var check = parseQuickEntry(shorthand, customExercises);
+    return check.entries.length && !check.errors.length
+      ? shorthand : null;
+  }
+
+  /* Transcript -> Quick Entry lines. Returns { lines, text,
+   * unparsed } where unparsed holds the spoken segments kept
+   * verbatim because they could not be read as an exercise. */
+  function voiceToQuickEntry(transcript, customExercises) {
+    var lines = [], unparsed = [];
+    voiceSegments(transcript).forEach(function (segment) {
+      var line = voiceSegmentToLine(segment, customExercises);
+      if (line) lines.push(line);
+      else { lines.push(segment); unparsed.push(segment); }
+    });
+    return { lines: lines, text: lines.join("\n"), unparsed: unparsed };
+  }
+
   /* ---------------- state ---------------- */
 
   function emptyState() {
@@ -3308,6 +3556,8 @@
     parseNumberList: parseNumberList,
     parseQuickSets: parseQuickSets,
     parseQuickEntry: parseQuickEntry,
+    voiceNumberWords: voiceNumberWords,
+    voiceToQuickEntry: voiceToQuickEntry,
     emptyState: emptyState,
     normaliseState: normaliseState,
     stateHasData: stateHasData,

@@ -17,7 +17,7 @@ Shipped since (2026-12-20): welcome gate with Create-account default,
 profile onboarding + pencil edit sheet (no profile card on Today),
 motivational splash, visible next-session adaptation, completion-based
 progression (sessions wait until completed; extras never advance
-the plan), Quick Entry shorthand + autocomplete + compact set chips +
+the plan), Quick Entry shorthand + voice entry + autocomplete + compact set chips +
 Sets stepper + Repeat last workout + custom-exercise duplicate guard,
 Log reorder, XP-gained breakdown, extra-workout XP cap
 (suggested-only full XP), 16 levels with hidden blocks and prestige,
