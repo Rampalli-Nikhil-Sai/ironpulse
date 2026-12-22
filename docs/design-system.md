@@ -398,3 +398,58 @@ and dialogs, opacity-breathing only and stilled under reduced motion.
 Rings, buttons and nav take seasonal accents (dark: cranberry Effort,
 gold Progress; light: red Effort, blue Readiness/Progress); layout, copy, tour and tab order never change. On Jan 2
 the normal theme returns automatically — no toggle to forget.
+
+## 14 UI design principles — checklist & audit (2026-12-22, v63)
+
+Every feature is checked against these before shipping. Status from
+the v63 audit of all tabs/flows (fixes landed in the same release;
+`tests/design-principles.test.js` guards the wiring):
+
+1. **Clarity** — action-named buttons ("Save workout & earn XP",
+   "Add to workout"), visible labels on every field (never
+   placeholder-only), specific errors with the fix. Fixed: delete/
+   remove buttons now name their target for screen readers;
+   Quick Entry and weigh-in hints wired via `aria-describedby`.
+2. **Consistency** — one component set (pill buttons, chips, cards,
+   disclosure chevrons), one theme per scheme (Christmas light
+   white/blue/red, dark pine), same patterns every tab. Pass.
+3. **Visual hierarchy** — rings + Today's session lead Today;
+   primary CTA is the only filled button per card; small muted
+   labels, large tabular numerals. Pass.
+4. **Feedback** — toasts for save/delete/import/sync, sync whisper,
+   listening state on Voice, pressed/active states. Fixed: disabled
+   buttons no longer show a "wait" cursor (that is `aria-busy` only).
+5. **Accessibility** — AA contrast both schemes, 44px targets,
+   focus-visible rings on links/inputs/file labels too (fixed),
+   skip-to-content link (fixed), aria labels/pressed/current,
+   reduced motion, meaning never colour-alone (verdict words,
+   "extra session" text, lock copy). Pass after fixes.
+6. **Simplicity** — decluttered copy, one job per card, tour at tab
+   level. Pass.
+7. **Flexibility** — Quick Entry, voice, form entry and repeat-last
+   are parallel paths; responsive 320px→desktop. Fixed: bottom nav
+   arrow/Home/End keyboard navigation.
+8. **Error prevention** — duplicate-exercise guard, prefill-as-
+   estimate, range checks with example + focus + `aria-invalid`
+   (fixed), future-dated workout confirm (fixed), empty/invalid
+   import rejected with data unchanged (fixed).
+9. **Affordance** — buttons look pressable, chips expand, chevrons
+   rotate, underline on quiet links, pencil badge on avatar. Pass.
+10. **User control** — skip tour/onboarding, clear insight, cancel
+    voice, sign-out now confirms (fixed). Fixed: Undo toast (8s)
+    after deleting a workout/weigh-in and after import.
+11. **Efficiency** — shorthand/voice logging, autocomplete, repeat
+    last, remembered distance range, progressive disclosure. Pass.
+12. **Familiarity** — bottom tab bar with icon+label, standard
+    date/number inputs, pencil-to-edit, × to close/clear. Pass.
+13. **Closure** — "Logged successfully" blurred session until
+    11:59pm, XP/badge toast names the next step, import/export/
+    weigh-in confirmations say what happened next. Pass.
+14. **Progressive disclosure** — Why?/Details/help panels,
+    collapsed Exercises/Benchmarks/PRs, hidden level blocks. Pass.
+
+Remaining known limits: no screenshot/visual-regression harness
+(phone checks are the visual proof); native `confirm()` dialogs
+(consistent and accessible, but not themed); undo covers deletes
+and import, not in-form set/exercise removal (values are re-typable
+and nothing is saved until Save).

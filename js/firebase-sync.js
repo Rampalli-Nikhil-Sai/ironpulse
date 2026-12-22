@@ -27,7 +27,7 @@
  * With no config (the default), nothing here touches the network and the
  * profile Account section simply explains that cloud sync is not set up yet.
  */
-import { firebaseConfig } from "./firebase-config.js?v=62";
+import { firebaseConfig } from "./firebase-config.js?v=63";
 
 const SDK_VERSION = "12.18.0";
 const CDN = "https://www.gstatic.com/firebasejs/" + SDK_VERSION + "/";
@@ -643,6 +643,9 @@ async function resetPassword(prefix) {
 
 async function signOutUser() {
   if (!fb || busy) return;
+  if (!window.confirm(
+      "Sign out of IronPulse? Your training stays safe on this " +
+      "device and in your account; sign back in anytime.")) return;
   setBusy(true);
   /* Set the gate flag before signing out: the auth listener fires
    * during signOut and must already see the explicit-sign-out intent.

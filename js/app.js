@@ -318,9 +318,27 @@
 
   function $(id) { return document.getElementById(id); }
 
-  function toast(message, durationMs) {
+  /* Toast with optional action (e.g. Undo after a delete/import):
+   * user control means a destructive step is recoverable for a few
+   * seconds, not just confirmed beforehand. */
+  function toast(message, durationMs, actionLabel, actionFn) {
     var el = $("toast");
-    el.textContent = message;
+    el.textContent = "";
+    var span = document.createElement("span");
+    span.textContent = message;
+    el.appendChild(span);
+    if (actionLabel && actionFn) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "toast-action";
+      btn.textContent = actionLabel;
+      btn.addEventListener("click", function () {
+        global.clearTimeout(toast._timer);
+        el.classList.add("hidden");
+        actionFn();
+      });
+      el.appendChild(btn);
+    }
     el.classList.remove("hidden");
     global.clearTimeout(toast._timer);
     toast._timer = global.setTimeout(function () {
@@ -1204,7 +1222,7 @@
         '<label>Kilometres<input type="number" data-field="distance_km" min="0" max="300" step="0.01" inputmode="decimal" placeholder="e.g. 4.6" value="' +
           (set.distance_km != null ? set.distance_km : "") + '"></label>' +
         '<span class="set-pace" aria-label="Pace">' + (pace || "— /km") + "</span>" +
-        '<button type="button" class="btn btn-danger btn-small remove-set" aria-label="Remove set">✕</button>' +
+        '<button type="button" class="btn btn-danger btn-small remove-set" aria-label="Remove set " + (index + 1) + "">✕</button>' +
         "</div>";
     } else {
       var seconds = set.duration_sec != null ? set.duration_sec
@@ -1221,7 +1239,7 @@
           (set.failure ? " checked" : "") + "> To failure</label>" +
         '<label class="set-flag"><input type="checkbox" data-flag="each_side"' +
           (set.each_side ? " checked" : "") + "> Weight each side</label>" +
-        '<button type="button" class="btn btn-danger btn-small remove-set" aria-label="Remove set">✕</button>' +
+        '<button type="button" class="btn btn-danger btn-small remove-set" aria-label="Remove set " + (index + 1) + "">✕</button>' +
         "</div>";
     }
     return '<div class="set-row' + (isRun ? " set-row-run" : "") + '">' +
@@ -1278,7 +1296,7 @@
     return '<div class="log-exercise">' +
       '<div class="log-exercise-head"><label>Exercise' +
       '<select class="exercise-select">' + exerciseOptionsHtml(known.name) + "</select></label>" +
-      '<button type="button" class="btn btn-danger btn-small remove-exercise" aria-label="Remove exercise">✕</button></div>' +
+      '<button type="button" class="btn btn-danger btn-small remove-exercise" aria-label="Remove ' + escapeHtml(known.name) + ' from this workout">✕</button></div>' +
       '<p class="muted exercise-cue-text">' + escapeHtml(known && known.cue ? known.cue : "") + "</p>" +
       '<div class="sets-count"><span class="sets-count-label" aria-hidden="true">Sets</span>' +
       '<div class="sets-stepper">' +
@@ -2235,19 +2253,29 @@
         "<h4>" + escapeHtml(w.title) + "</h4>" +
         '<p class="muted">' + escapeHtml(meta.join(" · ")) + "</p></div>" +
         '<button type="button" class="btn btn-danger btn-small" data-delete-workout="' +
-        escapeHtml(w.id) + '">Delete</button></div>' +
+        escapeHtml(w.id) + '" aria-label="Delete ' + escapeHtml(w.title) +
+        " from " + escapeHtml(formatDate(w.date)) + '">Delete</button></div>' +
         (sets ? '<ul class="history-sets">' + sets + "</ul>" : "") +
         "</article>";
     }).join("");
     document.querySelectorAll("[data-delete-workout]").forEach(function (btn) {
       btn.addEventListener("click", function () {
-        if (!global.confirm("Delete this workout log?")) return;
-        state.workouts = state.workouts.filter(function (w) {
-          return w.id !== btn.getAttribute("data-delete-workout");
-        });
+        var id = btn.getAttribute("data-delete-workout");
+        var index = state.workouts.findIndex(function (w) { return w.id === id; });
+        if (index < 0) return;
+        var removed = state.workouts[index];
+        if (!global.confirm("Delete \u201c" + removed.title + "\u201d from " +
+            formatDate(removed.date) +
+            "? Its XP and plan progress will be recalculated.")) return;
+        state.workouts.splice(index, 1);
         saveState();
         renderAll();
-        toast("Workout deleted.");
+        toast("Workout deleted.", 8000, "Undo", function () {
+          state.workouts.splice(Math.min(index, state.workouts.length), 0, removed);
+          saveState();
+          renderAll();
+          toast("Workout restored.");
+        });
       });
     });
   }
@@ -2540,17 +2568,28 @@
         " · <strong>" + formatBodyWeight(m.weight_kg) + " kg</strong>" +
         (m.bmi != null ? " · BMI " + m.bmi : " · BMI needs height") + "</span>" +
         '<button type="button" class="btn btn-danger btn-small" data-delete-metric="' +
-        escapeHtml(m.id) + '">Delete</button></div>';
+        escapeHtml(m.id) + '" aria-label="Delete weigh-in of ' +
+        formatBodyWeight(m.weight_kg) + " kg from " +
+        escapeHtml(formatDate(m.date)) + '">Delete</button></div>';
     }).join("");
     document.querySelectorAll("[data-delete-metric]").forEach(function (btn) {
       btn.addEventListener("click", function () {
-        if (!global.confirm("Delete this weigh-in?")) return;
-        state.body_metrics = state.body_metrics.filter(function (m) {
-          return m.id !== btn.getAttribute("data-delete-metric");
-        });
+        var id = btn.getAttribute("data-delete-metric");
+        var index = state.body_metrics.findIndex(function (m) { return m.id === id; });
+        if (index < 0) return;
+        var removed = state.body_metrics[index];
+        if (!global.confirm("Delete the " + formatBodyWeight(removed.weight_kg) +
+            " kg weigh-in from " + formatDate(removed.date) + "?")) return;
+        state.body_metrics.splice(index, 1);
         saveState();
         renderAll();
-        toast("Weigh-in deleted.");
+        toast("Weigh-in deleted.", 8000, "Undo", function () {
+          state.body_metrics.splice(
+            Math.min(index, state.body_metrics.length), 0, removed);
+          saveState();
+          renderAll();
+          toast("Weigh-in restored.");
+        });
       });
     });
 
@@ -2886,9 +2925,25 @@
     global.addEventListener("focus", refreshTodayIfRolledOver);
     global.setInterval(refreshTodayIfRolledOver, 60000);
 
-    document.querySelectorAll(".nav-btn").forEach(function (btn) {
+    var navBtns = Array.prototype.slice.call(
+      document.querySelectorAll(".nav-btn"));
+    navBtns.forEach(function (btn, i) {
       btn.addEventListener("click", function () {
         switchView(btn.getAttribute("data-view"));
+      });
+      btn.addEventListener("keydown", function (event) {
+        var next = null;
+        if (event.key === "ArrowRight") next = navBtns[(i + 1) % navBtns.length];
+        if (event.key === "ArrowLeft") {
+          next = navBtns[(i - 1 + navBtns.length) % navBtns.length];
+        }
+        if (event.key === "Home") next = navBtns[0];
+        if (event.key === "End") next = navBtns[navBtns.length - 1];
+        if (next) {
+          event.preventDefault();
+          next.focus();
+          switchView(next.getAttribute("data-view"));
+        }
       });
     });
 
@@ -3018,7 +3073,14 @@
       event.preventDefault();
       var workout = gatherLogForm();
       if (!workout.exercises.length && !workout.duration_min && !workout.distance_km) {
-        toast("Add at least one exercise set, a duration, or a distance first.");
+        toast("Nothing to save yet — add an exercise set, a duration, or a distance first.");
+        $("quick-entry").focus();
+        return;
+      }
+      if (workout.date > todayIso && !global.confirm(
+          "This workout is dated in the future (" +
+          formatDate(workout.date) + "). Save it anyway?")) {
+        $("log-date").focus();
         return;
       }
       var badgeIdsBefore = badges(state).filter(function (b) { return b.unlocked; })
@@ -3123,9 +3185,12 @@
       if (weight == null || weight < BODY_WEIGHT_MIN_KG ||
           weight > BODY_WEIGHT_MAX_KG) {
         toast("Enter a body weight between " + BODY_WEIGHT_MIN_KG +
-          " and " + BODY_WEIGHT_MAX_KG + " kg.");
+          " and " + BODY_WEIGHT_MAX_KG + " kg, e.g. 74.55.");
+        $("weigh-kg").setAttribute("aria-invalid", "true");
+        $("weigh-kg").focus();
         return;
       }
+      $("weigh-kg").removeAttribute("aria-invalid");
       var height = state.profile ? state.profile.height_cm : null;
       var metric = {
         id: "m" + Date.now() + "-" + Math.floor(Math.random() * 100000),
@@ -3175,20 +3240,39 @@
       var file = event.target.files[0];
       if (!file) return;
       file.text().then(function (text) {
-        var parsed = JSON.parse(text);
+        var parsed;
+        try { parsed = JSON.parse(text); } catch (err) {
+          toast("That file is not valid JSON — choose an IronPulse export file (.json).", 6000);
+          return;
+        }
         var incoming = normaliseState(parsed.data || parsed);
+        if (!incoming.workouts.length && !incoming.body_metrics.length &&
+            profileIsEmpty(incoming.profile)) {
+          toast("That export looks empty, so nothing was imported. " +
+            "Your current data is unchanged.", 6000);
+          return;
+        }
         if (!global.confirm(
           "Replace current IronPulse data with this import? (" +
           incoming.workouts.length + " workouts, " +
-          incoming.body_metrics.length + " weigh-ins)"
+          incoming.body_metrics.length + " weigh-ins) " +
+          "You can undo right after importing."
         )) return;
+        var previous = state;
         state = incoming;
         saveState();
         buildLogForm(null);
         renderAll();
-        toast("Import complete.");
+        toast("Import complete — your data now matches the file.", 8000,
+          "Undo import", function () {
+            state = previous;
+            saveState();
+            buildLogForm(null);
+            renderAll();
+            toast("Import undone — previous data restored.");
+          });
       }).catch(function () {
-        toast("That file could not be read as an IronPulse export.");
+        toast("That file could not be read. Check it is an IronPulse export, then try again.", 6000);
       }).finally(function () {
         event.target.value = "";
       });
