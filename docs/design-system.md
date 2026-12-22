@@ -382,7 +382,13 @@ the local date (`isChristmasSeason` in `js/logic.js`, mirrored inline
 in `index.html`): `html.christmas` swaps tokens to deep pine
 (`#0a2a1c`/`#14532d`), cranberry (`#c1273f`, text `#9c1239` light /
 `#ffb3ab` dark) and warm gold (`#f2c14e`, text `#7a4d00` light), in
-both colour schemes with AA text pairs. The logo
+both colour schemes with AA text pairs. The light scheme was deepened
+after phone feedback that it read washed out: pale-pine canvas
+(`#dde8d0`), warm-white cards (`#fffdf7`) with stronger pine borders
+and shadows, deep pine text (`#0c2418`), text-safe cranberry
+(`#8f0f2e`) and gold (`#6f4500`), darker ring arcs, and pine/gold/
+cranberry snow flecks instead of invisible white dots — light-scheme
+overrides only, dark values unchanged. The logo
 (`icons/icon-christmas.svg`) is a pine wreath with berries, gold star
 and baubles, the cranberry pulse line through its centre, a Santa hat
 resting on the wreath, and subtle snow dots; it appears in the slim
