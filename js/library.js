@@ -31,11 +31,13 @@
     { name: "12-minute benchmark run", category: "run", timed: true, distance: true, cue: "Test Day: brisk but controlled for 12 minutes — log the kilometres you cover." },
     { name: "Strides (20s pickups)", category: "run", timed: true, cue: "Smooth acceleration, full walk-back recovery." },
     { name: "Hill repeats", category: "run", timed: true, cue: "Strong drive up, easy jog or walk down." },
+    { name: "Treadmill", category: "run", timed: true, distance: true, cue: "Set the belt easy, run tall, log minutes and kilometres." },
 
     /* Strength */
     { name: "Squat", category: "strength", cue: "Feet shoulder-width, sit hips down and back, drive through the whole foot." },
     { name: "Goblet squat", category: "strength", cue: "Chest tall, knees track over toes." },
     { name: "Romanian deadlift", category: "strength", cue: "Hinge with soft knees, weight close to legs." },
+    { name: "Deadlift", category: "strength", cue: "Bar close, flat back, push the floor away." },
     { name: "Bulgarian split squat", category: "strength", cue: "Single-leg strength is running strength." },
     { name: "Step-up (knee height)", category: "strength", cue: "Drive through the whole foot, control the lowering." },
     { name: "Hip thrust", category: "strength", cue: "Pause at the top, ribs down." },
@@ -46,6 +48,8 @@
     { name: "Bench press", category: "strength", cue: "Feet planted, consistent bar path." },
     { name: "Chest press", category: "strength", cue: "Machine or dumbbells: shoulder blades back, press without shrugging." },
     { name: "Overhead press", category: "strength", cue: "Glutes tight, ribs down." },
+    { name: "Shoulder press", category: "strength", cue: "Press up without shrugging or arching." },
+    { name: "Bicep curl", category: "strength", cue: "Elbows pinned, no swinging, full stretch." },
     { name: "Lat pulldown", category: "strength", cue: "Pull elbows to ribs, full stretch at the top." },
     { name: "Seated cable row", category: "strength", cue: "Chest up, squeeze shoulder blades." },
     { name: "Pull-up / assisted pull-up", category: "strength", cue: "Full hang to chin over bar." },
@@ -59,6 +63,7 @@
     { name: "Heavy slow calf raise (straight knee)", category: "tendon", cue: "3s up, 3s down, full range off a step. Achilles builder." },
     { name: "Heavy slow calf raise (bent knee)", category: "tendon", cue: "Targets the soleus — the marathon muscle." },
     { name: "Single-leg calf raise", category: "tendon", cue: "Slow tempo, no bouncing." },
+    { name: "Calf raise", category: "tendon", cue: "Full range, pause at the top, slow lowering." },
     { name: "Tibialis raise", category: "tendon", cue: "Shin strength, back to a wall." },
     { name: "Spanish squat hold", category: "tendon", timed: true, cue: "Patellar tendon loading, shins vertical." },
     { name: "Isometric calf hold (mid-range)", category: "tendon", timed: true, cue: "Pain-calming Achilles isometric." },
@@ -98,6 +103,7 @@
     /* Recovery */
     { name: "Easy walk", category: "recovery", timed: true, cue: "Blood flow without load." },
     { name: "Easy bike / swim", category: "recovery", timed: true, cue: "Zone 1, nasal breathing." },
+    { name: "Cycling", category: "recovery", timed: true, cue: "Easy spinning, Zone 1, nasal breathing." },
     { name: "Foam roll / self-massage", category: "recovery", timed: true, cue: "Slow passes on sore spots." },
     { name: "Breathing + stretch routine", category: "recovery", timed: true, cue: "Downshift the nervous system." }
   ];

@@ -1180,6 +1180,249 @@
     seventy: 70, eighty: 80, ninety: 90
   };
 
+
+  /* Indian-English / Hinglish voice layer. Speech recognisers often
+   * return a near-miss ("chess press", "squad", "dus raps, chhe kilo")
+   * even with en-IN. We therefore (a) normalise common mishearings and
+   * Hinglish numbers only in numeric context, (b) correct exercise
+   * names through an alias dictionary plus phonetic/edit-distance
+   * matching against library/custom names, and (c) score every
+   * recognition alternative by how well it parses. The athlete still
+   * reviews the preview before anything is added. */
+  var VOICE_HINGLISH_NUMBERS = {
+    ek: 1, do: 2, teen: 3, chaar: 4, char: 4, paanch: 5, panch: 5,
+    chhe: 6, chhah: 6, che: 6, saat: 7, aath: 8, nau: 9, dus: 10,
+    das: 10, gyarah: 11, barah: 12, terah: 13, chaudah: 14,
+    pandrah: 15, solah: 16, satrah: 17, atharah: 18, unnis: 19,
+    bees: 20, tees: 30, chalis: 40, pachaas: 50, pachas: 50,
+    saath: 60, sattar: 70, assi: 80, nabbe: 90, sau: 100
+  };
+  var VOICE_UNIT_WORDS = {
+    rep: 1, reps: 1, raps: 1, wraps: 1, set: 1, sets: 1, sits: 1,
+    sex: 1, kg: 1, kgs: 1, kilo: 1, kilos: 1, kilogram: 1,
+    kilograms: 1, keji: 1, min: 1, mins: 1, minute: 1, minutes: 1,
+    sec: 1, secs: 1, second: 1, seconds: 1, km: 1, kms: 1,
+    kilometre: 1, kilometres: 1, kilometer: 1, kilometers: 1,
+    point: 1, by: 1, times: 1, x: 1, failure: 1, hold: 1
+  };
+
+  function voicePreprocess(text) {
+    var s = " " + String(text || "").toLowerCase()
+      .replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim() + " ";
+    /* Fillers / Hinglish commands that are never part of a name. */
+    s = s.replace(/\b(?:please|kindly|actually|basically|matlab|arre|bhai)\b/g, " ")
+      .replace(/\b(?:add|log|note|likh|daal|dal)\s+(?:kar\s+do|karo|kar)\b/g, " ")
+      .replace(/\bkar\s+do\b/g, " ")
+      .replace(/\bkaro\b/g, " ")
+      .replace(/\bdono\s+side\b/g, " each side ")
+      .replace(/\b(?:till|to)\s+fail\b/g, " to failure ");
+    /* Compound equipment words recognisers love to split. */
+    s = s.replace(/\bdumb\s*bell\b/g, "dumbbell")
+      .replace(/\b(?:dumble|dumbel|dumbells)\b/g, "dumbbell")
+      .replace(/\bkettle\s*bell\b/g, "kettlebell")
+      .replace(/\btread\s*mill\b/g, "treadmill")
+      .replace(/\bpush\s*ups?\b/g, "push-up")
+      .replace(/\bpull\s*ups?\b/g, "pull-up")
+      .replace(/\bsit\s*ups?\b/g, "sit-up");
+    /* Dozen / half-kilo family, common in Indian gyms. */
+    s = s.replace(/\bhalf\s+dozen\b/g, "6")
+      .replace(/\b(?:one\s+|a\s+)?dozen\b/g, "12")
+      .replace(/\b(?:aadha|adha|half)\s+(?:kilo|kilos|kg|kgs)\b/g, "0.5 kg")
+      .replace(/\bdedh\s+(?:kilo|kilos|kg|kgs)\b/g, "1.5 kg")
+      .replace(/\bdhai\s+(?:kilo|kilos|kg|kgs)\b/g, "2.5 kg")
+      .replace(/(\d+(?:\.\d+)?)\s+(?:and\s+)?half\s+(?:kilo|kilos|kg|kgs)\b/g,
+        function (_, n) { return (Number(n) + 0.5) + " kg"; })
+      .replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)\s+(?:and\s+)?half\s+(?:kilo|kilos|kg|kgs)\b/g,
+        "$1 point five kg")
+      .replace(/\b(?:ek|one|1)\s+sau\b/g, "100")
+      .replace(/\b(?:do|two|2)\s+sau\b/g, "200");
+    /* Misheard units, only directly after a number (digit, English or
+     * Hinglish) so ordinary words are never rewritten. */
+    var numTok = "(?:\\d+(?:\\.\\d+)?|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|ek|do|teen|chaar|char|paanch|panch|chhe|chhah|che|saat|aath|nau|dus|das|gyarah|barah|bees|tees)";
+    s = s.replace(new RegExp("\\b(" + numTok + ")\\s+(?:raps|wraps|repz)\\b", "g"), "$1 reps")
+      .replace(new RegExp("\\b(" + numTok + ")\\s+(?:sits|sex|setz|sats)\\b", "g"), "$1 sets")
+      .replace(new RegExp("\\b(" + numTok + ")\\s+(?:keji|kay\\s*ji|k\\s+g)\\b", "g"), "$1 kg")
+      .replace(/\b(?:minuts|minit)\b/g, "minutes")
+      .replace(/\bsekonds?\b/g, "seconds");
+    /* Hinglish numbers, only in numeric context: before a unit/point,
+     * after "point", or in a repeated pair ("dus dus" = 10 10). This
+     * keeps "do chest press" (English verb) untouched. */
+    var tokens = s.trim().split(/\s+/).filter(Boolean);
+    var out = tokens.map(function (tok, i) {
+      var core = tok.replace(/,$/, "");
+      if (!(core in VOICE_HINGLISH_NUMBERS)) return tok;
+      var next = (tokens[i + 1] || "").replace(/,$/, "");
+      var prev = (tokens[i - 1] || "").replace(/,$/, "");
+      var numeric = VOICE_UNIT_WORDS[next] || prev === "point" ||
+        next === core || prev === core ||
+        ((/^\d/.test(prev) || prev in VOICE_HINGLISH_NUMBERS) &&
+          (!next || VOICE_UNIT_WORDS[next]));
+      return numeric
+        ? String(VOICE_HINGLISH_NUMBERS[core]) + (/,$/.test(tok) ? "," : "")
+        : tok;
+    });
+    return out.join(" ")
+      .replace(/(\d+)\s+point\s+(\d)/g, "$1.$2")
+      .replace(/(\d+)\s+point\s+(zero|one|two|three|four|five|six|seven|eight|nine)\b/g,
+        function (_, whole, digit) {
+          return whole + "." + VOICE_ONES[digit];
+        });
+  }
+
+  /* Alias dictionary: normalised mishearing -> canonical name. Keys
+   * are compared after normaliseExerciseName (plurals folded), so
+   * "calf raises" and "biceps curl" land on their keys below. */
+  var VOICE_EXERCISE_ALIASES = {
+    "chess press": "Chest press", "chest dress": "Chest press",
+    "chest fresh": "Chest press", "chest machine press": "Chest press",
+    "squad": "Squat", "squads": "Squat", "sqaut": "Squat",
+    "goblet squad": "Goblet squat", "goblet squads": "Goblet squat",
+    "dead lift": "Deadlift", "deadlift": "Deadlift",
+    "romanian dead lift": "Romanian deadlift",
+    "banch press": "Bench press", "bench dress": "Bench press",
+    "bench fresh": "Bench press", "flat bench press": "Bench press",
+    "incline chest press": "Incline bench press",
+    "incline banch press": "Incline bench press",
+    "bicep curl": "Bicep curl", "biceps": "Bicep curl",
+    "dumbbell curl": "Dumbbell curl",
+    "tricep pushdown": "Tricep pushdown",
+    "triceps pushdown": "Tricep pushdown",
+    "tricep extension": "Tricep extension",
+    "triceps extension": "Tricep extension",
+    "tricep curl": "Tricep extension",
+    "hammer curl": "Hammer curl", "preacher curl": "Preacher curl",
+    "lat pull down": "Lat pulldown", "lad pulldown": "Lat pulldown",
+    "lat pull": "Lat pulldown", "wide grip lat pulldown": "Lat pulldown",
+    "seated row": "Seated cable row", "cable row": "Seated cable row",
+    "solder press": "Shoulder press", "shoulder dress": "Shoulder press",
+    "shoulder fresh": "Shoulder press",
+    "lag press": "Leg press", "leg dress": "Leg press",
+    "leg extension": "Leg extension", "leg curl": "Leg curl",
+    "calf raise": "Calf raise", "calf race": "Calf raise",
+    "calf machine": "Calf raise",
+    "single leg calf raise": "Single-leg calf raise",
+    "tibialis raise": "Tibialis raise",
+    "side plan": "Side plank", "copenhagen plan": "Copenhagen plank",
+    "push up": "Push-up", "pull up": "Pull-up", "chin up": "Pull-up",
+    "kettlebell swing": "Kettlebell swing",
+    "treadmill run": "Treadmill", "stationary bike": "Cycling",
+    "cycle": "Cycling", "cycling bike": "Cycling",
+    "eazy run": "Easy run", "long run": "Long slow run",
+    "wall seat": "Wall sit", "hip trust": "Hip thrust",
+    "lunge": "Walking lunge", "walking lunge": "Walking lunge",
+    "burpee": "Burpee", "jumping jack": "Jumping jacks",
+    "mountain climber": "Mountain climbers",
+    "russian twist": "Russian twist", "crunch": "Crunch",
+    "sit up": "Sit-up", "leg raise": "Leg raise",
+    "face pull": "Face pull", "cable fly": "Cable fly",
+    "chest fly": "Chest fly", "pec deck": "Pec deck",
+    "hack squad": "Hack squat", "smith machine squad": "Smith machine squat"
+  };
+
+  /* Rough Indian-English phonetic key: v/w and ph/f merge, aspirated
+   * consonants (kh/gh/bh/dh/th) collapse, sh/ch soften, doubled
+   * letters and non-initial vowels drop. "chess"/"chest" and
+   * "squad"/"squat" end up close without being identical. */
+  function voicePhoneticKey(word) {
+    return String(word || "").toLowerCase()
+      .replace(/ph/g, "f").replace(/wh/g, "w").replace(/v/g, "w")
+      .replace(/sh/g, "s").replace(/ch/g, "c").replace(/z/g, "s")
+      .replace(/kh/g, "k").replace(/gh/g, "g").replace(/bh/g, "b")
+      .replace(/dh/g, "d").replace(/th/g, "t").replace(/jh/g, "j")
+      .replace(/h/g, "")
+      .replace(/(.)\1+/g, "$1")
+      .replace(/^(.?)[aeiou]+/g, "$1")
+      .replace(/[aeiou]/g, "");
+  }
+
+  function voiceEditDistance(a, b) {
+    var rows = [];
+    for (var i = 0; i <= b.length; i++) rows[i] = [i];
+    for (var j = 0; j <= a.length; j++) rows[0][j] = j;
+    for (i = 1; i <= b.length; i++) {
+      for (j = 1; j <= a.length; j++) {
+        rows[i][j] = Math.min(
+          rows[i - 1][j] + 1, rows[i][j - 1] + 1,
+          rows[i - 1][j - 1] + (b.charAt(i - 1) === a.charAt(j - 1) ? 0 : 1));
+      }
+    }
+    return rows[b.length][a.length];
+  }
+
+  function voiceTokenSimilarity(a, b) {
+    if (a === b) return 1;
+    var edit = 1 - voiceEditDistance(a, b) / Math.max(a.length, b.length);
+    var ka = voicePhoneticKey(a), kb = voicePhoneticKey(b);
+    var phon = ka && kb
+      ? 1 - voiceEditDistance(ka, kb) / Math.max(ka.length, kb.length)
+      : 0;
+    if (ka && ka === kb) phon = Math.max(phon, 0.92);
+    return Math.max(edit, phon * 0.96);
+  }
+
+  function voiceNameSimilarity(a, b) {
+    var at = normaliseExerciseName(a).split(" ").filter(Boolean);
+    var bt = normaliseExerciseName(b).split(" ").filter(Boolean);
+    if (!at.length || !bt.length) return 0;
+    if (at.length === bt.length) {
+      var sum = 0;
+      for (var i = 0; i < at.length; i++) {
+        sum += voiceTokenSimilarity(at[i], bt[i]);
+      }
+      return sum / at.length;
+    }
+    var ac = at.join(""), bc = bt.join("");
+    return voiceTokenSimilarity(ac, bc) *
+      (1 - Math.abs(at.length - bt.length) * 0.08);
+  }
+
+  /* Correct a spoken exercise name, or return null to keep it as
+   * spoken. Exact alias hits always correct; fuzzy hits need high
+   * similarity with a clear margin, and names that already match the
+   * library/custom list confidently are never renamed. `context`
+   * carries {timed} so "plan 40 seconds" can become Plank while
+   * "plan 10 reps" cannot. */
+  function voiceCorrectExerciseName(name, customExercises, context) {
+    var norm = normaliseExerciseName(name);
+    if (!norm) return null;
+    if (norm === "plan") {
+      return context && context.timed
+        ? { name: "Plank", from: titleCaseName(name), via: "alias", score: 1 }
+        : null;
+    }
+    var aliasKeys = Object.keys(VOICE_EXERCISE_ALIASES);
+    for (var i = 0; i < aliasKeys.length; i++) {
+      if (normaliseExerciseName(aliasKeys[i]) === norm) {
+        var canonical = VOICE_EXERCISE_ALIASES[aliasKeys[i]];
+        return normaliseExerciseName(canonical) === norm ? null
+          : { name: canonical, from: titleCaseName(name),
+              via: "alias", score: 1 };
+      }
+    }
+    if (matchExerciseName(name, customExercises)) return null;
+    var seen = {}, candidates = [];
+    EXERCISES.concat(customExercises || []).forEach(function (ex) {
+      var key = normaliseExerciseName(ex.name);
+      if (key && !seen[key]) { seen[key] = true; candidates.push(ex.name); }
+    });
+    aliasKeys.forEach(function (key) {
+      var canonical = VOICE_EXERCISE_ALIASES[key];
+      var normKey = normaliseExerciseName(canonical);
+      if (!seen[normKey]) { seen[normKey] = true; candidates.push(canonical); }
+    });
+    var scored = candidates.map(function (candidate) {
+      return { name: candidate, score: voiceNameSimilarity(name, candidate) };
+    }).sort(function (a, b) { return b.score - a.score; });
+    var best = scored[0], second = scored[1];
+    if (best && best.score >= 0.8 &&
+        (!second || best.score - second.score >= 0.04) &&
+        normaliseExerciseName(best.name) !== norm) {
+      return { name: best.name, from: titleCaseName(name),
+        via: "fuzzy", score: best.score };
+    }
+    return null;
+  }
+
   /* "sixty", "forty five", "seven point five", "one hundred twenty",
    * "seven and a half" -> digits. Other words pass through. */
   function voiceNumberWords(text) {
@@ -1192,13 +1435,20 @@
         out.push(tokens[i]);
         continue;
       }
-      var total = 0, current = 0, last = i;
+      var total = 0, current = 0, last = i, lastKind = "";
       while (i < tokens.length) {
         var w = core(tokens[i]);
-        if (w in VOICE_ONES) { current += VOICE_ONES[w]; last = i; i++; }
-        else if (w in VOICE_TENS) { current += VOICE_TENS[w]; last = i; i++; }
+        /* "forty five" is one number; "ten ten" is two (weight x
+         * reps in gym shorthand), so a ones word never follows a
+         * ones word and a tens word never follows a tens word. */
+        if (w in VOICE_ONES && lastKind !== "ones") {
+          current += VOICE_ONES[w]; last = i; i++; lastKind = "ones";
+        } else if (w in VOICE_TENS && lastKind !== "tens" &&
+            lastKind !== "ones") {
+          current += VOICE_TENS[w]; last = i; i++; lastKind = "tens";
+        }
         else if (w === "hundred") {
-          current = (current || 1) * 100; last = i; i++;
+          current = (current || 1) * 100; last = i; i++; lastKind = "hundred";
         } else if (w === "and" && current >= 100 && i + 1 < tokens.length &&
             (core(tokens[i + 1]) in VOICE_ONES ||
              core(tokens[i + 1]) in VOICE_TENS)) {
@@ -1236,6 +1486,9 @@
    * sentence breaks, "then / next / after that", "and" between two
    * complete exercises, and comma pauses before a new exercise.
    * Commas inside a set list ("15, 12, 10 reps") stay put. */
+  var VOICE_NUMBER_RE = /(?:\d|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|dozen|ek|teen|chaar|char|paanch|panch|chhe|chhah|che|saat|aath|nau|dus|das|gyarah|barah|bees|tees|chalis|pachaas|saath|sattar|assi|nabbe|sau)\b/i;
+  var VOICE_UNIT_RE = /\b(reps?|raps|wraps|sets?|sits|sex|kg|kgs|kilos?|kilograms?|keji|seconds?|secs?|minutes?|mins?|km|kilometres?|kilometers?|failure|hold)\b/i;
+
   function voiceSegments(text) {
     var rough = String(text || "")
       .replace(/[’‘]/g, "'")
@@ -1244,18 +1497,19 @@
       .split(/[\n;.]+/)
       .reduce(function (acc, part) {
         return acc.concat(part.split(
-          /\b(?:and then|then|next|after that|followed by)\b/i));
+          /\b(?:and then|then|next|after that|followed by|uske baad|phir)\b/i));
       }, []);
     var segments = [];
     rough.forEach(function (part) {
       var pieces = [part];
-      if (/\d/.test(part)) {
-        pieces = part.split(/\s+and\s+/i).reduce(function (acc, piece) {
+      if (VOICE_NUMBER_RE.test(part)) {
+        pieces = part.split(/\s+(?:and|aur)\s+/i).reduce(function (acc, piece) {
           var prev = acc[acc.length - 1];
-          if (prev && /\d/.test(prev) && /\d/.test(piece) &&
-              /^[a-z]/i.test(piece.trim()) &&
-              /\b(reps?|sets?|kg|kgs|kilos?|kilograms?|seconds?|secs?|minutes?|mins?|km|kilometres?|kilometers?|failure)\b/i
-                .test(piece)) {
+          /* "seven and a half kilo" is one number, not two exercises. */
+          var halfContinuation = /^\s*(?:a\s+)?half\b/i.test(piece);
+          if (prev && !halfContinuation &&
+              VOICE_NUMBER_RE.test(prev) && VOICE_NUMBER_RE.test(piece) &&
+              /^[a-z]/i.test(piece.trim()) && VOICE_UNIT_RE.test(piece)) {
             acc.push(piece);
           } else if (prev) {
             acc[acc.length - 1] = prev + " and " + piece;
@@ -1267,9 +1521,10 @@
         var merged = [];
         piece.split(",").forEach(function (chunk) {
           var prev = merged[merged.length - 1];
-          var startsNew = prev && /\d/.test(prev) && /\d/.test(chunk) &&
+          var startsNew = prev && VOICE_NUMBER_RE.test(prev) &&
+            VOICE_NUMBER_RE.test(chunk) &&
             /^[a-z]/i.test(chunk.trim()) &&
-            !/^\s*(reps?|sets?|kg|kgs|kilos?|seconds?|secs?|minutes?|mins?|km|failure|hold)\b/i
+            !/^\s*(reps?|raps|wraps|sets?|sits|sex|kg|kgs|kilos?|seconds?|secs?|minutes?|mins?|km|failure|hold)\b/i
               .test(chunk);
           if (startsNew) merged.push(chunk);
           else if (prev) merged[merged.length - 1] = prev + "," + chunk;
@@ -1277,8 +1532,8 @@
         });
         merged.forEach(function (seg) {
           if (seg.trim()) {
-          segments.push(seg.trim().replace(/\u0001/g, "."));
-        }
+            segments.push(seg.trim().replace(/\u0001/g, "."));
+          }
         });
       });
     });
@@ -1287,7 +1542,7 @@
 
   function voiceSegmentToLine(segment, customExercises) {
     var original = String(segment || "").trim();
-    var s = " " + voiceNumberWords(original.toLowerCase())
+    var s = " " + voiceNumberWords(voicePreprocess(original))
       .replace(/(\d)\s*(?:by|times)\s*(\d)/g, "$1x$2")
       .replace(/\b(kilogrammes?|kilograms?|kilos?|kgs)\b/g, "kg")
       .replace(/\b(kilometres?|kilometers?|kms)\b/g, "km")
@@ -1347,6 +1602,48 @@
      * custom exactly as spoken. */
     var displayName = titleCaseName(name);
 
+    /* Bare spoken numbers with no unit words: "chest press ten ten"
+     * and "squat 60 8" are weight x reps in gym shorthand; a lone
+     * number is a weight (or reps for bodyweight movements). An
+     * explicit "60x8" / "3x15" from "by" phrasing lands here too. */
+    if (!weights.length && !reps.length && !minMatch && !kmMatch &&
+        !secMatch && !failure) {
+      var xMatch = s.match(/(\d+(?:\.\d+)?)\s*x\s*(\d+)(?:\s*x\s*(\d+))?/);
+      var bare = (s.match(/\d+(?:\.\d+)?/g) || []).map(Number);
+      var bodyweightName = BODYWEIGHT_HINTS.some(function (h) {
+        return normaliseExerciseName(name).indexOf(
+          normaliseExerciseName(h)) !== -1;
+      });
+      if (xMatch && Number(xMatch[1]) <= 6 && !xMatch[3] &&
+          !/\bkg\b/.test(s)) {
+        setCount = Number(xMatch[1]); reps = [Number(xMatch[2])];
+      } else if (xMatch) {
+        weights = [Number(xMatch[1])]; reps = [Number(xMatch[2])];
+        if (xMatch[3]) setCount = Number(xMatch[3]);
+      } else if (bare.length === 2 && setCount === 1) {
+        if (bodyweightName) reps = bare;
+        else { weights = [bare[0]]; reps = [bare[1]]; }
+      } else if (bare.length === 1) {
+        if (bodyweightName) reps = bare; else weights = bare;
+      } else if (bare.length > 2 && bodyweightName) {
+        reps = bare;
+      }
+    } else if (weights.length === 1 && !reps.length && !failure &&
+        !minMatch && !kmMatch && !secMatch) {
+      /* "chest press 6 kilo 10" — leftover bare number is the reps. */
+      var leftover = s.replace(/\d+(?:\.\d+)?\s*(kg|km|min|sec|reps?|sets?)\b/g, " ")
+        .match(/\d+(?:\.\d+)?/g);
+      if (leftover && leftover.length === 1) reps = [Number(leftover[0])];
+    } else if (reps.length === 1 && !weights.length &&
+        !minMatch && !kmMatch && !secMatch) {
+      /* "chest press 10 reps 6" — leftover bare number is the weight. */
+      var leftoverW = s.replace(/\d+(?:\.\d+)?\s*(kg|km|min|sec|reps?|sets?)\b/g, " ")
+        .match(/\d+(?:\.\d+)?/g);
+      if (leftoverW && leftoverW.length === 1) {
+        weights = [Number(leftoverW[0])];
+      }
+    }
+
     var shorthand = null;
     if (minMatch || kmMatch) {
       shorthand = displayName +
@@ -1376,7 +1673,11 @@
         ? cloneSets({ reps: reps[0] }, setCount)
             .map(function (set) { return set.reps; })
         : reps;
-      shorthand = displayName + " " + repList.join(",");
+      /* Spell "reps" out: bare numbers read as weights for
+       * non-bodyweight movements ("Calf raise 12,12,12"). */
+      shorthand = displayName + " " + repList.map(function (r) {
+        return r + " reps";
+      }).join(", ");
     } else if (weights.length) {
       var weightList = weights.length === 1 && setCount > 1
         ? cloneSets({ weight_kg: weights[0] }, setCount)
@@ -1393,21 +1694,94 @@
     /* Only hand back shorthand the Quick Entry parser itself reads;
      * anything else stays as the spoken words for the athlete to fix. */
     var check = parseQuickEntry(shorthand, customExercises);
-    return check.entries.length && !check.errors.length
-      ? shorthand : null;
+    if (!check.entries.length || check.errors.length) return null;
+    /* Accent correction: swap in the canonical name only when it
+     * demonstrably improves the parse — an exact alias-dictionary
+     * hit, or a fuzzy hit that turns a custom guess into a known
+     * library/custom exercise. The correction is reported so the
+     * status line can show heard -> filled; preview still reviews. */
+    var correction = voiceCorrectExerciseName(name, customExercises, {
+      timed: !!(secMatch || minMatch || hold)
+    });
+    if (correction) {
+      var corrected = correction.name +
+        shorthand.slice(displayName.length);
+      var correctedCheck = parseQuickEntry(corrected, customExercises);
+      var improves = correction.via === "alias" ||
+        (correctedCheck.entries.length &&
+         !correctedCheck.entries[0].custom && check.entries[0].custom);
+      if (improves && correctedCheck.entries.length &&
+          !correctedCheck.errors.length) {
+        return { line: corrected, correction: correction };
+      }
+    }
+    return { line: shorthand, correction: null };
   }
 
   /* Transcript -> Quick Entry lines. Returns { lines, text,
-   * unparsed } where unparsed holds the spoken segments kept
-   * verbatim because they could not be read as an exercise. */
+   * unparsed, corrections } where unparsed holds the spoken segments
+   * kept verbatim because they could not be read as an exercise, and
+   * corrections lists accent fixes applied ({from, name, via}). */
   function voiceToQuickEntry(transcript, customExercises) {
-    var lines = [], unparsed = [];
+    var lines = [], unparsed = [], corrections = [];
     voiceSegments(transcript).forEach(function (segment) {
-      var line = voiceSegmentToLine(segment, customExercises);
-      if (line) lines.push(line);
-      else { lines.push(segment); unparsed.push(segment); }
+      var result = voiceSegmentToLine(segment, customExercises);
+      if (result) {
+        lines.push(result.line);
+        if (result.correction) corrections.push(result.correction);
+      } else { lines.push(segment); unparsed.push(segment); }
     });
-    return { lines: lines, text: lines.join("\n"), unparsed: unparsed };
+    return { lines: lines, text: lines.join("\n"),
+      unparsed: unparsed, corrections: corrections };
+  }
+
+  /* Score one recognition alternative by how well it parses: known
+   * exercises and complete sets score high, unparsed speech and
+   * parse errors score low, recogniser confidence is a tiebreak.
+   * This is what lets alternative #3 ("chest press…") beat #1
+   * ("chess press…") when the accent fooled the top guess — and
+   * lets a corrected #1 win when every alternative is a near-miss. */
+  function voiceScoreConverted(converted, customExercises) {
+    if (!converted || !converted.lines.length) return -1000;
+    var parsed = parseQuickEntry(converted.text, customExercises);
+    var score = 0;
+    parsed.entries.forEach(function (entry) {
+      score += entry.custom ? 45 : 90;
+      entry.sets.forEach(function (set) {
+        score += 6;
+        if (set.weight_kg != null) score += 18;
+        if (set.reps != null) score += 12;
+        if (set.duration_min != null || set.duration_sec != null) score += 12;
+        if (set.distance_km != null) score += 12;
+        if (set.failure || set.hold || set.each_side) score += 2;
+      });
+    });
+    score -= parsed.errors.length * 70;
+    score -= (converted.unparsed || []).length * 60;
+    score += (converted.corrections || []).length * 4;
+    return score;
+  }
+
+  /* Pick the best of up to N recognition alternatives. Each item is
+   * a transcript string or {transcript, confidence}. Returns
+   * { transcript, converted, score, index } for the winner. */
+  function voiceBestAlternative(alternatives, customExercises) {
+    var best = null;
+    (alternatives || []).forEach(function (alt, index) {
+      var transcript = typeof alt === "string" ? alt
+        : (alt && alt.transcript) || "";
+      if (!transcript.trim()) return;
+      var converted = voiceToQuickEntry(transcript, customExercises);
+      var confidence = alt && typeof alt.confidence === "number"
+        ? alt.confidence : 0;
+      var score = voiceScoreConverted(converted, customExercises) +
+        confidence * 5 - index * 2;
+      if (!best || score > best.score) {
+        best = { transcript: transcript, converted: converted,
+          score: score, index: index };
+      }
+    });
+    return best;
   }
 
   /* ---------------- state ---------------- */
@@ -3557,7 +3931,10 @@
     parseQuickSets: parseQuickSets,
     parseQuickEntry: parseQuickEntry,
     voiceNumberWords: voiceNumberWords,
+    voicePreprocess: voicePreprocess,
+    voiceCorrectExerciseName: voiceCorrectExerciseName,
     voiceToQuickEntry: voiceToQuickEntry,
+    voiceBestAlternative: voiceBestAlternative,
     emptyState: emptyState,
     normaliseState: normaliseState,
     stateHasData: stateHasData,

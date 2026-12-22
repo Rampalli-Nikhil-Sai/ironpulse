@@ -68,7 +68,7 @@
   var isPartialQuickName = Logic.isPartialQuickName;
   var parseQuickSets = Logic.parseQuickSets;
   var parseQuickEntry = Logic.parseQuickEntry;
-  var voiceToQuickEntry = Logic.voiceToQuickEntry;
+  var voiceBestAlternative = Logic.voiceBestAlternative;
   var emptyState = Logic.emptyState;
   var normaliseState = Logic.normaliseState;
   var stateHasData = Logic.stateHasData;
@@ -1799,6 +1799,9 @@
    * tap again to stop. Final transcripts convert to Quick Entry
    * shorthand lines appended to the box, so the athlete reviews the
    * live preview before Add to workout — nothing is added silently.
+   * en-IN recognition returns up to 5 alternatives; logic scores
+   * them by parse quality and corrects common Indian-accent
+   * mishearings ("chess press", "squad", Hinglish numbers).
    * Interim words show in the status line only. Where the Web Speech
    * API is unavailable (runtime check — iOS Safari support varies by
    * version/context), the button explains and points at the
@@ -1830,21 +1833,33 @@
     if (label) label.textContent = listening ? "Listening…" : "Voice";
   }
 
-  function appendVoiceTranscript(transcript) {
-    var converted = voiceToQuickEntry(transcript, state.custom_exercises);
-    if (!converted.lines.length) return;
+  /* Final recognition results carry up to 5 alternatives; the pure
+   * logic scores each by how well it parses (known exercise, complete
+   * sets, numbers) and we fill from the winner. Status always shows
+   * heard -> filled, naming any accent correction, and the preview
+   * review still gates Add to workout. */
+  function appendVoiceAlternatives(alternatives) {
+    var best = voiceBestAlternative(alternatives, state.custom_exercises);
+    if (!best || !best.converted.lines.length) return;
+    var transcript = best.transcript;
+    var converted = best.converted;
     var box = $("quick-entry");
     var existing = box.value.replace(/\s+$/, "");
     box.value = (existing ? existing + "\n" : "") + converted.text;
     quickSuggestIndex = 0;
     quickSuggestDismissedFor = null;
     renderQuickPreview();
+    var correctedNote = converted.corrections && converted.corrections.length
+      ? " (corrected " + converted.corrections.map(function (c) {
+          return c.from + " → " + c.name;
+        }).join(", ") + ")"
+      : "";
     setVoiceStatus(converted.unparsed.length
       ? "Heard: “" + transcript.trim() + "” — check the flagged " +
         "line" + (converted.unparsed.length === 1 ? "" : "s") +
         ", then Add to workout."
       : "Heard: “" + transcript.trim() + "” → " +
-        converted.lines.join(" · ") +
+        converted.lines.join(" · ") + correctedNote +
         " — check the preview, then Add to workout.");
   }
 
@@ -1880,15 +1895,23 @@
     recognition.lang = "en-IN";
     recognition.interimResults = true;
     recognition.continuous = true;
-    recognition.maxAlternatives = 1;
+    recognition.maxAlternatives = 5;
     recognition.onresult = function (event) {
       var interim = "";
       for (var i = event.resultIndex; i < event.results.length; i++) {
         var result = event.results[i];
         var transcript = result[0] && result[0].transcript;
         if (!transcript) continue;
-        if (result.isFinal) appendVoiceTranscript(transcript);
-        else interim += transcript;
+        if (result.isFinal) {
+          var alternatives = [];
+          for (var a = 0; a < result.length; a++) {
+            if (result[a] && result[a].transcript) {
+              alternatives.push({ transcript: result[a].transcript,
+                confidence: result[a].confidence });
+            }
+          }
+          appendVoiceAlternatives(alternatives);
+        } else interim += transcript;
       }
       if (interim.trim()) {
         setVoiceStatus("Listening… “" + interim.trim() + "”");

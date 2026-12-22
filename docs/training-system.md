@@ -164,7 +164,18 @@ is too much typing between sets. Three logging aids fix that:
   Recognition uses the browser's Web Speech API (en-IN) where
   available — support is checked at runtime — with mic-permission
   and unsupported-browser fallbacks pointing at keyboard
-  dictation into the box.
+  dictation into the box. Because Indian accents often fool the
+  recogniser's top guess, it requests 5 alternatives and fills
+  from the one that parses best (known exercise, complete sets,
+  numbers), then corrects common mishearings through an alias
+  dictionary plus phonetic/edit-distance matching ("chess press"
+  → Chest press, "squad" → Squat, "plan 40 seconds" → Plank),
+  Hinglish numbers in numeric context ("dus raps, chhe kilo,
+  teen sits" → 10 reps, 6 kg, 3 sets; "saat point paanch kilo",
+  "aadha kilo", "half dozen reps", "chest press ten ten"), and
+  filler ("please add karo…"). Corrections only apply when they
+  improve the parse, are named in the heard → filled status line,
+  and still pass through preview/review before adding.
 - **Compact set chips**: each set is one chip (`15 × 10kg`,
   `7.5kg × F`, `30min · 4.6km`, `40s`); tap to expand its editor,
   tap another to collapse. Blank sets open with fields showing;
