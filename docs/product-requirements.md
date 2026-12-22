@@ -73,7 +73,7 @@ The product should feel like a knowledgeable senior athlete in their corner: dir
 - **One-thumb logging.** Recording a session in the gym should take seconds per set.
 - **No guilt mechanics.** The plan waits: missed days change nothing, sessions are never skipped by the calendar, and a return after 3+ days trims the pending session gently.
 
-- **One classic theme.** A single timeless design system across every screen (see design-system.md); no per-screen trend themes.
+- **One classic theme.** A single timeless design system across every screen (see design-system.md); no per-screen trend themes. One seasonal exception: Dec 20–Jan 1 local time a unified Christmas skin (wreath-pulse logo, pine/cranberry/gold, snow sparkle) applies to every screen at once and the normal theme returns automatically on Jan 2; layout, copy, tour and navigation are unchanged.
 
 ## Out of scope for now
 

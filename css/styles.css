@@ -1732,3 +1732,144 @@ body.tour-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .tour-card, .tour-highlight { transition: none; animation: none; }
 }
+
+/* ---------- Christmas season (Dec 20-Jan 1, html.christmas) ----------
+ * One unified festive skin over the classic system: deep pine,
+ * cranberry and warm gold, subtle snow sparkle. Same layout, copy,
+ * tour and navigation; normal theme returns automatically Jan 2.
+ * Text pairs checked AA in both schemes. */
+.season-logo { display: none; }
+html.christmas .season-logo { display: block; }
+html.christmas .season-logo-header {
+  width: 34px; height: 34px; flex: 0 0 auto; border-radius: 50%;
+  box-shadow: 0 0 0 2px rgba(242, 193, 78, 0.75), 0 4px 12px rgba(0,0,0,.3);
+}
+html.christmas .season-logo-welcome {
+  width: 72px; height: 72px; margin-bottom: 14px; border-radius: 18px;
+  box-shadow: 0 10px 28px rgba(0,0,0,.35);
+}
+html.christmas:root {
+  --ink-navy: #0a2a1c;
+  --navy: #14532d;
+  --navy-2: #1d5c3a;
+  --pulse: #c1273f;
+  --pulse-deep: #9c1239;
+  --pulse-soft: #fbe3e7;
+  --gold: #d99a26;
+  --gold-deep: #7a4d00;
+  --gold-soft: #fdf0cd;
+  --paper: #f3f6ef;
+  --card: #ffffff;
+  --card-soft: #edf3e8;
+  --ink: #10231a;
+  --ink-soft: #43584b;
+  --line: #cfdcc9;
+  --line-strong: #7d9a84;
+  --success: #14532d;
+  --success-soft: #d9ecdd;
+  --violet: #b7791f;
+  --violet-deep: #7a4d00;
+  --violet-soft: #fdf0cd;
+  --info: #14532d;
+  --info-soft: #d9ecdd;
+  --ring-disc: #edf3e8;
+  --glow: rgba(46, 125, 79, 0.18);
+  --chip-bg: #e2edda;
+  --chip-fg: #14532d;
+  --track: #d7e4d2;
+  --nav-bg: rgba(246, 249, 242, 0.96);
+  --focus: rgba(156, 18, 57, 0.65);
+  --shadow: 0 1px 3px rgba(10, 42, 28, 0.08), 0 10px 28px rgba(20, 83, 45, 0.12);
+  --shadow-lift: 0 3px 6px rgba(10, 42, 28, 0.12), 0 16px 38px rgba(20, 83, 45, 0.18);
+}
+@media (prefers-color-scheme: dark) {
+  html.christmas:root {
+    --paper: #07130f;
+    --card: #102019;
+    --card-soft: #0b1811;
+    --ink: #f3f7f0;
+    --ink-soft: #b7c9bb;
+    --line: #294636;
+    --line-strong: #47705a;
+    --navy: #cdeeda;
+    --pulse: #e63950;
+    --pulse-deep: #ffb3ab;
+    --pulse-soft: #3a1620;
+    --gold-deep: #f2c14e;
+    --gold-soft: #33270d;
+    --success: #5fd68b;
+    --success-soft: #123524;
+    --violet: #f2c14e;
+    --violet-deep: #f2c14e;
+    --violet-soft: #33270d;
+    --info: #9fd8b4;
+    --info-soft: #123524;
+    --ring-disc: #0b1811;
+    --glow: rgba(46, 125, 79, 0.30);
+    --chip-bg: #1a3527;
+    --chip-fg: #cdeeda;
+    --track: #244534;
+    --nav-bg: rgba(7, 24, 16, 0.94);
+    --focus: rgba(242, 193, 78, 0.8);
+  }
+}
+/* Gentle snow sparkle above the canvas, below nav/dialogs/tour.
+ * Static dots, opacity breathing only; reduced-motion stills it. */
+html.christmas body::before {
+  content: ""; position: fixed; inset: 0; z-index: 3;
+  pointer-events: none; opacity: 0.35;
+  background-image:
+    radial-gradient(circle, rgba(255,255,255,.9) 1.4px, transparent 1.8px),
+    radial-gradient(circle, rgba(242,193,78,.8) 1.1px, transparent 1.5px),
+    radial-gradient(circle, rgba(255,255,255,.65) 1px, transparent 1.4px);
+  background-size: 190px 190px, 260px 260px, 140px 140px;
+  background-position: 12px 30px, 90px 120px, 55px 80px;
+  animation: christmas-sparkle 5s ease-in-out infinite alternate;
+}
+@keyframes christmas-sparkle {
+  from { opacity: 0.22; } to { opacity: 0.42; }
+}
+@media (prefers-color-scheme: light) {
+  html.christmas body::before { opacity: 0.28; }
+}
+html.christmas .bib {
+  background:
+    radial-gradient(circle at 92% -60%, rgba(242, 193, 78, 0.38), transparent 52%),
+    radial-gradient(circle at 4% 130%, rgba(193, 39, 63, 0.34), transparent 44%),
+    linear-gradient(155deg, #04120c 0%, #0a2a1c 52%, #14532d 100%);
+}
+html.christmas .xp-fill {
+  background: linear-gradient(90deg, var(--gold), #e63950);
+}
+html.christmas .btn-primary {
+  background: linear-gradient(160deg, #1d5c3a, #0a2a1c);
+  color: #fff; box-shadow: inset 0 -3px 0 #c1273f, 0 8px 20px rgba(20,83,45,.28);
+}
+html.christmas .btn-primary:hover { background: #14532d; }
+@media (prefers-color-scheme: dark) {
+  html.christmas .btn-primary {
+    background: linear-gradient(160deg, #f2c14e, #d99a26);
+    color: #10231a; box-shadow: inset 0 -3px 0 #c1273f, 0 8px 20px rgba(217,154,38,.25);
+  }
+  html.christmas .btn-primary:hover { background: #f2c14e; }
+}
+html.christmas .ring-effort .ring-arc { stroke: #e63950; }
+html.christmas .ring-progress .ring-arc { stroke: var(--gold); }
+html.christmas .nav-btn.active { color: var(--info); background: var(--info-soft); }
+html.christmas .nav-btn.active::after { background: #e63950; }
+html.christmas .welcome-brand span { color: #f2c14e; }
+html.christmas .welcome-pulse path { stroke: #e63950; }
+html.christmas .welcome,
+html.christmas .profile-onboarding {
+  background:
+    radial-gradient(circle at 88% -10%, rgba(242,193,78,.30), transparent 46%),
+    radial-gradient(circle at 8% 0%, rgba(193,39,63,.28), transparent 42%),
+    linear-gradient(160deg, #04120c 0%, #0a2a1c 58%, #14532d 100%);
+}
+@media (max-width: 380px) {
+  html.christmas .season-logo-header { width: 30px; height: 30px; }
+  html.christmas .bib-name { max-width: 3.6rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.christmas body::before { animation: none; }
+}

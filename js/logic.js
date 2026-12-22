@@ -126,6 +126,16 @@
     });
   }
 
+  /* Christmas season: Dec 20-Jan 1 local time. The screens layer
+   * toggles html.christmas from this; outside the window the normal
+   * unified theme returns automatically. */
+  function isChristmasSeason(date) {
+    var d = date instanceof Date ? date : new Date(date);
+    if (isNaN(d.getTime())) return false;
+    var month = d.getMonth(), day = d.getDate();
+    return (month === 11 && day >= 20) || (month === 0 && day === 1);
+  }
+
   function escapeHtml(text) {
     return String(text == null ? "" : text)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
@@ -3873,6 +3883,7 @@
     mondayOf: mondayOf,
     formatDate: formatDate,
     escapeHtml: escapeHtml,
+    isChristmasSeason: isChristmasSeason,
     FIRST_RUN_KEY: FIRST_RUN_KEY,
     FIRST_RUN_STEPS: FIRST_RUN_STEPS,
     shouldShowFirstRun: shouldShowFirstRun,

@@ -13,6 +13,19 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon.svg">
+<script>
+/* Seasonal theme decided before paint (mirrors isChristmasSeason in
+ * js/logic.js): Dec 20-Jan 1 local gets the Christmas logo/theme. */
+(function(){var d=new Date(),m=d.getMonth(),day=d.getDate();
+if((m===11&&day>=20)||(m===0&&day===1)){
+document.documentElement.classList.add("christmas");
+var t=document.querySelector('meta[name="theme-color"]');
+if(t)t.setAttribute("content","#071a12");
+var i=document.querySelector('link[rel="icon"]');
+if(i)i.setAttribute("href","icons/icon-christmas.svg");
+var a=document.querySelector('link[rel="apple-touch-icon"]');
+if(a)a.setAttribute("href","icons/icon-christmas.svg");}})();
+</script>
 <style>
 /* Critical splash styles: inline so the loader paints before css/styles.css
    arrives. Keep in sync with the splash markup at the top of <body>. */
@@ -54,6 +67,15 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 .welcome-inner{max-width:460px;margin:0 auto}
 .welcome-brand{font-size:clamp(1.9rem,8vw,2.6rem);font-weight:900;letter-spacing:.14em;line-height:1}
 .welcome-brand span{color:#f2622e}
+.season-logo{display:none}
+html.christmas body{background:#071a12}
+html.christmas #ip-splash{background:radial-gradient(circle at 18% 12%,rgba(255,255,255,.20) 0 2px,transparent 3px),radial-gradient(circle at 82% 22%,rgba(255,255,255,.16) 0 2px,transparent 3px),radial-gradient(circle at 68% 78%,rgba(242,193,78,.20),transparent 42%),radial-gradient(circle at 12% 92%,rgba(193,39,63,.28),transparent 46%),linear-gradient(160deg,#04120c 0%,#0a2a1c 55%,#14532d 100%)}
+html.christmas .season-logo{display:block;width:82px;height:82px}
+html.christmas .ip-splash-brand span,html.christmas .welcome-brand span{color:#f2c14e}
+html.christmas .ip-splash-pulse path{stroke:#e63950;filter:drop-shadow(0 0 8px rgba(230,57,80,.65))}
+html.christmas .ip-splash-greeting{color:#ffe3a3}
+html.christmas .ip-splash-bar i{background:linear-gradient(90deg,#c1273f,#f2c14e)}
+html.christmas .welcome,html.christmas .profile-onboarding{background:linear-gradient(160deg,#04120c 0%,#0a2a1c 58%,#14532d 100%)}
 .welcome-card{background:#fff;color:#0d1420;border-radius:20px;padding:20px}
 @media (prefers-reduced-motion:reduce){
 #ip-splash{transition:opacity .15s ease}
@@ -62,11 +84,12 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 .ip-splash-bar i{width:100%}
 }
 </style>
-<link rel="stylesheet" href="css/fonts.css?v=59">
-<link rel="stylesheet" href="css/styles.css?v=59">
+<link rel="stylesheet" href="css/fonts.css?v=60">
+<link rel="stylesheet" href="css/styles.css?v=60">
 </head>
 <body>
 <div id="ip-splash" role="status" aria-label="IronPulse is loading" title="Tap to skip">
+  <img class="season-logo season-logo-splash" src="icons/icon-christmas.svg" alt="" aria-hidden="true">
   <div class="ip-splash-brand" aria-hidden="true">IRON<span>PULSE</span></div>
   <svg class="ip-splash-pulse" viewBox="0 0 320 64" aria-hidden="true" focusable="false"><path d="M4 34 H86 L104 34 L118 12 L136 54 L150 34 H214 L228 20 L242 44 L254 34 H316"/></svg>
   <p class="ip-splash-greeting" id="ip-splash-greeting"></p>
@@ -120,9 +143,13 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
     var raw = window.localStorage.getItem("ironpulse.v1");
     var saved = raw ? JSON.parse(raw) : null;
     var name = saved && saved.profile && saved.profile.name;
-    if (typeof name === "string" && name.trim()) {
-      var greet = document.getElementById("ip-splash-greeting");
-      if (greet) greet.textContent = "Let's go, " + name.trim().slice(0, 40) + ".";
+    var greet = document.getElementById("ip-splash-greeting");
+    var festive = document.documentElement.classList.contains("christmas");
+    if (greet && typeof name === "string" && name.trim()) {
+      greet.textContent = (festive ? "Merry Christmas, " : "Let's go, ") +
+        name.trim().slice(0, 40) + ".";
+    } else if (greet && festive) {
+      greet.textContent = "Merry Christmas — keep moving.";
     }
   } catch (e) { /* slogan/greeting are decoration; never block loading */ }
 
@@ -249,6 +276,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
      fallback above has somewhere to land. -->
 <section id="welcome" class="welcome" aria-labelledby="welcome-heading">
   <div class="welcome-inner">
+    <img class="season-logo season-logo-welcome" src="icons/icon-christmas.svg" alt="" aria-hidden="true">
     <div class="welcome-brand" aria-hidden="true">IRON<span>PULSE</span></div>
     <svg class="welcome-pulse" viewBox="0 0 320 64" aria-hidden="true" focusable="false"><path d="M4 34 H86 L104 34 L118 12 L136 54 L150 34 H214 L228 20 L242 44 L254 34 H316"/></svg>
     <h1 id="welcome-heading" class="welcome-heading" tabindex="-1">Train for the marathon. Keep your tendons happy.</h1>
@@ -273,6 +301,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
      #profile-onboarding-host by js/app.js while this step is active. -->
 <section id="profile-onboarding" class="profile-onboarding" aria-labelledby="profile-onboarding-heading">
   <div class="profile-onboarding-inner">
+    <img class="season-logo season-logo-welcome" src="icons/icon-christmas.svg" alt="" aria-hidden="true">
     <div class="welcome-brand" aria-hidden="true">IRON<span>PULSE</span></div>
     <h1 id="profile-onboarding-heading" class="welcome-heading" tabindex="-1">Build your athlete profile</h1>
     <p class="welcome-value">Height powers BMI; weekly km scales your sessions. Until saved, sessions stay gentle.</p>
@@ -352,6 +381,7 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 <header class="bib" aria-label="IronPulse summary">
   <div class="bib-bar">
     <div class="bib-identity">
+      <img class="season-logo season-logo-header" src="icons/icon-christmas.svg" alt="" aria-hidden="true">
       <div class="bib-avatar-wrap">
         <div class="bib-avatar" id="bib-avatar" aria-hidden="true"></div>
         <button type="button" class="bib-avatar-edit" id="profile-edit-btn" aria-label="Edit athlete profile" aria-haspopup="dialog"><span class="bib-avatar-pencil" aria-hidden="true">&#9998;</span></button>
@@ -618,11 +648,11 @@ html.gate-pending.gate-checking .welcome,html.gate-pending.gate-active .welcome{
 
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/library.js?v=59"></script>
-<script src="js/logic.js?v=59"></script>
-<script src="js/guides.js?v=59"></script>
-<script src="js/app.js?v=59"></script>
-<script type="module" src="js/firebase-sync.js?v=59"></script>
+<script src="js/library.js?v=60"></script>
+<script src="js/logic.js?v=60"></script>
+<script src="js/guides.js?v=60"></script>
+<script src="js/app.js?v=60"></script>
+<script type="module" src="js/firebase-sync.js?v=60"></script>
 <script>
 if ('serviceWorker' in navigator) {
   /* Cache-skew guard (Android Chrome / installed PWA): when a new

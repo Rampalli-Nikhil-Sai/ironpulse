@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="IronPulse Christmas logo">
+  <defs>
+    <radialGradient id="bg" cx="78%" cy="12%" r="95%">
+      <stop offset="0%" stop-color="#1d5c3a"/>
+      <stop offset="48%" stop-color="#0a2a1c"/>
+      <stop offset="100%" stop-color="#04120c"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <!-- subtle snow -->
+  <g fill="#ffffff" opacity="0.75">
+    <circle cx="62" cy="74" r="5"/><circle cx="126" cy="42" r="3.5"/>
+    <circle cx="438" cy="92" r="4.5"/><circle cx="472" cy="196" r="3.5"/>
+    <circle cx="52" cy="402" r="4"/><circle cx="438" cy="430" r="5"/>
+    <circle cx="356" cy="54" r="3"/><circle cx="92" cy="472" r="3.5"/>
+  </g>
+  <!-- wreath -->
+  <circle cx="256" cy="266" r="158" fill="none" stroke="#14532d" stroke-width="48"/>
+  <circle cx="256" cy="266" r="158" fill="none" stroke="#2e7d4f" stroke-width="48"
+          stroke-dasharray="18 26" stroke-linecap="round"/>
+  <circle cx="256" cy="266" r="158" fill="none" stroke="#57a773" stroke-width="20"
+          stroke-dasharray="4 34" stroke-linecap="round" opacity="0.8"/>
+  <!-- berries and gold baubles -->
+  <g>
+    <circle cx="256" cy="108" r="15" fill="#c1273f"/><circle cx="362" cy="154" r="13" fill="#f2c14e"/>
+    <circle cx="414" cy="266" r="15" fill="#c1273f"/><circle cx="362" cy="378" r="13" fill="#c1273f"/>
+    <circle cx="256" cy="424" r="15" fill="#f2c14e"/><circle cx="150" cy="378" r="13" fill="#c1273f"/>
+    <circle cx="98" cy="266" r="15" fill="#f2c14e"/><circle cx="150" cy="154" r="13" fill="#c1273f"/>
+  </g>
+  <!-- gold star -->
+  <path d="M256 66l11 24 26 3-19 18 5 26-23-13-23 13 5-26-19-18 26-3z" fill="#f2c14e"/>
+  <!-- pulse line -->
+  <polyline points="132,266 206,266 238,188 282,344 310,266 382,266"
+            fill="none" stroke="#ffffff" stroke-width="46"
+            stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
+  <polyline points="132,266 206,266 238,188 282,344 310,266 382,266"
+            fill="none" stroke="#e63950" stroke-width="34"
+            stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Santa hat resting on the wreath -->
+  <g transform="rotate(18 392 104)">
+    <path d="M330 122c10-58 58-88 104-76-24 8-34 26-30 48 3 18 16 28 34 34z" fill="#c1273f"/>
+    <rect x="322" y="116" width="126" height="30" rx="15" fill="#ffffff"/>
+    <circle cx="442" cy="52" r="20" fill="#ffffff"/>
+  </g>
+</svg>

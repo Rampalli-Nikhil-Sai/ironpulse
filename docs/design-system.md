@@ -373,3 +373,23 @@ card. Ring formulas: Readiness base 82 adjusted by felt, soreness,
 gap, and benchmark trend (new athletes 75, "Fresh start"); Effort =
 60% of 4 weekly sessions + 40% of weekly-km target (profile, else
 10 km); Progress = XP percent through the current level.
+
+
+## Christmas season (Dec 20–Jan 1)
+
+A single festive skin over the classic system, decided pre-paint from
+the local date (`isChristmasSeason` in `js/logic.js`, mirrored inline
+in `index.html`): `html.christmas` swaps tokens to deep pine
+(`#0a2a1c`/`#14532d`), cranberry (`#c1273f`, text `#9c1239` light /
+`#ffb3ab` dark) and warm gold (`#f2c14e`, text `#7a4d00` light), in
+both colour schemes with AA text pairs. The logo
+(`icons/icon-christmas.svg`) is a pine wreath with berries, gold star
+and baubles, the cranberry pulse line through its centre, a Santa hat
+resting on the wreath, and subtle snow dots; it appears in the slim
+header, splash ("Merry Christmas" greeting), welcome/onboarding,
+favicon and manifest (normal icon retained as second manifest entry).
+Snow sparkle is a fixed, pointer-transparent dot layer below the nav
+and dialogs, opacity-breathing only and stilled under reduced motion.
+Rings, buttons and nav take seasonal accents (cranberry Effort, gold
+Progress); layout, copy, tour and tab order never change. On Jan 2
+the normal theme returns automatically — no toggle to forget.

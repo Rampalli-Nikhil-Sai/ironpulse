@@ -22,6 +22,7 @@
   var mondayOf = Logic.mondayOf;
   var formatDate = Logic.formatDate;
   var escapeHtml = Logic.escapeHtml;
+  var isChristmasSeason = Logic.isChristmasSeason;
   var FIRST_RUN_KEY = Logic.FIRST_RUN_KEY;
   var FIRST_RUN_STEPS = Logic.FIRST_RUN_STEPS;
   var shouldShowFirstRun = Logic.shouldShowFirstRun;
@@ -2769,7 +2770,18 @@
     return value === "" || value == null ? null : Number(value);
   }
 
+  function applySeasonalTheme() {
+    var festive = isChristmasSeason(new Date());
+    document.documentElement.classList.toggle("christmas", festive);
+    var theme = document.querySelector('meta[name="theme-color"]');
+    if (theme) theme.setAttribute("content", festive ? "#071a12" : "#060d1d");
+    var icon = document.querySelector('link[rel="icon"]');
+    if (icon) icon.setAttribute("href",
+      festive ? "icons/icon-christmas.svg" : "icons/icon.svg");
+  }
+
   function init() {
+    applySeasonalTheme();
     loadState();
     /* One delegated handler for every disclosure / help / card
      * toggle, static or re-rendered. */
@@ -2863,6 +2875,7 @@
         return;
       }
       todayIso = nowIso;
+      applySeasonalTheme();
       var logView = $("view-log");
       if (logView && !logView.classList.contains("hidden")) return;
       renderAll();
