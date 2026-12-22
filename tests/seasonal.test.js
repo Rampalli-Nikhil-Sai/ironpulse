@@ -77,14 +77,22 @@ function contrast(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-test("Christmas light scheme deepened, AA pairs, dark untouched", () => {
+test("Christmas light scheme white/blue/red, AA pairs, dark untouched", () => {
   const css = read("css/styles.css");
-  const light = christmasTokens(css, "Christmas light scheme, deepened");
-  // Deeper canvas/cards/text than the washed-out first palette.
-  assert.equal(light["--paper"], "#dde8d0");
-  assert.equal(light["--card"], "#fffdf7");
-  assert.equal(light["--ink"], "#0c2418");
-  assert.equal(light["--line-strong"], "#5f7f63");
+  const light = christmasTokens(css, "Christmas light scheme, white/blue/red");
+  // Only white, blue and red: pale-blue canvas, white cards, navy text.
+  assert.equal(light["--paper"], "#eef5ff");
+  assert.equal(light["--card"], "#ffffff");
+  assert.equal(light["--ink"], "#0a1f44");
+  assert.equal(light["--line-strong"], "#6f97c9");
+  assert.equal(light["--pulse"], "#c1273f");
+  // No pine/gold hues survive in light tokens: every token is a blue
+  // (blue channel dominant) or a red (red channel dominant).
+  for (const [name, hex] of Object.entries(light)) {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    assert.ok(b >= g || r >= g, `${name} ${hex} is not blue/red family`);
+    assert.ok(!(g > r && g > b), `${name} ${hex} reads green/pine`);
+  }
   const textPairs = [
     ["--ink", "--paper"], ["--ink", "--card"], ["--ink-soft", "--paper"],
     ["--ink-soft", "--card"], ["--ink-soft", "--card-soft"],
@@ -98,17 +106,26 @@ test("Christmas light scheme deepened, AA pairs, dark untouched", () => {
     assert.ok(contrast(light[fg], light[bg]) >= 4.5,
       `${fg} on ${bg} = ${contrast(light[fg], light[bg]).toFixed(2)}`);
   }
-  // Ring arcs are graphics: >= 3:1 against track and disc.
-  for (const arc of ["#0f5c33", "#a81c34", "#8a5a00"]) {
+  // Ring arcs (blue readiness/progress, red effort) are graphics:
+  // >= 3:1 against track and disc.
+  for (const arc of ["#1456a0", "#b51f38", "#1d5fae"]) {
     assert.ok(contrast(arc, light["--track"]) >= 3, `${arc} vs track`);
     assert.ok(contrast(arc, light["--ring-disc"]) >= 3, `${arc} vs disc`);
   }
-  // Light-only component overrides live inside the light media block.
-  const lightBlock = css.slice(css.indexOf("Christmas light scheme, deepened"));
+  // Light-only component overrides live inside the light media block,
+  // with pale-blue/white snow and no pine/gold leftovers.
+  const lightBlock = css.slice(css.indexOf("Christmas light scheme, white/blue/red"));
   assert.match(lightBlock, /@media \(prefers-color-scheme: light\)/);
   assert.match(lightBlock, /christmas-sparkle-light/);
-  assert.match(lightBlock, /html\.christmas \.ring-progress \.ring-arc \{ stroke: #8a5a00; \}/);
+  assert.match(lightBlock, /rgba\(125,184,255/);
+  assert.match(lightBlock, /html\.christmas \.ring-progress \.ring-arc \{ stroke: #1d5fae; \}/);
+  assert.match(lightBlock, /html\.christmas \.ring-effort \.ring-arc \{ stroke: #b51f38; \}/);
   assert.match(lightBlock, /html\.christmas \.bottom-nav \{/);
+  assert.doesNotMatch(lightBlock, /#0f4427|#175c36|#082417|#dde8d0|#8a5a00|#d99a26|rgba\(20,83,45|rgba\(185,122,18/);
+  // Critical splash/welcome styles carry the same light palette.
+  const html = read("index.html");
+  assert.match(html, /prefers-color-scheme:light[\s\S]*html\.christmas #ip-splash\{color:#0a1f44/);
+  assert.match(html, /#eef5ff/);
   // Dark scheme values exactly as shipped in v60 — do not drift.
   const dark = christmasTokens(css, "html.christmas:root {\n    --paper: #07130f");
   assert.deepEqual(

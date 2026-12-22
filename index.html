@@ -20,7 +20,7 @@
 if((m===11&&day>=20)||(m===0&&day===1)){
 document.documentElement.classList.add("christmas");
 var t=document.querySelector('meta[name="theme-color"]');
-if(t)t.setAttribute("content","#071a12");
+if(t)t.setAttribute("content",window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches?"#eef5ff":"#071a12");
 var i=document.querySelector('link[rel="icon"]');
 if(i)i.setAttribute("href","icons/icon-christmas.svg");
 var a=document.querySelector('link[rel="apple-touch-icon"]');
@@ -76,6 +76,15 @@ html.christmas .ip-splash-pulse path{stroke:#e63950;filter:drop-shadow(0 0 8px r
 html.christmas .ip-splash-greeting{color:#ffe3a3}
 html.christmas .ip-splash-bar i{background:linear-gradient(90deg,#c1273f,#f2c14e)}
 html.christmas .welcome,html.christmas .profile-onboarding{background:linear-gradient(160deg,#04120c 0%,#0a2a1c 58%,#14532d 100%)}
+@media (prefers-color-scheme:light){
+html.christmas body{background:#eef5ff}
+html.christmas #ip-splash{color:#0a1f44;background:radial-gradient(circle at 18% 12%,rgba(125,184,255,.55) 0 2px,transparent 3px),radial-gradient(circle at 82% 22%,rgba(29,95,174,.35) 0 2px,transparent 3px),radial-gradient(circle at 68% 78%,rgba(125,184,255,.35),transparent 42%),radial-gradient(circle at 12% 92%,rgba(193,39,63,.20),transparent 46%),linear-gradient(160deg,#ffffff 0%,#eef5ff 55%,#dbeafe 100%)}
+html.christmas .ip-splash-brand span,html.christmas .welcome-brand span{color:#c1273f}
+html.christmas .ip-splash-greeting{color:#123f7b}
+html.christmas .ip-splash-bar{background:rgba(18,63,123,.18)}
+html.christmas .ip-splash-bar i{background:linear-gradient(90deg,#1d5fae,#c1273f)}
+html.christmas .welcome,html.christmas .profile-onboarding{background:radial-gradient(circle at 88% -10%,rgba(125,184,255,.38),transparent 46%),radial-gradient(circle at 8% 0%,rgba(193,39,63,.34),transparent 42%),linear-gradient(160deg,#071c3d 0%,#0a2c5c 58%,#1456a0 100%)}
+}
 .welcome-card{background:#fff;color:#0d1420;border-radius:20px;padding:20px}
 @media (prefers-reduced-motion:reduce){
 #ip-splash{transition:opacity .15s ease}
@@ -84,8 +93,8 @@ html.christmas .welcome,html.christmas .profile-onboarding{background:linear-gra
 .ip-splash-bar i{width:100%}
 }
 </style>
-<link rel="stylesheet" href="css/fonts.css?v=61">
-<link rel="stylesheet" href="css/styles.css?v=61">
+<link rel="stylesheet" href="css/fonts.css?v=62">
+<link rel="stylesheet" href="css/styles.css?v=62">
 </head>
 <body>
 <div id="ip-splash" role="status" aria-label="IronPulse is loading" title="Tap to skip">
@@ -648,11 +657,11 @@ html.christmas .welcome,html.christmas .profile-onboarding{background:linear-gra
 
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/library.js?v=61"></script>
-<script src="js/logic.js?v=61"></script>
-<script src="js/guides.js?v=61"></script>
-<script src="js/app.js?v=61"></script>
-<script type="module" src="js/firebase-sync.js?v=61"></script>
+<script src="js/library.js?v=62"></script>
+<script src="js/logic.js?v=62"></script>
+<script src="js/guides.js?v=62"></script>
+<script src="js/app.js?v=62"></script>
+<script type="module" src="js/firebase-sync.js?v=62"></script>
 <script>
 if ('serviceWorker' in navigator) {
   /* Cache-skew guard (Android Chrome / installed PWA): when a new
