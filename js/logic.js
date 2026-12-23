@@ -3785,6 +3785,229 @@
     return !identity || dismissedIdentity !== identity;
   }
 
+  /* ---------------- reminders + morning summary ----------------
+   * Roadmap step 2. Settings are DEVICE-LOCAL only (never in synced
+   * state, never exported): a reminder time/permission belongs to
+   * this phone/browser, not the account, so another device signing
+   * in must not inherit a notification it never granted. The
+   * screens layer stores them under REMINDER_SETTINGS_KEY and
+   * mirrors a copy to IndexedDB so the service worker's periodic
+   * sync (where the browser offers it) can check due-ness while
+   * the app is closed; sw.js mirrors reminderDue's rules.
+   *
+   * Honest limits, by design: there is no push server, so nothing
+   * here can guarantee a background notification. Checks run when
+   * the app opens/returns to the foreground, on a timer while it
+   * is open, and on periodic background sync where available
+   * (browser-controlled timing). Anti-spam: at most one reminder
+   * per day (an explicit snooze may re-arm one, capped), only
+   * inside a window after the chosen time so a late-night open
+   * never fires a stale morning nag, and never after today's
+   * suggested session is already completed. */
+  var REMINDER_SETTINGS_KEY = "ironpulse.reminderSettings";
+  var MORNING_SUMMARY_DISMISSED_KEY =
+    "ironpulse.morningSummaryDismissed";
+  var REMINDER_DEFAULT_TIME = "07:00";
+  var REMINDER_WINDOW_MINUTES = 360; /* 6h catch-up window */
+  var REMINDER_MAX_SNOOZES_PER_DAY = 2;
+
+  function cleanReminderTime(value) {
+    var match = /^([01]\d|2[0-3]):([0-5]\d)$/
+      .exec(String(value == null ? "" : value).trim());
+    return match ? match[1] + ":" + match[2] : null;
+  }
+
+  function cleanIsoDay(value) {
+    return /^\d{4}-\d{2}-\d{2}$/.test(String(value || ""))
+      ? String(value) : null;
+  }
+
+  function sanitiseReminderSettings(raw) {
+    raw = raw && typeof raw === "object" && !Array.isArray(raw)
+      ? raw : {};
+    var snoozedUntil = Number(raw.snoozedUntil) || 0;
+    var updatedAt = Number(raw.updatedAt) || 0;
+    return {
+      enabled: raw.enabled === true,
+      time: cleanReminderTime(raw.time) || REMINDER_DEFAULT_TIME,
+      lastNotifiedDate: cleanIsoDay(raw.lastNotifiedDate),
+      snoozedUntil: snoozedUntil > 0 ? snoozedUntil : null,
+      snoozeDate: cleanIsoDay(raw.snoozeDate),
+      snoozeCount: clamp(Math.round(Number(raw.snoozeCount) || 0),
+        0, REMINDER_MAX_SNOOZES_PER_DAY),
+      updatedAt: updatedAt > 0 ? updatedAt : 0
+    };
+  }
+
+  function reminderDueAt(settings, isoDay) {
+    var parts = settings.time.split(":");
+    var due = parseISODate(isoDay);
+    due.setHours(Number(parts[0]), Number(parts[1]), 0, 0);
+    return due.getTime();
+  }
+
+  /* Pure due decision. `now` is a Date or epoch ms; options may
+   * carry completedToday (today's suggested session already done —
+   * the reveal lock — so a reminder would only nag). */
+  function reminderDue(rawSettings, now, options) {
+    var settings = sanitiseReminderSettings(rawSettings);
+    var nowMs = now instanceof Date ? now.getTime()
+      : (now != null ? Number(now) : Date.now());
+    var date = toISODate(new Date(nowMs));
+    var dueAt = reminderDueAt(settings, date);
+    var endOfDay = parseISODate(date);
+    endOfDay.setHours(23, 59, 59, 999);
+    var windowEndsAt = Math.min(
+      dueAt + REMINDER_WINDOW_MINUTES * 60000, endOfDay.getTime());
+    /* An explicit same-day snooze extends the window a little past
+     * its end, so snoozing near the window edge still re-reminds
+     * once instead of silently expiring. */
+    if (settings.snoozeDate === date && settings.snoozedUntil) {
+      windowEndsAt = Math.max(windowEndsAt, Math.min(
+        settings.snoozedUntil + 30 * 60000, endOfDay.getTime()));
+    }
+    function verdict(due, reason) {
+      return { due: due, reason: reason, date: date, dueAt: dueAt,
+        windowEndsAt: windowEndsAt };
+    }
+    if (!settings.enabled) return verdict(false, "disabled");
+    if (settings.lastNotifiedDate === date) {
+      return verdict(false, "already-notified");
+    }
+    if (options && options.completedToday) {
+      return verdict(false, "completed");
+    }
+    if (settings.snoozedUntil && settings.snoozedUntil > nowMs) {
+      return verdict(false, "snoozed");
+    }
+    if (nowMs < dueAt) return verdict(false, "before-time");
+    if (nowMs > windowEndsAt) return verdict(false, "window-passed");
+    return verdict(true, "due");
+  }
+
+  /* Next moment a check could fire, for the in-app timer and the
+   * settings status line. Null when reminders are off. */
+  function nextReminderAt(rawSettings, now, options) {
+    var settings = sanitiseReminderSettings(rawSettings);
+    if (!settings.enabled) return null;
+    var nowMs = now instanceof Date ? now.getTime()
+      : (now != null ? Number(now) : Date.now());
+    var check = reminderDue(settings, nowMs, options);
+    if (check.due) return nowMs;
+    var candidate = Math.max(check.dueAt, settings.snoozedUntil || 0);
+    if (candidate > nowMs && check.reason !== "already-notified" &&
+        check.reason !== "completed" &&
+        check.reason !== "window-passed") {
+      return candidate;
+    }
+    var tomorrow = reminderDueAt(settings, addDays(check.date, 1));
+    return Math.max(tomorrow, settings.snoozedUntil || 0);
+  }
+
+  /* Explicit snooze. Re-arms today's reminder once after the delay
+   * (clearing lastNotifiedDate) — the athlete asked, so this is
+   * not spam — but capped per day: past the cap, snooze means
+   * "not again today" and parks until tomorrow's reminder time. */
+  function snoozeReminder(rawSettings, now, minutes) {
+    var settings = sanitiseReminderSettings(rawSettings);
+    var nowMs = now instanceof Date ? now.getTime()
+      : (now != null ? Number(now) : Date.now());
+    var date = toISODate(new Date(nowMs));
+    var delay = clamp(Math.round(Number(minutes) || 60), 5, 1440);
+    var count = settings.snoozeDate === date ? settings.snoozeCount : 0;
+    settings.updatedAt = nowMs;
+    settings.snoozeDate = date;
+    if (count >= REMINDER_MAX_SNOOZES_PER_DAY) {
+      settings.snoozeCount = count;
+      settings.lastNotifiedDate = date;
+      settings.snoozedUntil =
+        reminderDueAt(settings, addDays(date, 1));
+      return settings;
+    }
+    settings.snoozeCount = count + 1;
+    settings.snoozedUntil = nowMs + delay * 60000;
+    if (settings.lastNotifiedDate === date) {
+      settings.lastNotifiedDate = null;
+    }
+    return settings;
+  }
+
+  function shouldShowMorningSummary(dismissedDate, todayIso) {
+    return dismissedDate !== todayIso;
+  }
+
+  /* Concise morning summary, derived only from existing state:
+   * today's session (or the completed one during the reveal
+   * lock), readiness, streak, yesterday, and the next unlock.
+   * Also carries the notification title/body so the card and the
+   * reminder always say the same thing. */
+  function morningSummary(state, todayIso, now) {
+    var reveal = todayReveal(state, now);
+    var session = pendingSession(state, todayIso);
+    var readiness = readinessRing(state, todayIso);
+    var streak = currentStreak(state, todayIso);
+    var yesterdayIso = addDays(todayIso, -1);
+    var yesterdayWorkouts = ((state && state.workouts) || [])
+      .filter(function (w) { return w.date === yesterdayIso; });
+    var yesterday;
+    if (yesterdayWorkouts.length === 1) {
+      var only = yesterdayWorkouts[0];
+      yesterday = only.title || "Workout logged";
+      if (Number(only.distance_km) > 0) {
+        yesterday += " · " + round1(Number(only.distance_km)) + " km";
+      } else if (Number(only.duration_min) > 0) {
+        yesterday += " · " + Math.round(Number(only.duration_min)) +
+          " min";
+      }
+    } else if (yesterdayWorkouts.length > 1) {
+      var km = round1(yesterdayWorkouts.reduce(function (sum, w) {
+        return sum + (Number(w.distance_km) || 0);
+      }, 0));
+      var mins = Math.round(yesterdayWorkouts.reduce(function (sum, w) {
+        return sum + (Number(w.duration_min) || 0);
+      }, 0));
+      yesterday = yesterdayWorkouts.length + " workouts" +
+        (km > 0 ? " · " + km + " km"
+          : mins > 0 ? " · " + mins + " min" : "");
+    } else {
+      yesterday = (state && state.workouts && state.workouts.length)
+        ? "No log — your session waited"
+        : "No log yet — Session 1 waits";
+    }
+    var locked = !!reveal.locked;
+    var sessionLabel = locked
+      ? "Session " + reveal.completedIndex + " complete"
+      : "Session " + session.sessionIndex + " · Cycle " + session.cycle;
+    var sessionTitle = locked
+      ? (reveal.workout.title || session.title)
+      : session.title;
+    var nextUnlock = locked
+      ? "Session " + reveal.pendingIndex +
+        " unlocks 11:59 pm tonight"
+      : "Session " + (session.sessionIndex + 1) +
+        " reveals 11:59 pm after you log Session " +
+        session.sessionIndex;
+    var streakLabel = streak > 0 ? streak + "-day streak" : "No streak yet";
+    return {
+      date: todayIso,
+      locked: locked,
+      sessionLabel: sessionLabel,
+      sessionTitle: sessionTitle,
+      readinessScore: readiness.score,
+      readinessVerdict: readiness.verdict,
+      streak: streak,
+      streakLabel: streakLabel,
+      yesterday: yesterday,
+      nextUnlock: nextUnlock,
+      notificationTitle: locked
+        ? "IronPulse · Session " + reveal.completedIndex + " done"
+        : "IronPulse · Session " + session.sessionIndex,
+      notificationBody: sessionTitle + " · Readiness " +
+        readiness.score + " (" + readiness.verdict + ") · " +
+        streakLabel + ". Yesterday: " + yesterday + "."
+    };
+  }
+
   var MAX_SETS = 10;
 
   /* Pure decision, exported for tests: onboarding shows only for an
@@ -4225,6 +4448,18 @@
     todayInsight: todayInsight,
     insightIdentity: insightIdentity,
     shouldShowInsight: shouldShowInsight,
+    REMINDER_SETTINGS_KEY: REMINDER_SETTINGS_KEY,
+    MORNING_SUMMARY_DISMISSED_KEY: MORNING_SUMMARY_DISMISSED_KEY,
+    REMINDER_DEFAULT_TIME: REMINDER_DEFAULT_TIME,
+    REMINDER_WINDOW_MINUTES: REMINDER_WINDOW_MINUTES,
+    REMINDER_MAX_SNOOZES_PER_DAY: REMINDER_MAX_SNOOZES_PER_DAY,
+    cleanReminderTime: cleanReminderTime,
+    sanitiseReminderSettings: sanitiseReminderSettings,
+    reminderDue: reminderDue,
+    nextReminderAt: nextReminderAt,
+    snoozeReminder: snoozeReminder,
+    shouldShowMorningSummary: shouldShowMorningSummary,
+    morningSummary: morningSummary,
     MAX_SETS: MAX_SETS,
     shouldShowProfileOnboarding: shouldShowProfileOnboarding,
     clampSetCount: clampSetCount,

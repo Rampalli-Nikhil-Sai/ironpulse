@@ -138,6 +138,17 @@
   var todayInsight = Logic.todayInsight;
   var insightIdentity = Logic.insightIdentity;
   var shouldShowInsight = Logic.shouldShowInsight;
+  var REMINDER_SETTINGS_KEY = Logic.REMINDER_SETTINGS_KEY;
+  var MORNING_SUMMARY_DISMISSED_KEY =
+    Logic.MORNING_SUMMARY_DISMISSED_KEY;
+  var sanitiseReminderSettings = Logic.sanitiseReminderSettings;
+  var reminderDue = Logic.reminderDue;
+  var nextReminderAt = Logic.nextReminderAt;
+  var snoozeReminder = Logic.snoozeReminder;
+  var shouldShowMorningSummary = Logic.shouldShowMorningSummary;
+  var morningSummary = Logic.morningSummary;
+  var REMINDER_MAX_SNOOZES_PER_DAY =
+    Logic.REMINDER_MAX_SNOOZES_PER_DAY;
   var MAX_SETS = Logic.MAX_SETS;
   var shouldShowProfileOnboarding = Logic.shouldShowProfileOnboarding;
   var clampSetCount = Logic.clampSetCount;
@@ -206,6 +217,510 @@
     try { global.localStorage.setItem(INSIGHT_DISMISSED_KEY, identity); }
     catch (err) { /* in-session render still removes the card */ }
   }
+  /* ---------------- daily reminder + morning summary ----------------
+   * Settings are device-local (REMINDER_SETTINGS_KEY), never in
+   * synced state: permission and reminder time belong to this
+   * browser. A mirror in IndexedDB lets the service worker check
+   * due-ness on periodic background sync where the browser offers
+   * it; SW-originated changes (notified / snoozed / turned off
+   * from the notification) carry a newer updatedAt and are merged
+   * back here on open/visibility. No push server exists, so this
+   * is best-effort by design — checks run on open, on return to
+   * the foreground, on a timer while open, and on periodic sync.
+   * Permission is requested ONLY in the enable-toggle handler. */
+  var reminderSettings = null;
+  var reminderTimer = null;
+  var reminderCheckBusy = false;
+  var reminderMirrorKey = "";
+  var reminderBackgroundNote = "";
+  var lastReminderCheckAt = 0;
+
+  function loadReminderSettings() {
+    if (reminderSettings) return reminderSettings;
+    try {
+      reminderSettings = sanitiseReminderSettings(JSON.parse(
+        global.localStorage.getItem(REMINDER_SETTINGS_KEY) || "null"));
+    } catch (err) {
+      reminderSettings = sanitiseReminderSettings(null);
+    }
+    return reminderSettings;
+  }
+
+  function persistReminderSettings() {
+    try {
+      global.localStorage.setItem(REMINDER_SETTINGS_KEY,
+        JSON.stringify(reminderSettings));
+    } catch (err) { /* in-session only */ }
+  }
+
+  function saveReminderSettings(settings) {
+    reminderSettings = sanitiseReminderSettings(settings);
+    persistReminderSettings();
+    renderReminderSettings();
+    scheduleReminderTimer();
+    mirrorReminderToSw();
+  }
+
+  function dismissedMorningSummaryDate() {
+    try {
+      return global.localStorage.getItem(
+        MORNING_SUMMARY_DISMISSED_KEY) || "";
+    } catch (err) { return ""; }
+  }
+
+  function dismissMorningSummary(date) {
+    try {
+      global.localStorage.setItem(MORNING_SUMMARY_DISMISSED_KEY, date);
+    } catch (err) { /* in-session render still removes the card */ }
+  }
+
+  function reminderCompletedToday() {
+    return todayReveal(state, new Date()).locked;
+  }
+
+  function notificationPermission() {
+    if (!("Notification" in global)) return "unsupported";
+    return global.Notification.permission || "default";
+  }
+
+  /* --- IndexedDB mirror for the service worker --- */
+  function reminderDb() {
+    return new Promise(function (resolve, reject) {
+      if (!("indexedDB" in global)) {
+        reject(new Error("no indexedDB"));
+        return;
+      }
+      var request = global.indexedDB.open("ironpulse-reminders", 1);
+      request.onupgradeneeded = function () {
+        request.result.createObjectStore("kv");
+      };
+      request.onsuccess = function () { resolve(request.result); };
+      request.onerror = function () { reject(request.error); };
+    });
+  }
+
+  function idbReminderRecord() {
+    return reminderDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction("kv", "readonly");
+        var request = tx.objectStore("kv").get("reminder");
+        request.onsuccess = function () {
+          resolve(request.result || null);
+        };
+        request.onerror = function () { reject(request.error); };
+      });
+    }).catch(function () { return null; });
+  }
+
+  function idbPutReminderRecord(record) {
+    return reminderDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction("kv", "readwrite");
+        tx.objectStore("kv").put(record, "reminder");
+        tx.oncomplete = function () { resolve(true); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    }).catch(function () { return false; });
+  }
+
+  function idbClearReminderRecord() {
+    return reminderDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction("kv", "readwrite");
+        tx.objectStore("kv").delete("reminder");
+        tx.oncomplete = function () { resolve(true); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    }).catch(function () { return false; });
+  }
+
+  /* Adopt a newer SW-written settings copy (notification snooze /
+   * turn-off / already-notified) so the app and worker never fight
+   * or double-notify. Returns true when local settings changed. */
+  function mergeSwReminderRecord(record) {
+    if (!record || !record.settings) return false;
+    var incoming = sanitiseReminderSettings(record.settings);
+    var current = loadReminderSettings();
+    if (incoming.updatedAt > current.updatedAt) {
+      reminderSettings = incoming;
+      persistReminderSettings();
+      renderReminderSettings();
+      scheduleReminderTimer();
+      return true;
+    }
+    return false;
+  }
+
+  /* Mirror settings + today's summary text for periodic sync.
+   * Read-merge-write: a newer SW copy is adopted first, never
+   * overwritten by stale local settings. Deduped by content key
+   * so re-renders do not churn IndexedDB. */
+  function mirrorReminderToSw() {
+    if (typeof document === "undefined") return;
+    var settings = loadReminderSettings();
+    var summary = morningSummary(state, todayIso, new Date());
+    var record = {
+      settings: settings,
+      summaryDate: summary.date,
+      notificationTitle: summary.notificationTitle,
+      notificationBody: summary.notificationBody,
+      completedDate: summary.locked ? summary.date : null,
+      updatedAt: Date.now()
+    };
+    var key = JSON.stringify([record.settings, record.summaryDate,
+      record.notificationTitle, record.notificationBody,
+      record.completedDate]);
+    if (key === reminderMirrorKey) return;
+    reminderMirrorKey = key;
+    idbReminderRecord().then(function (existing) {
+      if (mergeSwReminderRecord(existing)) {
+        record.settings = loadReminderSettings();
+        reminderMirrorKey = "";
+      }
+      return idbPutReminderRecord(record);
+    });
+  }
+
+  function serviceWorkerRegistration() {
+    if (!("serviceWorker" in global.navigator)) {
+      return Promise.resolve(null);
+    }
+    /* .ready can hang where no worker will ever register; race it. */
+    return Promise.race([
+      global.navigator.serviceWorker.ready,
+      new Promise(function (resolve) {
+        global.setTimeout(function () { resolve(null); }, 2000);
+      })
+    ]).catch(function () { return null; });
+  }
+
+  /* Periodic background sync: browser-controlled timing (Chrome
+   * installed PWAs; often ~12h minimum), never a guarantee. Any
+   * failure just means open/foreground checks carry the reminder,
+   * and the status line says so. */
+  function registerPeriodicReminderSync() {
+    return serviceWorkerRegistration().then(function (reg) {
+      if (!reg || !reg.periodicSync) {
+        reminderBackgroundNote =
+          "Background checks are not available in this browser, " +
+          "so the reminder fires when you open IronPulse.";
+        renderReminderSettings();
+        return false;
+      }
+      return reg.periodicSync.register("ironpulse-daily-reminder", {
+        minInterval: 12 * 60 * 60 * 1000
+      }).then(function () {
+        reminderBackgroundNote =
+          "Background checks are on where your browser allows " +
+          "them; their timing is the browser's choice.";
+        renderReminderSettings();
+        return true;
+      }).catch(function () {
+        reminderBackgroundNote =
+          "Background checks are not available here yet " +
+          "(installed app + browser permission), so the " +
+          "reminder fires when you open IronPulse.";
+        renderReminderSettings();
+        return false;
+      });
+    });
+  }
+
+  function unregisterPeriodicReminderSync() {
+    reminderBackgroundNote = "";
+    return serviceWorkerRegistration().then(function (reg) {
+      if (reg && reg.periodicSync) {
+        return reg.periodicSync
+          .unregister("ironpulse-daily-reminder")
+          .catch(function () {});
+      }
+      return null;
+    });
+  }
+
+  function showReminderNotification(summary) {
+    if (notificationPermission() !== "granted") {
+      return Promise.resolve(false);
+    }
+    var options = {
+      body: summary.notificationBody,
+      tag: "ironpulse-daily-reminder",
+      icon: "icons/icon.svg",
+      badge: "icons/icon.svg",
+      data: { url: "./#today" },
+      actions: [
+        { action: "snooze", title: "Snooze 1 hour" },
+        { action: "disable", title: "Turn off" }
+      ]
+    };
+    return serviceWorkerRegistration().then(function (reg) {
+      if (reg && reg.showNotification) {
+        return reg.showNotification(
+          summary.notificationTitle, options)
+          .then(function () { return true; })
+          .catch(function () {
+            /* Some browsers reject notification actions; retry
+             * plain rather than losing the reminder. */
+            delete options.actions;
+            return reg.showNotification(
+              summary.notificationTitle, options)
+              .then(function () { return true; })
+              .catch(function () { return false; });
+          });
+      }
+      try {
+        new global.Notification(summary.notificationTitle, {
+          body: summary.notificationBody,
+          tag: "ironpulse-daily-reminder"
+        });
+        return true;
+      } catch (err) { return false; }
+    });
+  }
+
+  /* One due check. Safe to call often (open, visibility, minute
+   * timer, settings change): logic.reminderDue enforces
+   * once-a-day, the catch-up window, snooze and completed-today
+   * suppression, and lastNotifiedDate is written only after a
+   * notification actually shows. */
+  function checkReminder(force) {
+    if (typeof document === "undefined" || reminderCheckBusy) return;
+    /* Never notify over the welcome gate; the next render,
+     * visibility return or minute tick checks again inside. */
+    if (document.documentElement.classList.contains("gate-pending")) {
+      return;
+    }
+    if (!force && Date.now() - lastReminderCheckAt < 30000) return;
+    lastReminderCheckAt = Date.now();
+    var settings = loadReminderSettings();
+    if (!settings.enabled) return;
+    reminderCheckBusy = true;
+    idbReminderRecord().then(function (record) {
+      mergeSwReminderRecord(record);
+      settings = loadReminderSettings();
+      var check = reminderDue(settings, new Date(), {
+        completedToday: reminderCompletedToday()
+      });
+      if (!check.due ||
+          notificationPermission() !== "granted") {
+        renderReminderSettings();
+        scheduleReminderTimer();
+        return null;
+      }
+      var summary = morningSummary(state, todayIso, new Date());
+      return showReminderNotification(summary).then(function (shown) {
+        if (shown) {
+          settings = loadReminderSettings();
+          settings.lastNotifiedDate = check.date;
+          settings.updatedAt = Date.now();
+          saveReminderSettings(settings);
+        } else {
+          renderReminderSettings();
+          scheduleReminderTimer();
+        }
+      });
+    }).catch(function () {
+      /* Storage/SW hiccup: next open/visibility check retries. */
+    }).then(function () {
+      reminderCheckBusy = false;
+    });
+  }
+
+  function scheduleReminderTimer() {
+    if (reminderTimer) {
+      global.clearTimeout(reminderTimer);
+      reminderTimer = null;
+    }
+    if (typeof document === "undefined") return;
+    var settings = loadReminderSettings();
+    if (!settings.enabled) return;
+    var next = nextReminderAt(settings, new Date(), {
+      completedToday: reminderCompletedToday()
+    });
+    if (!next) return;
+    var delay = Math.min(Math.max(next - Date.now(), 1000),
+      2147483647);
+    reminderTimer = global.setTimeout(function () {
+      reminderTimer = null;
+      checkReminder(true);
+    }, delay);
+  }
+
+  function formatReminderWhen(ms) {
+    var when = new Date(ms);
+    var day = toISODate(when) === todayIso ? "today"
+      : toISODate(when) === addDays(todayIso, 1) ? "tomorrow"
+      : formatDate(toISODate(when));
+    return day + " at " + when.toLocaleTimeString([], {
+      hour: "numeric", minute: "2-digit"
+    });
+  }
+
+  function renderReminderSettings() {
+    if (typeof document === "undefined") return;
+    var toggle = $("reminder-enabled");
+    if (!toggle) return;
+    var settings = loadReminderSettings();
+    var permission = notificationPermission();
+    toggle.checked = settings.enabled && permission !== "denied" &&
+      permission !== "unsupported";
+    var timeInput = $("reminder-time");
+    if (timeInput && document.activeElement !== timeInput) {
+      timeInput.value = settings.time;
+    }
+    var snoozeBtn = $("reminder-snooze");
+    var disableBtn = $("reminder-disable");
+    if (snoozeBtn) snoozeBtn.disabled = !settings.enabled;
+    if (disableBtn) disableBtn.disabled = !settings.enabled;
+    var status = $("reminder-status");
+    if (!status) return;
+    var text;
+    if (permission === "unsupported") {
+      text = "Notifications are not supported in this browser. " +
+        "The morning summary still greets you on Today.";
+    } else if (!settings.enabled) {
+      text = permission === "denied"
+        ? "Off. Notifications are currently blocked for " +
+          "IronPulse in your browser/device settings."
+        : "Off. Switch on for one reminder a day at your " +
+          "chosen time — permission is asked only then.";
+    } else if (permission === "denied") {
+      text = "On, but notifications are blocked for IronPulse " +
+        "in your browser/device settings. Allow them there, " +
+        "then reopen the app.";
+    } else if (permission !== "granted") {
+      text = "On, but permission has not been granted yet. " +
+        "Switch the reminder off and on to be asked.";
+    } else {
+      var check = reminderDue(settings, new Date(), {
+        completedToday: reminderCompletedToday()
+      });
+      var next = nextReminderAt(settings, new Date(), {
+        completedToday: reminderCompletedToday()
+      });
+      if (check.reason === "already-notified") {
+        text = "On · today's reminder already sent. Next " +
+          formatReminderWhen(next) + ".";
+      } else if (check.reason === "completed") {
+        text = "On · today's session is done, so no reminder " +
+          "today. Next " + formatReminderWhen(next) + ".";
+      } else if (check.reason === "snoozed") {
+        text = "On · snoozed until " +
+          formatReminderWhen(settings.snoozedUntil) + ".";
+      } else if (check.due) {
+        text = "On · due now — one reminder today, then next " +
+          "tomorrow at your chosen time.";
+      } else {
+        text = "On · next reminder " + formatReminderWhen(next) +
+          " (once a day, within 6 hours of your time).";
+      }
+      if (reminderBackgroundNote) {
+        text += " " + reminderBackgroundNote;
+      }
+    }
+    status.textContent = text;
+  }
+
+  function disableReminder(message) {
+    var settings = loadReminderSettings();
+    settings.enabled = false;
+    settings.updatedAt = Date.now();
+    saveReminderSettings(settings);
+    unregisterPeriodicReminderSync();
+    if (message) toast(message);
+  }
+
+  function wireReminderSettings() {
+    var toggle = $("reminder-enabled");
+    if (!toggle) return;
+    loadReminderSettings();
+    renderReminderSettings();
+    toggle.addEventListener("change", function () {
+      var settings = loadReminderSettings();
+      var timeInput = $("reminder-time");
+      if (timeInput && timeInput.value) settings.time = timeInput.value;
+      if (!toggle.checked) {
+        disableReminder("Daily reminder off.");
+        return;
+      }
+      if (notificationPermission() === "unsupported") {
+        settings.enabled = false;
+        settings.updatedAt = Date.now();
+        saveReminderSettings(settings);
+        toast("Notifications are not supported in this browser — " +
+          "the morning summary still greets you on Today.", 6000);
+        return;
+      }
+      /* The ONLY permission request in the app: this explicit
+       * switch-on tap. Never on load, never on time change. */
+      var ask = notificationPermission() === "granted"
+        ? Promise.resolve("granted")
+        : global.Notification.requestPermission();
+      Promise.resolve(ask).then(function (permission) {
+        settings = loadReminderSettings();
+        if (timeInput && timeInput.value) {
+          settings.time = timeInput.value;
+        }
+        settings.updatedAt = Date.now();
+        if (permission === "granted") {
+          settings.enabled = true;
+          saveReminderSettings(settings);
+          registerPeriodicReminderSync();
+          toast("Daily reminder on for " + settings.time +
+            " — once a day, best effort (no push server).");
+          checkReminder(true);
+        } else {
+          settings.enabled = false;
+          saveReminderSettings(settings);
+          toast("Notification permission was not granted, so " +
+            "the reminder stays off. You can allow it in your " +
+            "browser/device settings.", 6000);
+        }
+      }).catch(function () {
+        toggle.checked = false;
+        renderReminderSettings();
+      });
+    });
+    var timeInput = $("reminder-time");
+    if (timeInput) {
+      timeInput.addEventListener("change", function () {
+        var settings = loadReminderSettings();
+        if (!timeInput.value) {
+          timeInput.value = settings.time;
+          return;
+        }
+        settings.time = timeInput.value;
+        settings.updatedAt = Date.now();
+        /* Changing the time never asks for permission; if the
+         * reminder is on and granted, the new time applies now. */
+        saveReminderSettings(settings);
+        if (settings.enabled) checkReminder(true);
+      });
+    }
+    var snoozeBtn = $("reminder-snooze");
+    if (snoozeBtn) {
+      snoozeBtn.addEventListener("click", function () {
+        var settings = loadReminderSettings();
+        if (!settings.enabled) return;
+        var snoozed = snoozeReminder(settings, new Date(), 60);
+        saveReminderSettings(snoozed);
+        toast(snoozed.lastNotifiedDate === todayIso &&
+            snoozed.snoozeCount >=
+            REMINDER_MAX_SNOOZES_PER_DAY
+          ? "Snoozed — no more reminders today. Next tomorrow " +
+            "at " + snoozed.time + "."
+          : "Snoozed until " +
+            formatReminderWhen(snoozed.snoozedUntil) + ".");
+      });
+    }
+    var disableBtn = $("reminder-disable");
+    if (disableBtn) {
+      disableBtn.addEventListener("click", function () {
+        disableReminder("Daily reminder off.");
+      });
+    }
+  }
+
   /* Suggested session the log form was prefilled from, if any.
    * Key + sequence index are stamped onto the workout at save time
    * — that stamp is what completes the session and advances the
@@ -362,6 +877,15 @@
     state = emptyState();
     nameSuggestion = "";
     logDraftDirty = false;
+    reminderSettings = sanitiseReminderSettings(null);
+    reminderMirrorKey = "";
+    reminderBackgroundNote = "";
+    if (reminderTimer) {
+      global.clearTimeout(reminderTimer);
+      reminderTimer = null;
+    }
+    idbClearReminderRecord();
+    unregisterPeriodicReminderSync();
     try {
       var keys = [];
       for (var i = 0; i < global.localStorage.length; i++) {
@@ -694,6 +1218,7 @@
     hostProfileForm("profile-sheet-host");
     fillProfileForm();
     renderIdentity();
+    renderReminderSettings();
     $("profile-sheet-backdrop").classList.remove("hidden");
     document.body.classList.add("sheet-open");
     if (section === "account") {
@@ -1126,6 +1651,53 @@
     });
   }
 
+
+  /* Morning summary card: session, readiness, streak, yesterday
+   * and the next unlock in one compact, dismissible card. Dismissal
+   * is device-local and per day — tomorrow's summary returns. */
+  function morningSummaryCardHtml() {
+    if (!shouldShowMorningSummary(
+        dismissedMorningSummaryDate(), todayIso)) {
+      return "";
+    }
+    var summary = morningSummary(state, todayIso, new Date());
+    return '<article class="morning-summary" id="morning-summary">' +
+      '<div class="morning-head"><p class="morning-kicker">' +
+      "☀ Morning summary</p>" +
+      '<button type="button" class="morning-clear" ' +
+      'id="morning-clear-btn" data-summary-date="' +
+      escapeHtml(summary.date) +
+      '" aria-label="Dismiss morning summary" ' +
+      'title="Dismiss for today">×</button></div>' +
+      '<p class="morning-headline">' +
+      escapeHtml(summary.sessionLabel) + " — " +
+      escapeHtml(summary.sessionTitle) + "</p>" +
+      '<div class="morning-chips">' +
+      '<span class="morning-chip">Readiness ' +
+      summary.readinessScore + " · " +
+      escapeHtml(summary.readinessVerdict) + "</span>" +
+      '<span class="morning-chip">🔥 ' +
+      escapeHtml(summary.streakLabel) + "</span></div>" +
+      '<p class="morning-line"><strong>Yesterday:</strong> ' +
+      escapeHtml(summary.yesterday) + "</p>" +
+      '<p class="morning-line"><strong>Next unlock:</strong> ' +
+      escapeHtml(summary.nextUnlock) + "</p>" +
+      "</article>";
+  }
+
+  function wireMorningSummaryClear() {
+    var btn = $("morning-clear-btn");
+    if (!btn) return;
+    btn.addEventListener("click", function () {
+      dismissMorningSummary(
+        btn.getAttribute("data-summary-date") || todayIso);
+      var card = $("morning-summary");
+      if (card) card.remove();
+      var next = $("log-today-btn") || $("log-another-btn");
+      if (next) next.focus({ preventScroll: true });
+    });
+  }
+
   function todayDashboardHtml(session, reveal) {
     var rings = todayRings(state, todayIso);
     var insight = todayInsight(state, todayIso, session, rings);
@@ -1146,6 +1718,7 @@
     })[0];
     var html = '<section class="today-dashboard" ' +
       'aria-label="Today at a glance">' +
+      morningSummaryCardHtml() +
       '<div class="rings" role="group" aria-label="Headline scores">' +
       rings.map(ringHtml).join("") + "</div>" +
       '<div class="ring-detail" id="ring-detail"' +
@@ -1182,6 +1755,7 @@
   }
 
   function renderToday() {
+    mirrorReminderToSw();
     var session = pendingSession(state, todayIso);
     var reveal = todayReveal(state, new Date());
     var loggedToday = state.workouts.some(function (w) { return w.date === todayIso; });
@@ -1221,6 +1795,7 @@
       });
       wireRingButtons();
       wireInsightClear();
+      wireMorningSummaryClear();
       return;
     }
     var html = todayDashboardHtml(session, reveal) +
@@ -1264,6 +1839,7 @@
 
     wireRingButtons();
     wireInsightClear();
+    wireMorningSummaryClear();
     wireExerciseGuides();
   }
 
@@ -3080,6 +3656,7 @@
     renderStats();
     renderRewards();
     evaluateProfileFlow();
+    checkReminder(false);
     if (tourActive) showTourStep(false);
     else global.setTimeout(maybeStartTour, 350);
   }
@@ -3205,6 +3782,7 @@
     if (whisper) whisper.addEventListener("click", function () {
       openProfileSheet("account");
     });
+    wireReminderSettings();
     $("profile-skip-btn").addEventListener("click", skipProfileOnboarding);
     $("profile-edit-btn").addEventListener("click", openProfileSheet);
     $("profile-sheet-close").addEventListener("click", closeProfileSheet);
@@ -3271,6 +3849,11 @@
     switchView(viewFromHash(global.location.hash) || "today", true,
       { history: "replace" });
     renderAll();
+    if (loadReminderSettings().enabled &&
+        notificationPermission() === "granted") {
+      registerPeriodicReminderSync();
+    }
+    checkReminder(true);
     if (restoredDraft) {
       toast("Your unfinished log draft was restored on the Log tab.");
     }
@@ -3321,6 +3904,7 @@
         if (logDraftDirty) saveLogDraftNow();
       } else {
         refreshTodayIfRolledOver();
+        checkReminder(true);
       }
     });
     global.addEventListener("pagehide", function () {
@@ -3329,7 +3913,10 @@
     global.addEventListener("popstate", handleHistoryNavigation);
     global.addEventListener("hashchange", handleHistoryNavigation);
     global.addEventListener("focus", refreshTodayIfRolledOver);
-    global.setInterval(refreshTodayIfRolledOver, 60000);
+    global.setInterval(function () {
+      refreshTodayIfRolledOver();
+      checkReminder(false);
+    }, 60000);
 
     var navBtns = Array.prototype.slice.call(
       document.querySelectorAll(".nav-btn"));

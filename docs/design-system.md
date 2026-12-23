@@ -385,7 +385,13 @@ keyed to that date + insight, so it stays cleared on reload while a
 new day or changed insight returns. Sync status is a whisper under the Today title —
 "Synced · just now" fades after a few seconds; offline, error, and
 verify-email states persist and tap through to the compact account
-card. Ring formulas: Readiness base 82 adjusted by felt, soreness,
+card. Above the rings sits a compact morning-summary card
+(session, readiness/streak chips, yesterday, next unlock) with a
+44px × that dismisses it for that day only (device-local). Daily
+reminder settings live in the profile sheet (toggle, time picker,
+snooze/turn-off, status line) with the no-push-server limit stated
+in plain words beside the control — clarity over a promise the
+browser cannot keep. Ring formulas: Readiness base 82 adjusted by felt, soreness,
 gap, and benchmark trend (new athletes 75, "Fresh start"); Effort =
 60% of 4 weekly sessions + 40% of weekly-km target (profile, else
 10 km); Progress = XP percent through the current level.

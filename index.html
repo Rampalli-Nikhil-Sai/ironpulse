@@ -105,8 +105,8 @@ html.christmas .welcome,html.christmas .profile-onboarding{background:radial-gra
 .ip-splash-bar i{width:100%}
 }
 </style>
-<link rel="stylesheet" href="css/fonts.css?v=70">
-<link rel="stylesheet" href="css/styles.css?v=70">
+<link rel="stylesheet" href="css/fonts.css?v=71">
+<link rel="stylesheet" href="css/styles.css?v=71">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -394,6 +394,26 @@ html.christmas .welcome,html.christmas .profile-onboarding{background:radial-gra
       </form>
       </div>
     </div>
+    <!-- DAILY REMINDER: device-local settings only (never synced).
+         Notification permission is requested only when the athlete
+         explicitly switches this on — never on load. -->
+    <section class="profile-reminders" id="profile-reminders" aria-labelledby="reminders-heading">
+      <h3 id="reminders-heading">Daily reminder</h3>
+      <p class="muted">One gentle nudge a day with your morning summary. Set on this device only — never synced to your other devices.</p>
+      <label class="reminder-toggle">
+        <input type="checkbox" id="reminder-enabled">
+        <span>Enable daily reminder</span>
+      </label>
+      <label>Reminder time
+        <input type="time" id="reminder-time" value="07:00">
+      </label>
+      <p class="muted" id="reminder-status" role="status"></p>
+      <div class="button-row">
+        <button type="button" class="btn btn-ghost btn-small" id="reminder-snooze">Snooze 1 hour</button>
+        <button type="button" class="btn btn-ghost btn-small" id="reminder-disable">Turn off</button>
+      </div>
+      <p class="muted reminder-limits">Best effort, honestly: IronPulse has no push server, so a reminder fires when the app is open, when you reopen it near your time, or via periodic background sync where your browser allows it (timing is the browser's choice). A fully closed app may not notify until you open it. Permission is asked only when you switch this on.</p>
+    </section>
     <section class="profile-account" id="profile-account" aria-labelledby="account-heading">
       <h3 id="account-heading" tabindex="-1">Account &amp; sync</h3>
       <div id="account-body">
@@ -441,6 +461,9 @@ html.christmas .welcome,html.christmas .profile-onboarding{background:radial-gra
 
       <h3>Voice entry</h3>
       <p>Voice logging uses your browser's built-in speech recognition. Depending on your browser, audio may be processed by your browser vendor's servers (for example Google's) to turn speech into text — that processing is governed by your browser's privacy policy. IronPulse does not receive, record or store your audio. Only the recognised text is shown for your review, and it is saved only if you save the workout. Microphone permission is asked only when you tap Voice.</p>
+
+      <h3>Daily reminders</h3>
+      <p>If you switch on the daily reminder in your profile, its time and on/off/snooze state are stored only on that device (browser storage plus a small on-device copy the service worker can read for background checks) — they are never synced or exported. The notification text is generated on your device from your own training data. There is no push server: nothing is sent anywhere to trigger a reminder, and notification permission is asked only when you switch reminders on. Turn them off in the same place, or in your browser/device notification settings.</p>
 
       <h3>What IronPulse does not do</h3>
       <ul>
@@ -768,11 +791,11 @@ html.christmas .welcome,html.christmas .profile-onboarding{background:radial-gra
 
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-<script defer src="js/library.js?v=70"></script>
-<script defer src="js/logic.js?v=70"></script>
-<script defer src="js/guides.js?v=70"></script>
-<script defer src="js/app.js?v=70"></script>
-<script type="module" src="js/firebase-sync.js?v=70"></script>
+<script defer src="js/library.js?v=71"></script>
+<script defer src="js/logic.js?v=71"></script>
+<script defer src="js/guides.js?v=71"></script>
+<script defer src="js/app.js?v=71"></script>
+<script type="module" src="js/firebase-sync.js?v=71"></script>
 <script>
 if ('serviceWorker' in navigator) {
   /* Cache-skew guard (Android Chrome / installed PWA): when a new

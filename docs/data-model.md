@@ -16,6 +16,25 @@ gate), `ironpulse.profileSetupDismissed` (onboarding skip),
 `ironpulse.deviceId` (sync echo detection), and
 `ironpulse-backup-<timestamp>` pre-overwrite backups. They never
 sync or export.
+
+Daily-reminder settings are device-only too:
+`ironpulse.reminderSettings` (`enabled`, `time` HH:MM,
+`lastNotifiedDate`, `snoozedUntil`, `snoozeDate`, `snoozeCount`,
+`updatedAt`) and `ironpulse.morningSummaryDismissed` (the date the
+morning summary card was dismissed). A mirror of the settings plus
+today's summary text lives in IndexedDB (`ironpulse-reminders`,
+key `reminder`, with `summaryDate`/`completedDate`) so the service
+worker can check due-ness on periodic background sync and record
+notification snooze/turn-off; the app merges newer `updatedAt`
+copies back on open. Reminder settings deliberately do **not**
+live in `profile`: permission and reminder time belong to one
+device/browser, so syncing them would arm notifications on devices
+that never granted permission. Clearing device data removes both
+the localStorage keys and the IndexedDB mirror. No Firestore rules
+change. There is no push server; delivery is best-effort (open /
+foreground / timer / periodic-sync checks, once a day inside a
+6-hour window after the chosen time, suppressed once today's
+session is completed).
 ## Profile
 
 One record per athlete.

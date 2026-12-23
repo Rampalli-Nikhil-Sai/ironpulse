@@ -33,7 +33,17 @@ and derived Personal records. Still future:
   animated movement pictograms plus plain-English steps for all 68
   library exercises, Today page only, fully offline. Optional external
   video links inside guides are a future option if athletes ask for them.
-- Morning session summaries and gentle reminders.
+- Morning session summaries and gentle reminders: **built**
+  (2026-12-23, roadmap step 2) — dismissible morning summary card
+  on Today (session, readiness, streak, yesterday, next unlock)
+  plus an optional once-a-day reminder set in the profile sheet
+  (time picker, snooze, turn off; permission only on explicit
+  switch-on; device-local settings, never synced). Best-effort
+  with no push server: checks on open/foreground/timer and
+  periodic background sync where the browser allows it; a fully
+  closed app may not notify until reopened. A server-push
+  upgrade (Web Push + a small sender) remains a future option
+  if athletes need guaranteed background delivery.
 - Richer stats: strength progression per exercise, tendon-session consistency, effort trends.
 
 ## Phase 3 — Marathon build-up
