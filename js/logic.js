@@ -345,13 +345,13 @@
   }
 
   /* Header name auto-fit plan. The DOM layer measures the real text
-   * and shrinks until the full name fits on one line; this pure
-   * estimate mirrors that policy for tests: start at 12px, shrink in
-   * half-pixel steps to a 10px floor in the normal identity column,
-   * then expand the identity across the header and continue to an
-   * 8px floor (the measured DOM pass may go lower only for extreme
-   * glyph widths, so a 40-character name is never truncated). */
-  function headerNameFit(name, availableWidth, expandedWidth) {
+   * and shrinks until the full name fits on one line inside the left
+   * header column; this pure estimate mirrors that policy for tests:
+   * start at 12px, shrink in half-pixel steps, never expand across
+   * the header (the Level/XP segment must stay at screen centre),
+   * and go below the readable range only so a 40-character name is
+   * still shown completely rather than truncated. */
+  function headerNameFit(name, availableWidth) {
     var text = cleanAthleteName(name) || "Athlete";
     function estimatedWidth(fontSize) {
       var units = 0;
@@ -366,18 +366,12 @@
       return units * fontSize;
     }
     var width = Math.max(0, Number(availableWidth) || 0);
-    var wide = Math.max(width, Number(expandedWidth) || 0);
-    for (var size = 12; size >= 10; size -= 0.5) {
+    for (var size = 12; size >= 3; size -= 0.5) {
       if (estimatedWidth(size) <= width) {
         return { fontSize: size, expanded: false };
       }
     }
-    for (var wideSize = 12; wideSize >= 8; wideSize -= 0.5) {
-      if (estimatedWidth(wideSize) <= wide) {
-        return { fontSize: wideSize, expanded: true };
-      }
-    }
-    return { fontSize: 8, expanded: true };
+    return { fontSize: 3, expanded: false };
   }
 
   function avatarById(id) {

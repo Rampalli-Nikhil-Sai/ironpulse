@@ -699,32 +699,21 @@
     }
   }
 
-  /* Auto-fit the header name: measured shrink-to-fit so the complete
-   * name always shows on one line, whatever its length. Start at
-   * 12px, shrink in half-pixel steps to 10px in the normal identity
-   * column; if it still overflows, expand the identity across the
-   * header (Level/XP + streak move to row two) and keep shrinking
-   * to 8px, going lower only for extreme glyph widths so nothing is
-   * ever truncated or ellipsised. */
+  /* Auto-fit the header name inside the left column only: measured
+   * shrink-to-fit so the complete name always shows on one line,
+   * whatever its length, without ever pushing the exactly centred
+   * Level/XP segment off screen centre. Start at 12px and shrink in
+   * half-pixel steps (below the readable range only for extreme
+   * names) rather than truncating or expanding across the header. */
   function fitBibName() {
     var name = $("bib-name");
     if (!name || !name.parentElement) return;
-    var bar = name.closest ? name.closest(".bib-bar") : null;
-    if (!bar) return;
-    bar.classList.remove("bib-bar--name-expanded");
     var size = 12;
     function apply() { name.style.fontSize = size + "px"; }
     function fits() { return name.scrollWidth <= name.clientWidth + 1; }
     apply();
-    while (size > 10 && !fits()) { size -= 0.5; apply(); }
-    if (!fits()) {
-      bar.classList.add("bib-bar--name-expanded");
-      apply();
-      while (size > 6.5 && !fits()) { size -= 0.5; apply(); }
-    }
-    name.setAttribute("data-name-fit",
-      (bar.classList.contains("bib-bar--name-expanded") ? "expanded-" : "") +
-      size + "px");
+    while (size > 3 && !fits()) { size -= 0.5; apply(); }
+    name.setAttribute("data-name-fit", size + "px");
   }
   var bibNameFitQueued = false;
   function queueFitBibName() {
