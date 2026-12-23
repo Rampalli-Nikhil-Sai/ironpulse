@@ -81,8 +81,13 @@ with a quiet "Log another workout" link for extras (which never
 advance the plan or trigger the lock). A log saved at/after
 11:59 pm unlocks the following night; a backdated completion
 unlocks at 11:59 pm on its log date, so the next session simply
-shows. Week still previews the sequence. Deleting the completing
-log moves the pending session back.
+shows. Week ("Next sessions") never repeats today's pending
+session: it lists the seven sessions after it, the first labelled
+"Next up" immediately, as an unadapted preview that may adapt once
+today is logged. During the reveal lock, Next up is instead the
+session revealing at 11:59 pm that night, carrying its real
+adaptation. Deleting the completing log moves the pending session
+back.
 ## Rewards: XP, levels, prestige
 
 XP per session does not shrink as levels rise — the thresholds grow

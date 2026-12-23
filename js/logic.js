@@ -285,7 +285,7 @@
       text: "It waits for you. Complete it to unlock the next; skipping days never skips sessions." },
     { id: "week", view: "week", target: "#week-list",
       title: "Week",
-      text: "Your upcoming sessions in order, including Test Days and deload weeks." },
+      text: "What comes after today, in order, including Test Days and deload weeks." },
     { id: "log", view: "log", target: ".quick-entry",
       title: "Log",
       text: "Quick Entry logs a workout in shorthand, one line at a time." },
@@ -2968,8 +2968,9 @@
    * shows. Extra workouts never trigger this (only the claimed
    * session immediately before the pending one counts), and
    * deleting the completing log restores that session as pending.
-   * Week still previews the sequence; adaptation for the next
-   * session is unchanged. `now` may be a Date or epoch ms.
+   * Week labels this pending session "Next up" during the lock
+   * (see weekSchedule); adaptation is unchanged. `now` may be a
+   * Date or epoch ms.
    */
   function todayReveal(state, now) {
     var nowMs = now instanceof Date ? now.getTime()
@@ -3009,6 +3010,36 @@
     for (var i = 0; i < (count || 7); i++) {
       out.push(sessionForIndex(state, pending + i, todayIso,
         { adapt: i === 0 }));
+    }
+    return out;
+  }
+
+  /*
+   * Week tab ("Next sessions"): today's pending session belongs on
+   * Today, not here, so Week starts with the session after it and
+   * labels that one "Next up" immediately, followed by six more.
+   * The one exception is the 11:59 pm reveal lock: today's session
+   * is already completed and blurred on Today, so the pending
+   * session is the one revealing tonight and is genuinely next up.
+   * While today is still pending, its feedback does not exist yet,
+   * so the next-up card is an unadapted preview that may adapt
+   * once today is logged — never falsely pre-adapted. During the
+   * lock the completing feedback is known, so that card carries
+   * the real adaptation it will reveal with.
+   */
+  function weekSchedule(state, todayIso, now, count) {
+    var reveal = todayReveal(state, now);
+    var pending = reveal.pendingIndex;
+    var start = reveal.locked ? pending : pending + 1;
+    var out = [];
+    for (var i = 0; i < (count || 7); i++) {
+      var session = sessionForIndex(state, start + i, todayIso,
+        { adapt: reveal.locked && i === 0 });
+      session.weekLabel = i === 0 ? "Next up" : null;
+      session.previewMayAdapt = i === 0 && !reveal.locked;
+      session.unlocksAt = i === 0 && reveal.locked
+        ? reveal.unlockAt : null;
+      out.push(session);
     }
     return out;
   }
@@ -4087,6 +4118,7 @@
     pendingSession: pendingSession,
     todayReveal: todayReveal,
     schedule: schedule,
+    weekSchedule: weekSchedule,
     sessionForDate: sessionForDate,
     feltLabel: feltLabel,
     xpForWorkout: xpForWorkout,

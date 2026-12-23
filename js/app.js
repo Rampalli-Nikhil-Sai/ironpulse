@@ -105,6 +105,7 @@
   var pendingSession = Logic.pendingSession;
   var todayReveal = Logic.todayReveal;
   var schedule = Logic.schedule;
+  var weekSchedule = Logic.weekSchedule;
   var sessionForDate = Logic.sessionForDate;
   var feltLabel = Logic.feltLabel;
   var xpForWorkout = Logic.xpForWorkout;
@@ -1173,16 +1174,27 @@
   }
 
   function renderWeek() {
-    var sessions = schedule(state, todayIso, 7);
+    /* Week starts after today's pending session: the first card is
+     * the following session, labelled "Next up" right away. During
+     * the 11:59 pm reveal lock it is the session revealing tonight. */
+    var sessions = weekSchedule(state, todayIso, new Date(), 7);
     $("week-list").innerHTML = sessions.map(function (session, index) {
       return '<article class="card day-card">' +
         '<div class="day-head"><span class="day-date">' +
-        (index === 0 ? "Next up" : "Session " + session.sessionIndex) +
+        (index === 0
+          ? "Next up · Session " + session.sessionIndex
+          : "Session " + session.sessionIndex) +
         "</span>" +
         '<span class="chip chip-xp">+' + session.xp + " XP</span></div>" +
         "<h3>" + escapeHtml(session.title) + "</h3>" +
         '<p class="session-focus">' + escapeHtml(session.focus) + "</p>" +
         sessionMetaHtml(session) +
+        (session.previewMayAdapt
+          ? '<p class="adaptation-note">Preview — may adapt after ' +
+            "today's session is logged.</p>" : "") +
+        (session.unlocksAt
+          ? '<p class="adaptation-note">Unlocks on Today at ' +
+            "11:59 pm tonight.</p>" : "") +
         (session.adaptationShort || session.adaptationNote
           ? '<p class="adaptation-note">' +
             escapeHtml(session.adaptationShort || session.adaptationNote) +
