@@ -399,6 +399,26 @@ new athletes 75, "Fresh start", plus the same bounded health term); Effort =
 10 km); Progress = XP percent through the current level.
 
 
+## Phase 2 tiles + consistency calendar (Stats, 2026-12-23)
+
+NoiseFit Phase 2 landed on Stats, not Today, so Today keeps one
+filled main action ("Log this session") and its rings/strip/insight
+stay uncluttered. Two compact cards under the stat totals: "This
+week" (readiness contributors — sleep/soreness/last effort/recovery
+with a tone dot, then weekly goals sessions/distance/tendon with
+slim progress bars and `role="progressbar"`) and "Consistency"
+(last 12 Monday-start weeks, Mon–Sun rows: filled dot = suggested
+session, ring = extra, filled+ring = both, pale = rest, dashed =
+upcoming, today outlined; legend plus a "Week by week (text)"
+disclosure listing each week's session/extra/rest days, and the
+grid itself is `role="img"` with a totals label). Small uppercase
+labels, large tabular numerals, whitespace over borders; every
+colour comes from theme tokens, so permanent light, classic dark,
+and Christmas pine all follow with no scheme-specific rules. The
+optional Watch-form link inside an opened Today guide follows the
+same restraint: a quiet 44px text link labelled optional, never a
+filled button.
+
 ## Permanent light scheme + Christmas season (Dec 20–Jan 1)
 
 Light scheme is white/blue/red **year-round** (2026-12-22: the

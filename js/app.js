@@ -141,6 +141,10 @@
   var progressRing = Logic.progressRing;
   var todayRings = Logic.todayRings;
   var athleteStrip = Logic.athleteStrip;
+  var exerciseFormSearchUrl = Logic.exerciseFormSearchUrl;
+  var readinessContributors = Logic.readinessContributors;
+  var weeklyGoalTiles = Logic.weeklyGoalTiles;
+  var consistencyCalendar = Logic.consistencyCalendar;
   var todayInsight = Logic.todayInsight;
   var insightIdentity = Logic.insightIdentity;
   var shouldShowInsight = Logic.shouldShowInsight;
@@ -997,6 +1001,20 @@
       var steps = guide.steps.map(function (step) {
         return "<li>" + escapeHtml(step) + "</li>";
       }).join("");
+      /* Optional external help, only inside the opened guide so
+       * Today stays calm: a YouTube search for this exercise's
+       * form, clearly labelled optional, new tab, no referrer. */
+      var watchUrl = exerciseFormSearchUrl(ex.name);
+      var watchHtml = watchUrl
+        ? '<p class="guide-watch"><a href="' +
+          escapeHtml(watchUrl) + '" target="_blank" ' +
+          'rel="noopener noreferrer" aria-label="Watch form for ' +
+          escapeHtml(ex.name) +
+          ' on YouTube (optional, opens in a new tab)">' +
+          '<span aria-hidden="true">▶</span> Watch form ' +
+          '<span class="guide-watch-note">(optional · YouTube ' +
+          "search)</span></a></p>"
+        : "";
       return '<li class="exercise-item">' +
         '<button type="button" class="exercise-row" data-guide="' +
           escapeHtml(ex.name) + '" aria-expanded="' + open +
@@ -1017,6 +1035,7 @@
                 escapeHtml(guide.feel) + "</p>" +
               '<p class="guide-avoid"><strong>Avoid:</strong> ' +
                 escapeHtml(guide.avoid) + "</p>" +
+              watchHtml +
             "</div>" +
           "</div></div>" +
         "</div></li>";
@@ -3630,6 +3649,111 @@
       });
   }
 
+  /* NoiseFit Phase 2 tiles on Stats (not Today, which keeps one
+   * main action): readiness contributors + weekly goals, compact. */
+  function renderContributorGoals() {
+    var body = $("contributor-goal-body");
+    if (!body) return;
+    var contributors = readinessContributors(state, todayIso);
+    var goals = weeklyGoalTiles(state, todayIso);
+    var done = goals.filter(function (g) { return g.done; }).length;
+    var summary = $("polish-summary");
+    if (summary) {
+      summary.textContent = done + " of " + goals.length +
+        " weekly goals done";
+    }
+    body.innerHTML =
+      '<p class="tile-subhead">Readiness contributors</p>' +
+      '<div class="tile-grid tile-grid-4">' +
+      contributors.map(function (tile) {
+        return '<div class="mini-tile tone-' + tile.tone + '">' +
+          '<span class="mini-tile-label">' +
+          '<span class="tone-dot" aria-hidden="true"></span>' +
+          escapeHtml(tile.label) + "</span>" +
+          '<strong class="mini-tile-value">' +
+          escapeHtml(tile.value) + "</strong>" +
+          '<span class="mini-tile-detail">' +
+          escapeHtml(tile.detail) + "</span></div>";
+      }).join("") + "</div>" +
+      '<p class="tile-subhead">Weekly goals</p>' +
+      '<div class="tile-grid tile-grid-3">' +
+      goals.map(function (goal) {
+        var value = goal.value + (goal.unit ? " " + goal.unit : "");
+        var target = goal.target + (goal.unit ? " " + goal.unit : "");
+        return '<div class="mini-tile goal-tile' +
+          (goal.done ? " done" : "") + '">' +
+          '<span class="mini-tile-label">' +
+          escapeHtml(goal.label) + "</span>" +
+          '<strong class="mini-tile-value">' +
+          escapeHtml(value) +
+          '<span class="mini-tile-target"> / ' +
+          escapeHtml(target) + "</span></strong>" +
+          '<div class="goal-track" role="progressbar" ' +
+          'aria-label="' + escapeHtml(goal.label) + " goal" +
+          '" aria-valuemin="0" aria-valuemax="' + goal.target +
+          '" aria-valuenow="' + Math.min(goal.value, goal.target) +
+          '"><div class="goal-fill" style="width:' +
+          goal.percent + '%"></div></div>' +
+          '<span class="mini-tile-detail">' +
+          (goal.done ? "✓ Done · " : "") +
+          escapeHtml(goal.detail) + "</span></div>";
+      }).join("") + "</div>";
+  }
+
+  /* Consistency calendar: 12 Monday-start weeks of dots (filled =
+   * suggested session, ring = extra, both = filled + ring, pale =
+   * rest, dashed = upcoming), legend, and the same weeks as a
+   * text list for anyone who cannot use the dots. */
+  function renderConsistency() {
+    var body = $("consistency-body");
+    if (!body) return;
+    var calendar = consistencyCalendar(state, todayIso, 12);
+    var totals = calendar.totals;
+    var summary = $("consistency-summary");
+    if (summary) {
+      summary.textContent = totals.activeDays +
+        (totals.activeDays === 1 ? " active day" : " active days") +
+        " · last 12 weeks";
+    }
+    var ariaLabel = "Consistency, last 12 weeks: " +
+      totals.activeDays + " active days, " +
+      (totals.sessionDays + totals.bothDays) + " with a session, " +
+      (totals.extraDays + totals.bothDays) + " with an extra " +
+      "workout, " + totals.restDays + " rest days.";
+    body.innerHTML =
+      '<div class="consistency-wrap">' +
+      '<div class="consistency-days" aria-hidden="true">' +
+      ["M", "T", "W", "T", "F", "S", "S"].map(function (d) {
+        return "<span>" + d + "</span>";
+      }).join("") + "</div>" +
+      '<div class="consistency-grid" role="img" aria-label="' +
+      escapeHtml(ariaLabel) + '">' +
+      calendar.weeks.map(function (week) {
+        return '<div class="consistency-week">' +
+          week.days.map(function (day) {
+            return '<span class="consistency-dot kind-' + day.kind +
+              (day.today ? " is-today" : "") +
+              '" aria-hidden="true" title="' +
+              escapeHtml(formatDate(day.date) + " — " + day.label) +
+              '"></span>';
+          }).join("") + "</div>";
+      }).join("") + "</div></div>" +
+      '<ul class="consistency-legend" aria-hidden="true">' +
+      '<li><span class="consistency-dot kind-session"></span>Session</li>' +
+      '<li><span class="consistency-dot kind-extra"></span>Extra</li>' +
+      '<li><span class="consistency-dot kind-both"></span>Both</li>' +
+      '<li><span class="consistency-dot kind-rest"></span>Rest</li>' +
+      "</ul>" +
+      (state.workouts.length ? "" :
+        '<p class="muted consistency-empty">Log a session and ' +
+        "your weeks start filling in — rest days count too.</p>") +
+      '<details class="consistency-text">' +
+      "<summary>Week by week (text)</summary><ul>" +
+      calendar.weeks.slice().reverse().map(function (week) {
+        return "<li>" + escapeHtml(week.summaryLabel) + "</li>";
+      }).join("") + "</ul></details>";
+  }
+
   function renderStats() {
     var level = levelForXp(totalXp(state));
     var tiles = [
@@ -3679,6 +3803,8 @@
       });
     });
 
+    renderContributorGoals();
+    renderConsistency();
     renderHealth();
     renderDistanceChart();
     renderBenchmarks();

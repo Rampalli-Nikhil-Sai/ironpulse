@@ -31,8 +31,12 @@ and derived Personal records. Still future:
   on-device), shown on the slim header and synced with the profile.
 - Tap-to-learn exercise guides on Today: **built** (2026-12-20) —
   animated movement pictograms plus plain-English steps for all 68
-  library exercises, Today page only, fully offline. Optional external
-  video links inside guides are a future option if athletes ask for them.
+  library exercises, Today page only, fully offline. Optional
+  Watch-form link **built** (2026-12-23, roadmap step 4): inside the
+  opened guide only, a quiet "Watch form (optional · YouTube search)"
+  link opens a YouTube search for "<exercise> exercise form" in a new
+  tab (`rel="noopener noreferrer"`) — never a guessed video, never a
+  second main action on Today, and the guide itself stays offline.
 - Morning session summaries and gentle reminders: **built**
   (2026-12-23, roadmap step 2) — dismissible morning summary card
   on Today (session, readiness, streak, yesterday, next unlock)
@@ -44,7 +48,19 @@ and derived Personal records. Still future:
   closed app may not notify until reopened. A server-push
   upgrade (Web Push + a small sender) remains a future option
   if athletes need guaranteed background delivery.
-- Richer stats: strength progression per exercise, tendon-session consistency, effort trends.
+- NoiseFit Phase 2 tiles + consistency calendar: **built**
+  (2026-12-23, roadmap step 4) on Stats (Today keeps one main
+  action): compact readiness-contributor tiles (sleep from last
+  night's import, soreness, last effort, recovery gap — missing
+  data reads "—", never invented) and weekly-goal tiles (sessions
+  /4, distance vs profile weekly km, tendon /1, future logs never
+  count early), plus a last-12-weeks consistency calendar
+  (filled = suggested session, ring = extra, both, pale = rest,
+  dashed = upcoming, today outlined) with legend and a
+  "Week by week (text)" list. All derived from existing logs —
+  nothing new stored or synced, no Firestore rules change.
+  Phase 3 (FAB) remains unchosen.
+- Richer stats: strength progression per exercise, effort trends.
 
 ## Phase 3 — Marathon build-up
 

@@ -4514,6 +4514,186 @@
     ];
   }
 
+  /* ---------------- small polish (roadmap step 4) ----------------
+   * Optional Watch-form search, NoiseFit Phase 2 contributor/goal
+   * tiles, and the 12-week consistency calendar. All derived from
+   * existing logs/health days — nothing new is stored or synced. */
+
+  /* YouTube *search* (never a guessed video id) for an exercise's
+   * form. The guide itself stays offline; this link is optional and
+   * only rendered inside an opened Today guide. */
+  function exerciseFormSearchUrl(name) {
+    var clean = String(name == null ? "" : name)
+      .replace(/\s+/g, " ").trim();
+    if (!clean) return null;
+    return "https://www.youtube.com/results?search_query=" +
+      encodeURIComponent(clean + " exercise form");
+  }
+
+  /* Readiness contributors, one compact tile each: sleep (imported,
+   * last night only — same window the readiness nudge uses),
+   * soreness and felt effort from the latest log, and recovery gap.
+   * Missing data reads as missing ("—"), never as a made-up value. */
+  function readinessContributors(state, todayIso) {
+    var last = latestWorkoutBefore(state, addDays(todayIso, 1));
+    var sleepDay = null;
+    healthDaysOf(state).forEach(function (d) {
+      if (d && d.sleep_min != null && d.date <= todayIso &&
+          diffDays(d.date, todayIso) <= 1 &&
+          (!sleepDay || d.date >= sleepDay.date)) {
+        sleepDay = d;
+      }
+    });
+    var sleep;
+    if (sleepDay) {
+      var hours = sleepDay.sleep_min / 60;
+      sleep = {
+        id: "sleep", label: "Sleep",
+        value: (Math.round(hours * 10) / 10) + " h",
+        detail: sleepDay.sleep_quality != null
+          ? "Quality " + sleepDay.sleep_quality + "% · last night"
+          : "Last night, imported",
+        tone: hours >= 7 ? "good" : hours >= 6 ? "steady" : "watch"
+      };
+    } else {
+      sleep = { id: "sleep", label: "Sleep", value: "—",
+        detail: "No sleep import yet", tone: "neutral" };
+    }
+    var soreness, effort, recovery;
+    if (!last) {
+      soreness = { id: "soreness", label: "Soreness", value: "—",
+        detail: "Log a session to learn", tone: "neutral" };
+      effort = { id: "effort", label: "Last effort", value: "—",
+        detail: "No session logged yet", tone: "neutral" };
+      recovery = { id: "recovery", label: "Recovery", value: "Fresh",
+        detail: "Nothing to recover from", tone: "neutral" };
+    } else {
+      var sore = clamp(Math.round(Number(last.soreness || 0)), 0, 3);
+      soreness = { id: "soreness", label: "Soreness",
+        value: ["None", "Low", "Moderate", "High"][sore],
+        detail: "After " + formatDate(last.date),
+        tone: sore === 0 ? "good" : sore === 1 ? "steady" : "watch" };
+      effort = { id: "effort", label: "Last effort",
+        value: feltLabel(last.felt),
+        detail: formatDate(last.date),
+        tone: last.felt === "easy" ? "good" :
+          last.felt === "hard" ? "watch" : "steady" };
+      var gap = Math.max(0, diffDays(last.date, todayIso));
+      recovery = { id: "recovery", label: "Recovery",
+        value: gap === 0 ? "Today" :
+          gap + (gap === 1 ? " day" : " days"),
+        detail: gap === 0 ? "Trained today" :
+          gap <= 3 ? "Since last session" :
+            "Long gap — return gently",
+        tone: gap === 0 ? "steady" : gap <= 3 ? "good" : "watch" };
+    }
+    return [sleep, soreness, effort, recovery];
+  }
+
+  /* Weekly goals (Mon–Sun, future-dated logs never count early):
+   * sessions vs 4, distance vs profile weekly km (10 km until set,
+   * matching the Effort ring), tendon/isometric vs 1. */
+  function weeklyGoalTiles(state, todayIso) {
+    var monday = mondayOf(todayIso);
+    var week = ((state && state.workouts) || []).filter(function (w) {
+      return w && w.date >= monday && w.date <= todayIso;
+    });
+    var km = round1(week.reduce(function (sum, w) {
+      return sum + (Number(w.distance_km) || 0);
+    }, 0));
+    var profileKm = Number(state && state.profile &&
+      state.profile.current_weekly_km) || 0;
+    var kmTarget = profileKm > 0 ? profileKm : 10;
+    var tendon = week.filter(function (w) {
+      var cats = sessionCategories(w);
+      return cats.indexOf("tendon") !== -1 ||
+        cats.indexOf("isometrics") !== -1;
+    }).length;
+    function tile(id, label, value, target, unit, detail) {
+      return { id: id, label: label, value: value, target: target,
+        unit: unit, detail: detail,
+        percent: target > 0
+          ? clamp(Math.round(value / target * 100), 0, 100) : 0,
+        done: value >= target };
+    }
+    return [
+      tile("sessions", "Sessions", week.length, 4, "",
+        "Mon–Sun, extras included"),
+      tile("distance", "Distance", km, kmTarget, "km",
+        profileKm > 0 ? "Your profile weekly km"
+          : "Set weekly km in profile"),
+      tile("tendon", "Tendon", tendon, 1, "",
+        tendon >= 1 ? "Tendon work done" : "One session this week")
+    ];
+  }
+
+  /* Consistency calendar: the last N Monday-start weeks (default
+   * 12), one cell per day. A day is a suggested "session" day when
+   * a log claimed a sequence slot (completedSessions assignments,
+   * so legacy logs count too), an "extra" day when only extra/
+   * manual work was logged, "both" when the two share a day, and
+   * "rest" when nothing was logged. Days after today are "future",
+   * never rest. Week summaries give the same story as text. */
+  function consistencyCalendar(state, todayIso, weeks) {
+    var count = clamp(Math.round(Number(weeks) || 12), 1, 26);
+    var assignments = completedSessions(state).assignments;
+    var byDate = {};
+    ((state && state.workouts) || []).forEach(function (w, index) {
+      if (!w || !w.date) return;
+      var day = byDate[w.date] ||
+        (byDate[w.date] = { sessions: 0, extras: 0 });
+      if (assignments[index] != null) day.sessions += 1;
+      else day.extras += 1;
+    });
+    var firstMonday = addDays(mondayOf(todayIso), -7 * (count - 1));
+    var outWeeks = [];
+    var totals = { sessionDays: 0, extraDays: 0, bothDays: 0,
+      activeDays: 0, restDays: 0 };
+    for (var wi = 0; wi < count; wi++) {
+      var weekStart = addDays(firstMonday, 7 * wi);
+      var days = [];
+      var summary = { sessions: 0, extras: 0, rest: 0 };
+      for (var di = 0; di < 7; di++) {
+        var date = addDays(weekStart, di);
+        var logged = byDate[date] || { sessions: 0, extras: 0 };
+        var kind, label;
+        if (date > todayIso) {
+          kind = "future"; label = "Upcoming";
+        } else if (logged.sessions > 0 && logged.extras > 0) {
+          kind = "both"; label = "Session + extra";
+          summary.sessions += 1; summary.extras += 1;
+          totals.bothDays += 1; totals.activeDays += 1;
+        } else if (logged.sessions > 0) {
+          kind = "session"; label = "Session";
+          summary.sessions += 1;
+          totals.sessionDays += 1; totals.activeDays += 1;
+        } else if (logged.extras > 0) {
+          kind = "extra"; label = "Extra workout";
+          summary.extras += 1;
+          totals.extraDays += 1; totals.activeDays += 1;
+        } else {
+          kind = "rest";
+          label = date === todayIso ? "No log yet today" : "Rest";
+          summary.rest += 1; totals.restDays += 1;
+        }
+        days.push({ date: date, kind: kind, label: label,
+          sessions: logged.sessions, extras: logged.extras,
+          today: date === todayIso });
+      }
+      outWeeks.push({ weekStart: weekStart, days: days,
+        summary: summary,
+        summaryLabel: "Week of " + dayMonthLabel(weekStart) + ": " +
+          summary.sessions + (summary.sessions === 1
+            ? " session day, " : " session days, ") +
+          summary.extras + (summary.extras === 1
+            ? " extra day, " : " extra days, ") +
+          summary.rest + (summary.rest === 1
+            ? " rest day" : " rest days") });
+    }
+    return { weeks: outWeeks, totals: totals,
+      start: firstMonday, end: addDays(firstMonday, 7 * count - 1) };
+  }
+
   function todayInsight(state, todayIso, session, rings) {
     var readiness = rings[0], effort = rings[1];
     var cmp = benchmarkComparison(state, addDays(todayIso, 1));
@@ -5250,6 +5430,10 @@
     progressRing: progressRing,
     todayRings: todayRings,
     athleteStrip: athleteStrip,
+    exerciseFormSearchUrl: exerciseFormSearchUrl,
+    readinessContributors: readinessContributors,
+    weeklyGoalTiles: weeklyGoalTiles,
+    consistencyCalendar: consistencyCalendar,
     todayInsight: todayInsight,
     insightIdentity: insightIdentity,
     shouldShowInsight: shouldShowInsight,

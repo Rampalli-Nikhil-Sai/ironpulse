@@ -105,8 +105,8 @@ html.christmas .welcome,html.christmas .profile-onboarding{background:radial-gra
 .ip-splash-bar i{width:100%}
 }
 </style>
-<link rel="stylesheet" href="css/fonts.css?v=72">
-<link rel="stylesheet" href="css/styles.css?v=72">
+<link rel="stylesheet" href="css/fonts.css?v=73">
+<link rel="stylesheet" href="css/styles.css?v=73">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -702,6 +702,22 @@ html.christmas .welcome,html.christmas .profile-onboarding{background:radial-gra
     <h2 id="stats-heading" class="view-title">Stats</h2>
     <div class="stat-grid" id="stat-totals"></div>
 
+    <article class="card" aria-labelledby="polish-heading">
+      <div class="card-head">
+        <h3 id="polish-heading">This week</h3>
+        <span class="muted card-summary" id="polish-summary"></span>
+      </div>
+      <div id="contributor-goal-body"></div>
+    </article>
+
+    <article class="card" aria-labelledby="consistency-heading">
+      <div class="card-head">
+        <h3 id="consistency-heading">Consistency</h3>
+        <span class="muted card-summary" id="consistency-summary">Last 12 weeks</span>
+      </div>
+      <div id="consistency-body"></div>
+    </article>
+
     <article class="card" aria-labelledby="health-heading" id="health-card">
       <div class="card-head">
         <h3 id="health-heading" tabindex="-1">Health</h3>
@@ -874,11 +890,11 @@ html.christmas .welcome,html.christmas .profile-onboarding{background:radial-gra
 
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-<script defer src="js/library.js?v=72"></script>
-<script defer src="js/logic.js?v=72"></script>
-<script defer src="js/guides.js?v=72"></script>
-<script defer src="js/app.js?v=72"></script>
-<script type="module" src="js/firebase-sync.js?v=72"></script>
+<script defer src="js/library.js?v=73"></script>
+<script defer src="js/logic.js?v=73"></script>
+<script defer src="js/guides.js?v=73"></script>
+<script defer src="js/app.js?v=73"></script>
+<script type="module" src="js/firebase-sync.js?v=73"></script>
 <script>
 if ('serviceWorker' in navigator) {
   /* Cache-skew guard (Android Chrome / installed PWA): when a new
