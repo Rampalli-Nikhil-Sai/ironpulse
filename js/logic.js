@@ -374,6 +374,36 @@
     return { fontSize: 3, expanded: false };
   }
 
+  /* Header XP-line auto-fit plan: the XP details under Level N are
+   * always one line. The DOM layer measures the real text inside the
+   * capped centre segment and shrinks font size (tightening letter
+   * spacing as it goes) until it fits; this pure estimate mirrors
+   * that policy for tests. The centre segment never widens past its
+   * cap, so exact screen centre and the full name are preserved. */
+  function headerXpFit(label, availableWidth) {
+    var text = String(label || "");
+    function estimatedWidth(fontSize, letterSpacingEm) {
+      var units = 0;
+      for (var i = 0; i < text.length; i++) {
+        var ch = text[i];
+        if (ch === " ") units += 0.3;
+        else if (ch >= "0" && ch <= "9") units += 0.6;
+        else if (ch >= "A" && ch <= "Z") units += 0.66;
+        else if ("/,.'|-".indexOf(ch) >= 0) units += 0.34;
+        else units += 0.54;
+      }
+      return (units + letterSpacingEm * text.length) * fontSize;
+    }
+    var width = Math.max(0, Number(availableWidth) || 0);
+    for (var size = 11; size >= 6; size -= 0.5) {
+      var spacing = size >= 11 ? 0 : -0.01 - (11 - size) * 0.005;
+      if (estimatedWidth(size, spacing) <= width) {
+        return { fontSize: size, letterSpacingEm: spacing };
+      }
+    }
+    return { fontSize: 6, letterSpacingEm: -0.03 };
+  }
+
   function avatarById(id) {
     for (var i = 0; i < AVATARS.length; i++) {
       if (AVATARS[i].id === id) return AVATARS[i];
@@ -4063,6 +4093,7 @@
     DEFAULT_AVATAR_ID: DEFAULT_AVATAR_ID,
     cleanAthleteName: cleanAthleteName,
     headerNameFit: headerNameFit,
+    headerXpFit: headerXpFit,
     avatarById: avatarById,
     isValidAvatarId: isValidAvatarId,
     photoDataUrlBytes: photoDataUrlBytes,

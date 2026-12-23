@@ -212,8 +212,11 @@ identity is persistent but small, and Today's rings are the visual
 hero. The Level/XP segment always stays at exact screen centre:
 the header grid uses equal `1fr` left/right columns around the
 centre column, so name or streak width can never push it off
-centre, and the XP label wraps inside the segment instead of
-widening it. The name auto-fits automatically for any length by
+centre. The XP details under "Level N" are always written in one
+line only: the centre segment is capped (`min(12rem, 50vw)`) and
+the XP line auto-shrinks (font size, then letter spacing) by
+measured fit until the whole line fits inside it — never wrapping,
+never widening the segment, never pushing the name or the centre. The name auto-fits automatically for any length by
 measured shrink-to-fit from 12px inside the left column only, so
 even a 40-character name shows completely on one line, never
 ellipsised and never expanding across the header.

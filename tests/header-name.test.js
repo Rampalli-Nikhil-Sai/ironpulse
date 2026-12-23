@@ -44,10 +44,14 @@ test("header: Level segment is exactly centred by equal side columns", () => {
   // Nothing may move it: no expanded-name layout anywhere.
   assert.doesNotMatch(css, /bib-bar--name-expanded/);
   assert.doesNotMatch(read("js/app.js"), /bib-bar--name-expanded/);
-  // XP label wraps inside the centre segment instead of widening it.
+  // XP details under Level N: one line only, inside a capped centre
+  // segment that never widens (so centre + full name are preserved).
+  assert.match(center, /width: min\(12rem, 50vw\)/);
   const xp = css.slice(css.indexOf(".xp-label {"),
     css.indexOf("}", css.indexOf(".xp-label {")));
-  assert.match(xp, /white-space: normal/);
+  assert.match(xp, /white-space: nowrap/);
+  assert.doesNotMatch(xp, /white-space: normal|overflow-wrap|text-wrap/);
+  assert.doesNotMatch(xp, /ellipsis/);
 });
 
 test("header: no logo beside profile; splash/welcome/icon keep it", () => {
@@ -74,6 +78,28 @@ test("header name CSS/JS: one line, no ellipsis, measured shrink only", () => {
   const app = read("js/app.js");
   assert.match(app, /function fitBibName\(\)/);
   assert.match(app, /name\.scrollWidth <= name\.clientWidth \+ 1/);
-  assert.match(app, /addEventListener\("resize", queueFitBibName\)/);
+  assert.match(app, /addEventListener\("resize", queueFitHeader\)/);
   assert.match(app, /queueFitBibName\(\);\n/);
+});
+
+test("header XP line auto-fit: one line, shrinks inside centre segment", () => {
+  // Centre segment cap on a 320px phone: min(12rem, 50vw) = 160px.
+  const CENTER = 160;
+  const typical = Logic.headerXpFit("76 XP / 250 XP to Level 2", CENTER);
+  assert.equal(typical.fontSize, 11);
+  assert.equal(typical.letterSpacingEm, 0);
+  for (const label of ["1,800 XP / 2,700 XP to Level 6",
+    "17,200 XP / 23,200 XP to Level 17",
+    "23,200 XP / 29,200 XP to Level 18"]) {
+    const plan = Logic.headerXpFit(label, CENTER);
+    assert.ok(plan.fontSize < 11 && plan.fontSize >= 6,
+      `${label}: expected shrink to fit one line, got ${plan.fontSize}`);
+    assert.ok(plan.letterSpacingEm < 0,
+      `${label}: letter spacing should tighten as it shrinks`);
+  }
+  const app = read("js/app.js");
+  assert.match(app, /function fitBibXp\(\)/);
+  assert.match(app, /label\.scrollWidth <= label\.clientWidth \+ 1/);
+  assert.match(app, /queueFitBibXp\(\);\n  \}/);
+  assert.match(app, /addEventListener\("resize", queueFitHeader\)/);
 });

@@ -171,7 +171,8 @@ p:last-child { margin-bottom: 0; }
  * the athlete's full name stacked at the left (auto-shrunk to one line
  * inside the left column, never truncated), Level / XP-to-next in an
  * exactly centred middle column (equal 1fr side columns, so it stays
- * at screen centre whatever the name or streak width), streak flame
+ * at screen centre whatever the name or streak width; the XP line
+ * under Level N is always one line, auto-shrunk to fit), streak flame
  * at the right, XP progress as the bottom edge. No logo in header. */
 .bib {
   position: relative;
@@ -200,14 +201,14 @@ p:last-child { margin-bottom: 0; }
   white-space: nowrap; overflow: visible; text-overflow: clip;
   line-height: 1.25;
 }
-.bib-center { grid-area: center; justify-self: center; min-width: 0; max-width: 9rem; text-align: center; }
+.bib-center { grid-area: center; justify-self: center; min-width: 0; width: min(12rem, 50vw); text-align: center; }
 .bib-level {
   margin: 0; font-size: 0.9375rem; font-weight: 900; line-height: 1.25;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .xp-label {
-  margin: 1px 0 0; font-size: 0.6875rem; font-weight: 650; opacity: 0.82;
-  white-space: normal; overflow-wrap: break-word; text-wrap: balance;
+  margin: 1px 0 0; font-size: 11px; font-weight: 650; opacity: 0.82;
+  white-space: nowrap; overflow: visible; text-overflow: clip;
   line-height: 1.3; font-variant-numeric: tabular-nums;
 }
 .bib-streak {

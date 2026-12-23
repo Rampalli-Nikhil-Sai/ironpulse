@@ -27,7 +27,7 @@
  * With no config (the default), nothing here touches the network and the
  * profile Account section simply explains that cloud sync is not set up yet.
  */
-import { firebaseConfig } from "./firebase-config.js?v=68";
+import { firebaseConfig } from "./firebase-config.js?v=69";
 
 const SDK_VERSION = "12.18.0";
 const CDN = "https://www.gstatic.com/firebasejs/" + SDK_VERSION + "/";

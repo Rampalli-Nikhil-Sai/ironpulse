@@ -723,10 +723,37 @@
     if (window.requestAnimationFrame) window.requestAnimationFrame(run);
     else run();
   }
-  window.addEventListener("resize", queueFitBibName);
-  window.addEventListener("orientationchange", queueFitBibName);
+  /* Auto-fit the XP line under Level N to one line inside the capped
+   * centre segment: measured shrink of font size, tightening letter
+   * spacing as it shrinks, never wrapping and never widening the
+   * segment (exact centre + full name on the left are preserved). */
+  function fitBibXp() {
+    var label = $("xp-label");
+    if (!label || !label.parentElement) return;
+    var size = 11;
+    function apply() {
+      label.style.fontSize = size + "px";
+      label.style.letterSpacing =
+        (size >= 11 ? 0 : -0.01 - (11 - size) * 0.005) + "em";
+    }
+    function fits() { return label.scrollWidth <= label.clientWidth + 1; }
+    apply();
+    while (size > 6 && !fits()) { size -= 0.5; apply(); }
+    label.setAttribute("data-xp-fit", size + "px");
+  }
+  var bibXpFitQueued = false;
+  function queueFitBibXp() {
+    if (bibXpFitQueued) return;
+    bibXpFitQueued = true;
+    var run = function () { bibXpFitQueued = false; fitBibXp(); };
+    if (window.requestAnimationFrame) window.requestAnimationFrame(run);
+    else run();
+  }
+  function queueFitHeader() { queueFitBibName(); queueFitBibXp(); }
+  window.addEventListener("resize", queueFitHeader);
+  window.addEventListener("orientationchange", queueFitHeader);
   if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(queueFitBibName);
+    document.fonts.ready.then(queueFitHeader);
   }
 
   function renderIdentity() {
@@ -838,6 +865,7 @@
     $("xp-fill").style.width = level.percent + "%";
     $("xp-track").setAttribute("aria-valuenow", level.percent);
     $("xp-label").textContent = xpGainedLabel(level);
+    queueFitBibXp();
   }
 
   /* Concise note: one summary line + expandable detail. */
