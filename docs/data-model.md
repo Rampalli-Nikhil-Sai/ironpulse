@@ -123,3 +123,9 @@ each signed-in athlete has exactly one Firestore document,
 Local backups taken before a cloud overwrite live in the browser as
 `ironpulse-backup-<timestamp>` and can be restored through the normal
 JSON import on the Stats tab.
+
+Account deletion (Account & sync) deletes this document first, then
+the Firebase Auth user; with the default option it also clears every
+`ironpulse*` localStorage key on that device (state, drafts, backups,
+flags, device id) without triggering a sync upload. Other devices
+keep their local copy until cleared there.

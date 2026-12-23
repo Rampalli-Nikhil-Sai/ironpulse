@@ -105,8 +105,8 @@ html.christmas .welcome,html.christmas .profile-onboarding{background:radial-gra
 .ip-splash-bar i{width:100%}
 }
 </style>
-<link rel="stylesheet" href="css/fonts.css?v=69">
-<link rel="stylesheet" href="css/styles.css?v=69">
+<link rel="stylesheet" href="css/fonts.css?v=70">
+<link rel="stylesheet" href="css/styles.css?v=70">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -314,6 +314,11 @@ html.christmas .welcome,html.christmas .profile-onboarding{background:radial-gra
       </div>
     </div>
     <p class="welcome-foot">Free. Email accounts confirm via a verification link.</p>
+    <p class="welcome-foot welcome-legal">
+      <button type="button" class="legal-link" data-legal="privacy">Privacy policy</button>
+      <span aria-hidden="true">·</span>
+      <button type="button" class="legal-link" data-legal="terms">Terms of use</button>
+    </p>
   </div>
 </section>
 
@@ -395,8 +400,96 @@ html.christmas .welcome,html.christmas .profile-onboarding{background:radial-gra
         <p class="muted">Checking sync…</p>
       </div>
       <p class="muted" id="sync-size-line"></p>
-      <p class="muted">Export / import lives in Stats → Your data.</p>
+      <p class="muted">Export / import lives in Stats → Your data. Back up regularly — sync copies deletions too.</p>
+      <p class="account-legal">
+        <button type="button" class="legal-link" data-legal="privacy">Privacy policy</button>
+        <span aria-hidden="true">·</span>
+        <button type="button" class="legal-link" data-legal="terms">Terms of use</button>
+      </p>
     </section>
+  </section>
+</div>
+
+<!-- PRIVACY / TERMS: in-app legal pages, linked from welcome and
+     Account & sync. Keep accurate to behaviour: localStorage +
+     Firebase Auth/Firestore users/{uid}, browser voice recognition,
+     no ads, no sale of data, export + account deletion in-app. -->
+<div id="legal-backdrop" class="legal-backdrop hidden">
+  <section id="legal-sheet" class="legal-sheet" role="dialog" aria-modal="true" aria-labelledby="legal-heading">
+    <div class="profile-sheet-head">
+      <h2 id="legal-heading" tabindex="-1">Privacy policy</h2>
+      <button type="button" class="profile-sheet-close" id="legal-close" aria-label="Close privacy and terms">&times;</button>
+    </div>
+
+    <article id="legal-privacy" class="legal-body">
+      <p class="muted">Effective 23 December 2026. IronPulse is a marathon-training companion. This policy explains what data it handles, where it lives, and how to export or delete it.</p>
+
+      <h3>What IronPulse stores</h3>
+      <ul>
+        <li><strong>Account:</strong> your email address and, if you sign in with Google, the name and profile picture Google shares. Email/password accounts store a password only with Firebase Authentication — IronPulse never sees or stores it in plain text.</li>
+        <li><strong>Profile you enter:</strong> optional athlete name, avatar or photo (photos are cropped and shrunk on your device before saving), height, current weekly kilometres, goal and race date.</li>
+        <li><strong>Training and health-adjacent data you log:</strong> workouts, exercises and sets, run distance and duration, how each session felt, soreness, custom exercises, body weight and the BMI calculated from it.</li>
+        <li><strong>Device data:</strong> a random device identifier used to tell your own devices apart during sync, timestamps of changes, and small on-device preferences (for example tour seen, log drafts, and a local backup taken before cloud data overwrites a device).</li>
+      </ul>
+
+      <h3>Where it lives</h3>
+      <ul>
+        <li><strong>On your device:</strong> in your browser's local storage, so the app works offline. Anyone with access to your unlocked device/browser profile can see it.</li>
+        <li><strong>In the cloud, only when you are signed in with a verified email:</strong> one private document per account in Google Firebase (Authentication for sign-in, Cloud Firestore for sync), at <code>users/{your-account-id}</code>. Security rules allow only your verified account to read or write that document; nobody can list accounts or read another athlete's data. Unverified email accounts stay fully local — nothing is uploaded.</li>
+        <li>The app itself is hosted on GitHub Pages. GitHub and Google process standard technical data (such as IP addresses in server logs) under their own privacy policies when you load the app or sync.</li>
+      </ul>
+
+      <h3>Voice entry</h3>
+      <p>Voice logging uses your browser's built-in speech recognition. Depending on your browser, audio may be processed by your browser vendor's servers (for example Google's) to turn speech into text — that processing is governed by your browser's privacy policy. IronPulse does not receive, record or store your audio. Only the recognised text is shown for your review, and it is saved only if you save the workout. Microphone permission is asked only when you tap Voice.</p>
+
+      <h3>What IronPulse does not do</h3>
+      <ul>
+        <li>No advertising, no ad trackers, and no analytics trackers.</li>
+        <li>Your data is never sold or rented, and is not shared with other athletes — there are no social or public features.</li>
+        <li>No location tracking: runs are logged as minutes and kilometres you enter, not GPS.</li>
+      </ul>
+      <p>If Firebase App Check is enabled by the owner, Google reCAPTCHA may process technical signals to confirm requests come from the real app; it is used only for abuse protection, not advertising.</p>
+
+      <h3>Your controls</h3>
+      <ul>
+        <li><strong>Export:</strong> download everything as JSON any time from Stats → Your data, or Account &amp; sync → Export backup JSON. Import restores it.</li>
+        <li><strong>Delete account:</strong> profile (pencil) → Account &amp; sync → Delete account. After re-authentication it deletes your cloud training document, then your sign-in account, and — if you keep the default ticked — clears IronPulse data on that device. Data on your other devices stays there until you clear it on each one; signing out alone deletes nothing.</li>
+        <li><strong>Correct data:</strong> edit your profile, workouts and weigh-ins in the app; changes sync to your other devices.</li>
+      </ul>
+      <p>Data is kept until you delete it or delete your account. Deleted cloud data is removed from the live database; Google may retain encrypted backups for a limited period under its own policies.</p>
+
+      <h3>Children, changes and contact</h3>
+      <p>IronPulse is intended for adults training for endurance events; if you are under the age of digital consent where you live, use it only with a parent or guardian's involvement. If this policy changes materially, the effective date above will change and the new version will appear here. Questions or privacy requests: contact the app owner through the IronPulse GitHub repository (please do not post health data publicly).</p>
+    </article>
+
+    <article id="legal-terms" class="legal-body" hidden>
+      <p class="muted">Effective 23 December 2026. By using IronPulse you agree to these terms and the privacy policy.</p>
+
+      <h3>The service</h3>
+      <p>IronPulse suggests adaptive marathon-training sessions and lets you log training, strength, mobility and body weight, with optional account sync across your devices. It is provided free, as-is, and may change or be discontinued; export a JSON backup regularly so your history is never trapped.</p>
+
+      <h3>Not medical advice</h3>
+      <p>IronPulse is a training aid, not medical advice. It does not diagnose, treat or prevent injury or illness. Train within your ability, stop if something hurts, and get persistent pain, sharp pain, pain that changes how you run, chest pain, dizziness or breathlessness assessed by a qualified clinician or physiotherapist. You are responsible for deciding whether a session is right for you.</p>
+
+      <h3>Your account</h3>
+      <ul>
+        <li>Give an email address you control, verify it to switch on sync, and keep your password and signed-in devices secure — activity under your account is your responsibility.</li>
+        <li>One account is for one athlete; do not share it or use it to store someone else's health data without their consent.</li>
+        <li>You can delete your account and cloud data at any time in Account &amp; sync. Deletion is permanent.</li>
+      </ul>
+
+      <h3>Acceptable use</h3>
+      <p>Do not misuse the service: no attempting to access another athlete's data, probe or overload the backend, use the database as general file storage, or break the law through the app. Accounts that do may be restricted or removed.</p>
+
+      <h3>Your data</h3>
+      <p>Your training data is yours. You give IronPulse permission to store and sync it solely to run the app for you, as described in the privacy policy. Export is always available; nothing is sold or used for advertising.</p>
+
+      <h3>Availability and liability</h3>
+      <p>Sync depends on Google Firebase and GitHub Pages and may be unavailable, delayed or rate-limited; the app keeps working offline from data on your device. To the extent the law allows, IronPulse and its owner are not liable for lost data, missed training, injury, or other loss arising from use of the app — keep your own backups and train sensibly. Nothing in these terms limits liability that cannot legally be limited.</p>
+
+      <h3>Changes</h3>
+      <p>These terms may be updated as the app evolves; the effective date above will change and continued use means you accept the new version. Material changes to how data is handled will be reflected in the privacy policy first.</p>
+    </article>
   </section>
 </div>
 
@@ -675,11 +768,11 @@ html.christmas .welcome,html.christmas .profile-onboarding{background:radial-gra
 
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-<script defer src="js/library.js?v=69"></script>
-<script defer src="js/logic.js?v=69"></script>
-<script defer src="js/guides.js?v=69"></script>
-<script defer src="js/app.js?v=69"></script>
-<script type="module" src="js/firebase-sync.js?v=69"></script>
+<script defer src="js/library.js?v=70"></script>
+<script defer src="js/logic.js?v=70"></script>
+<script defer src="js/guides.js?v=70"></script>
+<script defer src="js/app.js?v=70"></script>
+<script type="module" src="js/firebase-sync.js?v=70"></script>
 <script>
 if ('serviceWorker' in navigator) {
   /* Cache-skew guard (Android Chrome / installed PWA): when a new

@@ -329,8 +329,56 @@
           }
         }
         return true;
-      }
+      },
+      /* Backup export from Account & sync (same file as Stats). */
+      exportData: function () { exportJsonData(); },
+      /* Account deletion opt-in: wipe this device. Deliberately does
+       * NOT saveState/notify sync — the account is being deleted and
+       * an upload must not recreate its cloud document. */
+      clearLocalData: function () { clearLocalData(); }
     };
+  }
+
+  function exportJsonData() {
+    var payload = JSON.stringify({
+      app: "ironpulse",
+      version: 1,
+      exported_at: new Date().toISOString(),
+      data: state
+    }, null, 2);
+    var blob = new Blob([payload], { type: "application/json" });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement("a");
+    link.href = url;
+    link.download = "ironpulse-export-" + todayIso + ".json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    toast("Export downloaded — keep it somewhere safe.");
+  }
+
+  function clearLocalData() {
+    state = emptyState();
+    nameSuggestion = "";
+    logDraftDirty = false;
+    try {
+      var keys = [];
+      for (var i = 0; i < global.localStorage.length; i++) {
+        keys.push(global.localStorage.key(i));
+      }
+      keys.forEach(function (key) {
+        if (key && (key === STORAGE_KEY ||
+            key.indexOf("ironpulse.") === 0 ||
+            key.indexOf("ironpulse-") === 0)) {
+          global.localStorage.removeItem(key);
+        }
+      });
+    } catch (err) { /* storage unavailable; in-memory state is cleared */ }
+    if (typeof document !== "undefined") {
+      buildLogForm(null);
+      renderAll();
+    }
   }
 
   function $(id) { return document.getElementById(id); }
@@ -3097,6 +3145,41 @@
       festive ? "icons/icon-christmas.svg" : "icons/icon.svg");
   }
 
+  /* Privacy policy / terms dialog, linked from the welcome screen
+   * and Account & sync. One dialog, two articles; focus returns to
+   * the link that opened it, Escape and backdrop tap close it. */
+  var legalReturnFocus = null;
+  function openLegal(which) {
+    var backdrop = $("legal-backdrop");
+    if (!backdrop) return;
+    legalReturnFocus = document.activeElement;
+    $("legal-privacy").hidden = which !== "privacy";
+    $("legal-terms").hidden = which !== "terms";
+    $("legal-heading").textContent =
+      which === "terms" ? "Terms of use" : "Privacy policy";
+    backdrop.classList.remove("hidden");
+    document.body.classList.add("sheet-open");
+    var heading = $("legal-heading");
+    if (heading) heading.focus({ preventScroll: true });
+    var sheet = $("legal-sheet");
+    if (sheet) sheet.scrollTop = 0;
+  }
+  function closeLegal() {
+    var backdrop = $("legal-backdrop");
+    if (!backdrop || backdrop.classList.contains("hidden")) return;
+    backdrop.classList.add("hidden");
+    if (!profileSheetOpen) document.body.classList.remove("sheet-open");
+    var target = (legalReturnFocus &&
+        document.contains(legalReturnFocus))
+      ? legalReturnFocus : null;
+    legalReturnFocus = null;
+    if (target) target.focus({ preventScroll: true });
+  }
+  function legalOpen() {
+    var backdrop = $("legal-backdrop");
+    return !!backdrop && !backdrop.classList.contains("hidden");
+  }
+
   function init() {
     applySeasonalTheme();
     loadState();
@@ -3125,6 +3208,19 @@
     $("profile-skip-btn").addEventListener("click", skipProfileOnboarding);
     $("profile-edit-btn").addEventListener("click", openProfileSheet);
     $("profile-sheet-close").addEventListener("click", closeProfileSheet);
+    document.querySelectorAll("[data-legal]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        openLegal(btn.getAttribute("data-legal"));
+      });
+    });
+    var legalClose = $("legal-close");
+    if (legalClose) legalClose.addEventListener("click", closeLegal);
+    var legalBackdrop = $("legal-backdrop");
+    if (legalBackdrop) {
+      legalBackdrop.addEventListener("click", function (event) {
+        if (event.target === event.currentTarget) closeLegal();
+      });
+    }
     $("profile-sheet-backdrop").addEventListener("click", function (event) {
       if (event.target === event.currentTarget) closeProfileSheet();
     });
@@ -3144,8 +3240,24 @@
         }
         return;
       }
+      if (event.key === "Escape" && legalOpen()) { closeLegal(); return; }
+      if (event.key === "Tab" && legalOpen()) {
+        var legalBtns = $("legal-sheet").querySelectorAll(
+          'button:not([disabled]), [tabindex]:not([tabindex="-1"])');
+        if (legalBtns.length) {
+          var lFirst = legalBtns[0];
+          var lLast = legalBtns[legalBtns.length - 1];
+          if (event.shiftKey && document.activeElement === lFirst) {
+            event.preventDefault(); lLast.focus();
+          } else if (!event.shiftKey &&
+              document.activeElement === lLast) {
+            event.preventDefault(); lFirst.focus();
+          }
+        }
+        return;
+      }
       if (event.key === "Escape" && profileSheetOpen) closeProfileSheet();
-      trapProfileSheetTab(event);
+      if (!legalOpen()) trapProfileSheetTab(event);
     });
     var replay = $("tour-replay-btn");
     if (replay) replay.addEventListener("click", function () {
@@ -3528,24 +3640,7 @@
       });
     });
 
-    $("export-btn").addEventListener("click", function () {
-      var payload = JSON.stringify({
-        app: "ironpulse",
-        version: 1,
-        exported_at: new Date().toISOString(),
-        data: state
-      }, null, 2);
-      var blob = new Blob([payload], { type: "application/json" });
-      var url = URL.createObjectURL(blob);
-      var link = document.createElement("a");
-      link.href = url;
-      link.download = "ironpulse-export-" + todayIso + ".json";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-      toast("Export downloaded — keep it somewhere safe.");
-    });
+    $("export-btn").addEventListener("click", exportJsonData);
 
     $("import-file").addEventListener("change", function (event) {
       var file = event.target.files[0];

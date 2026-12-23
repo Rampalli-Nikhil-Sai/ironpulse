@@ -192,20 +192,40 @@ This is last-write-wins at whole-state level, which suits one athlete
 training on a few devices. It is not designed for two people editing
 the same account simultaneously.
 
+## Account deletion, privacy and App Check (built)
+
+- **Account deletion** lives in profile → Account & sync → Delete
+  account: export reminder first, typed-DELETE confirmation,
+  re-authentication (password and/or Google), then it deletes the
+  Firestore `users/{uid}` document, then the Firebase Auth user, and
+  optionally clears the device (default on) before returning to the
+  welcome screen. Unverified accounts never synced, so only the
+  sign-in is deleted. No rules change was needed — the existing
+  owner-only `delete` rule covers the document.
+- **Privacy policy + terms of use** are in-app pages linked from the
+  welcome screen and Account & sync, accurate to behaviour
+  (localStorage + Firebase, browser voice processing, no ads/sale,
+  export and deletion controls).
+- **Backup reminder**: Account & sync reminds athletes that sync
+  copies deletions too and offers Export backup JSON in place.
+- **App Check** is integrated but guarded: it initialises only when
+  `appCheckConfig.recaptchaV3SiteKey` in
+  [`js/firebase-config.js`](../js/firebase-config.js) is set, and a
+  failure never blocks sign-in. Owner console steps (register
+  reCAPTCHA v3, paste site key, monitor, then enforce) are in
+  [launch-checklist.md](launch-checklist.md).
+
 ## Scaling up later
+
+See [launch-checklist.md](launch-checklist.md) for the full owner
+checklist. In short:
 
 - **Blaze (pay-as-you-go)** if you outgrow Spark: set a budget alert in
   Google Cloud Billing on day one, and keep an eye on reads/writes in
   the Firebase console usage tab.
-- **App Check** (reCAPTCHA / Play Integrity) to ensure only your real
-  app talks to the project — worth adding before promoting publicly.
 - **Stronger password policy** in Authentication settings when
   strangers start signing up. (Email verification is already built in:
   sync is gated on it in both the app and the Firestore rules.)
-- **Account deletion + privacy policy**: before a public launch, add a
-  "delete my account and data" flow (delete `users/{uid}`, then the
-  Auth user) and publish a short privacy policy. Health-adjacent data
-  (weight, BMI) deserves explicit consent and care.
 - **Backups**: JSON export in the app covers individual athletes;
   scheduled Firestore exports (Blaze) cover the whole project.
 - **Data model evolution**: `schemaVersion` on the sync document lets

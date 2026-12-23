@@ -23,3 +23,19 @@ export const firebaseConfig = {
   messagingSenderId: "908995079890",
   appId: "1:908995079890:web:ce780a0ba984d81587470b"
 };
+
+/*
+ * Firebase App Check (optional, guarded).
+ *
+ * Leave recaptchaV3SiteKey empty (the default) and App Check is not
+ * loaded at all — sign-in and sync behave exactly as before. When the
+ * owner registers the web app in Firebase console -> App Check with
+ * reCAPTCHA v3 and pastes the site key here, js/firebase-sync.js
+ * initialises App Check before Auth/Firestore are used. The site key
+ * is a public identifier, like the config above. Do NOT turn on
+ * enforcement in the console until the App Check metrics show real
+ * traffic verifying — see docs/launch-checklist.md.
+ */
+export const appCheckConfig = {
+  recaptchaV3SiteKey: ""
+};

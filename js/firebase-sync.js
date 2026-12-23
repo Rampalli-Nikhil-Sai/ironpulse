@@ -26,8 +26,14 @@
  *
  * With no config (the default), nothing here touches the network and the
  * profile Account section simply explains that cloud sync is not set up yet.
+ *
+ * Account deletion (profile -> Account & sync -> Delete account)
+ * re-authenticates, deletes users/{uid}, then deletes the Auth user,
+ * and optionally clears this device. App Check initialises only when
+ * a reCAPTCHA v3 site key is configured (see js/firebase-config.js);
+ * unconfigured, its SDK is never loaded.
  */
-import { firebaseConfig } from "./firebase-config.js?v=69";
+import { firebaseConfig, appCheckConfig } from "./firebase-config.js?v=70";
 
 const SDK_VERSION = "12.18.0";
 const CDN = "https://www.gstatic.com/firebasejs/" + SDK_VERSION + "/";
@@ -221,6 +227,109 @@ export function syncWhisper(input) {
     persistent: true };
 }
 
+/*
+ * App Check guard: initialise only when a real Firebase config AND a
+ * reCAPTCHA v3 site key are present. Unconfigured (the default) means
+ * the App Check SDK is never even downloaded, so nothing can break.
+ */
+export function appCheckPlan(config, appCheck) {
+  if (!config || !config.apiKey || !config.projectId) {
+    return { enabled: false, reason: "no-firebase-config" };
+  }
+  const siteKey = appCheck && typeof appCheck.recaptchaV3SiteKey === "string"
+    ? appCheck.recaptchaV3SiteKey.trim() : "";
+  if (!siteKey) return { enabled: false, reason: "no-site-key" };
+  return { enabled: true, reason: "configured", siteKey };
+}
+
+/*
+ * Account-deletion plan for a signed-in user. Deleting the Auth user
+ * is a sensitive operation: Firebase requires a recent sign-in, so
+ * the flow re-authenticates first — password for email/password
+ * accounts, Google popup for Google accounts (either, if both are
+ * linked). The Firestore document is deleted before the Auth user,
+ * and only when the email is verified: unverified accounts never
+ * synced (rules deny them), so there is no cloud document to delete
+ * and attempting it would only fail with permission-denied.
+ */
+export function deletionPlan(user) {
+  if (!user) {
+    return { canDelete: false, providers: [], needsPassword: false,
+      needsGoogle: false, deleteCloudDocument: false,
+      reason: "signed-out" };
+  }
+  const providers = (Array.isArray(user.providerData) ? user.providerData : [])
+    .map((p) => p && p.providerId).filter(Boolean);
+  return {
+    canDelete: true,
+    providers,
+    needsPassword: providers.includes("password"),
+    needsGoogle: providers.includes("google.com"),
+    deleteCloudDocument: verificationGate(user).canSync,
+    reason: "ready"
+  };
+}
+
+/* Local keys that belong to IronPulse and go when the athlete opts to
+ * clear this device during account deletion: app state, drafts,
+ * backups, tour/flags and the device id. Anything else in the
+ * origin's storage is left untouched. */
+export function localKeysToClear(keys) {
+  return (Array.isArray(keys) ? keys : []).filter((key) =>
+    typeof key === "string" &&
+    (key === "ironpulse.v1" || key.startsWith("ironpulse.") ||
+     key.startsWith("ironpulse-")));
+}
+
+/*
+ * Specific deletion errors, by stage, so the athlete always knows
+ * what did and did not happen. Stages: "confirm" (typed confirmation
+ * / missing password), "reauth", "cloud" (Firestore document delete),
+ * "auth" (Auth user delete, after the cloud document is gone).
+ */
+export function friendlyDeletionError(err, stage) {
+  const code = (err && err.code) || "";
+  if (code === "auth/requires-recent-login") {
+    return "Firebase needs a fresh sign-in before deleting an account. " +
+      "Sign out, sign back in, then delete the account straight away.";
+  }
+  if (code === "auth/wrong-password" || code === "auth/invalid-credential") {
+    return "That password does not match this account, so nothing was " +
+      "deleted. Check it and try again.";
+  }
+  if (code === "auth/popup-closed-by-user" ||
+      code === "auth/cancelled-popup-request") {
+    return "Google re-authentication was closed before finishing, so " +
+      "nothing was deleted.";
+  }
+  if (code === "auth/network-request-failed") {
+    return "No connection, so the deletion did not finish. Reconnect " +
+      "and try again — your account is unchanged until it succeeds.";
+  }
+  if (code === "auth/too-many-requests") {
+    return "Too many attempts for now. Wait a few minutes and try again.";
+  }
+  if (code === "auth/user-mismatch") {
+    return "That sign-in was for a different account, so nothing was " +
+      "deleted. Re-authenticate as the account shown above.";
+  }
+  if (stage === "cloud") {
+    return "Your cloud training data could not be deleted, so your " +
+      "account was NOT deleted either. Check your connection and try " +
+      "again." + (code ? " (" + code + ")" : "");
+  }
+  if (stage === "auth") {
+    return "Your cloud training data is deleted, but the account " +
+      "itself could not be removed just now. Sign in again and repeat " +
+      "Delete account to finish." + (code ? " (" + code + ")" : "");
+  }
+  if (stage === "reauth") {
+    return "Re-authentication failed, so nothing was deleted. " +
+      friendlyAuthError(err);
+  }
+  return friendlyAuthError(err);
+}
+
 /* ---------------- browser integration ---------------- */
 
 const inBrowser = typeof document !== "undefined";
@@ -247,6 +356,8 @@ let initInFlight = false;
 let whisperTimer = null;
 let whisperShownKey = "";
 let authListenerAttached = false;
+let deletePanelOpen = false;   // danger-zone panel in Account & sync
+let deletingAccount = false;   // suppress uploads/listener mid-deletion
 
 function deviceId() {
   try {
@@ -346,12 +457,160 @@ function updateWhisper() {
   }
 }
 
+/* Re-rendering must not eat a half-filled deletion panel either. */
+function captureDeleteFields() {
+  const confirm = document.getElementById("delete-confirm-input");
+  const password = document.getElementById("delete-password-input");
+  const clear = document.getElementById("delete-clear-local");
+  return {
+    confirm: confirm ? confirm.value : "",
+    password: password ? password.value : "",
+    clearLocal: clear ? clear.checked : true
+  };
+}
+
+function restoreDeleteFields(saved) {
+  if (!saved) return;
+  const confirm = document.getElementById("delete-confirm-input");
+  const password = document.getElementById("delete-password-input");
+  const clear = document.getElementById("delete-clear-local");
+  if (confirm && saved.confirm) confirm.value = saved.confirm;
+  if (password && saved.password) password.value = saved.password;
+  if (clear) clear.checked = saved.clearLocal !== false;
+}
+
+/* Backup reminder shown to every signed-in athlete in Account & sync:
+ * sync is not a backup (a deletion or bad overwrite syncs too), the
+ * JSON export is. */
+function backupReminderHtml() {
+  return '<div class="account-backup">' +
+    "<p><strong>Keep a backup.</strong> Sync copies changes to every " +
+    "device — including deletions. Export a JSON backup now and then " +
+    "and keep it somewhere safe; it restores via Stats → Your data.</p>" +
+    '<button type="button" class="btn btn-ghost" id="account-export-btn"' +
+    (busy ? " disabled" : "") + ">Export backup JSON</button></div>";
+}
+
+/*
+ * Danger zone: delete account. Two steps — a plain Delete account
+ * button, then a panel that says exactly what goes, reminds about
+ * exporting first, re-authenticates (password and/or Google), asks
+ * for a typed DELETE, and offers clearing this device (on by
+ * default). Nothing destructive happens from the first tap.
+ */
+function dangerZoneHtml() {
+  if (!deletePanelOpen) {
+    return '<div class="account-danger">' +
+      '<button type="button" class="btn btn-danger" ' +
+      'id="delete-account-btn"' + (busy ? " disabled" : "") +
+      ">Delete account</button></div>";
+  }
+  const plan = deletionPlan(currentUser);
+  const cloudLine = plan.deleteCloudDocument
+    ? "your synced training data in the cloud (profile, workouts, " +
+      "weigh-ins, photo)"
+    : "your account (nothing has synced to the cloud yet, so there " +
+      "is no cloud training data to delete)";
+  let reauthHtml = "";
+  if (plan.needsPassword) {
+    reauthHtml +=
+      '<label>Confirm your password<input type="password" ' +
+      'id="delete-password-input" autocomplete="current-password" ' +
+      'autocapitalize="none" autocorrect="off" spellcheck="false" ' +
+      'enterkeyhint="next" placeholder="Your account password"></label>';
+  }
+  if (plan.needsGoogle) {
+    reauthHtml +=
+      '<p class="muted">You will be asked to sign in with Google ' +
+      "again to confirm it is you" +
+      (plan.needsPassword ? " — or just use your password above" : "") +
+      ".</p>";
+  }
+  if (!plan.needsPassword && !plan.needsGoogle) {
+    reauthHtml +=
+      '<p class="muted">Firebase may ask you to sign in again ' +
+      "before the account can be deleted.</p>";
+  }
+  return '<div class="account-danger account-danger-open" ' +
+    'id="delete-account-panel">' +
+    "<h4>Delete your account?</h4>" +
+    "<p>This permanently deletes " + cloudLine + " and your IronPulse " +
+    "sign-in. <strong>It cannot be undone.</strong> Other devices " +
+    "signed in to this account will be signed out; data already on " +
+    "those devices stays there until cleared on each one.</p>" +
+    "<p><strong>Export a backup first</strong> if you might ever want " +
+    "this training history again — after deletion we cannot recover it.</p>" +
+    '<button type="button" class="btn btn-ghost" ' +
+    'id="delete-export-btn"' + (busy ? " disabled" : "") +
+    ">Export backup JSON first</button>" +
+    reauthHtml +
+    '<label class="delete-clear-row">' +
+    '<input type="checkbox" id="delete-clear-local" checked> ' +
+    "Also clear IronPulse data on this device (training, profile, " +
+    "drafts and local backups)</label>" +
+    '<label>Type DELETE to confirm<input type="text" ' +
+    'id="delete-confirm-input" autocomplete="off" autocapitalize="characters" ' +
+    'autocorrect="off" spellcheck="false" enterkeyhint="go" ' +
+    'placeholder="DELETE"></label>' +
+    '<div class="button-row">' +
+    '<button type="button" class="btn btn-danger" ' +
+    'id="delete-account-confirm-btn"' + (busy ? " disabled" : "") + ">" +
+    (busy ? "Deleting…" : "Permanently delete my account") + "</button>" +
+    '<button type="button" class="btn btn-ghost" ' +
+    'id="delete-account-cancel-btn"' + (busy ? " disabled" : "") +
+    ">Keep my account</button></div></div>";
+}
+
+function wireAccountExtras(savedDelete) {
+  const exportBtn = document.getElementById("account-export-btn");
+  if (exportBtn) {
+    exportBtn.addEventListener("click", () => {
+      if (app() && app().exportData) app().exportData();
+    });
+  }
+  const deleteExportBtn = document.getElementById("delete-export-btn");
+  if (deleteExportBtn) {
+    deleteExportBtn.addEventListener("click", () => {
+      if (app() && app().exportData) app().exportData();
+    });
+  }
+  const openBtn = document.getElementById("delete-account-btn");
+  if (openBtn) {
+    openBtn.addEventListener("click", () => {
+      deletePanelOpen = true;
+      authError = ""; authNotice = "";
+      renderAccount();
+      const heading = document.querySelector("#delete-account-panel h4");
+      if (heading) {
+        heading.setAttribute("tabindex", "-1");
+        heading.focus({ preventScroll: false });
+      }
+    });
+  }
+  const cancelBtn = document.getElementById("delete-account-cancel-btn");
+  if (cancelBtn) {
+    cancelBtn.addEventListener("click", () => {
+      deletePanelOpen = false;
+      authError = "";
+      renderAccount();
+      const btn = document.getElementById("delete-account-btn");
+      if (btn) btn.focus({ preventScroll: true });
+    });
+  }
+  const confirmBtn = document.getElementById("delete-account-confirm-btn");
+  if (confirmBtn) {
+    confirmBtn.addEventListener("click", () => { void deleteAccount(); });
+  }
+  restoreDeleteFields(savedDelete);
+}
+
 function renderAccount() {
   if (!inBrowser) return;
   /* While the welcome gate is up, sign-in errors belong on the welcome
    * screen, never in the (hidden) account section in the profile sheet. */
   if (gateMode && gateMode !== "inside") return;
   const savedAuth = captureAuthFields("auth");
+  const savedDelete = captureDeleteFields();
   updateWhisper();
 
   const body = document.getElementById("account-body");
@@ -396,13 +655,15 @@ function renderAccount() {
         ">Resend verification email</button>" +
         '<button type="button" class="btn btn-ghost" id="sign-out-btn"' +
         (busy ? " disabled" : "") + ">Sign out</button></div>" +
-        "<p class=\"muted\">Signing out deletes nothing on this device.</p>";
+        "<p class=\"muted\">Signing out deletes nothing on this device.</p>" +
+        backupReminderHtml() + dangerZoneHtml();
       document.getElementById("check-verification-btn")
         .addEventListener("click", () => { void checkVerification(true); });
       document.getElementById("resend-verification-btn")
         .addEventListener("click", () => { void resendVerification(); });
       document.getElementById("sign-out-btn")
         .addEventListener("click", signOutUser);
+      wireAccountExtras(savedDelete);
       return;
     }
     body.innerHTML =
@@ -414,11 +675,13 @@ function renderAccount() {
       '<button type="button" class="btn btn-ghost" id="sync-now-btn"' +
       (busy ? " disabled" : "") + ">" + (busy ? "Syncing\u2026" : "Sync now") + "</button>" +
       '<button type="button" class="btn btn-ghost" id="sign-out-btn"' +
-      (busy ? " disabled" : "") + ">Sign out</button></div>";
+      (busy ? " disabled" : "") + ">Sign out</button></div>" +
+      backupReminderHtml() + dangerZoneHtml();
     document.getElementById("sign-out-btn")
       .addEventListener("click", signOutUser);
     document.getElementById("sync-now-btn")
       .addEventListener("click", () => { void manualSync(); });
+    wireAccountExtras(savedDelete);
     return;
   }
 
@@ -657,6 +920,7 @@ async function signOutUser() {
    * profile-setup skip so a new empty profile gets onboarding. */
   try { localStorage.removeItem("ironpulse.profileSetupDismissed"); } catch (e) {}
   welcomeMode = "signin"; /* returning athlete: Sign in tab */
+  deletePanelOpen = false;
   try {
     await fb.authMod.signOut(fb.auth);
     if (app() && app().closeProfileSheet) app().closeProfileSheet();
@@ -668,6 +932,116 @@ async function signOutUser() {
     evaluateGate();
   } finally {
     setBusy(false);
+  }
+}
+
+/*
+ * Delete the account, in the only safe order:
+ *   1. typed confirmation + re-authentication (password, or Google
+ *      popup; either when both are linked and no password was typed)
+ *   2. delete the Firestore document users/{uid} (verified accounts;
+ *      unverified accounts never synced, so there is nothing there)
+ *   3. delete the Firebase Auth user
+ *   4. optionally clear this device (default), then land on welcome
+ * Uploads and the snapshot listener are stopped first so a debounced
+ * save cannot recreate the document between steps 2 and 3. If a step
+ * fails, the error says exactly what did/did not happen and sync is
+ * restarted for the still-signed-in athlete.
+ */
+async function deleteAccount() {
+  if (!fb || !currentUser || busy || deletingAccount) return;
+  const plan = deletionPlan(currentUser);
+  const fields = captureDeleteFields();
+  authError = ""; authNotice = "";
+  if (fields.confirm.trim() !== "DELETE") {
+    authError = "Type DELETE in the confirmation box to delete your " +
+      "account — nothing has been deleted.";
+    renderAccount();
+    const input = document.getElementById("delete-confirm-input");
+    if (input) { input.setAttribute("aria-invalid", "true"); input.focus(); }
+    return;
+  }
+  if (plan.needsPassword && !plan.needsGoogle && !fields.password) {
+    authError = "Enter your password to confirm it is you — nothing " +
+      "has been deleted.";
+    renderAccount();
+    const input = document.getElementById("delete-password-input");
+    if (input) { input.setAttribute("aria-invalid", "true"); input.focus(); }
+    return;
+  }
+
+  deletingAccount = true;
+  setBusy(true);
+  clearTimeout(uploadTimer);
+  pendingUpload = false;
+  if (unsubscribeSnapshot) {
+    unsubscribeSnapshot();
+    unsubscribeSnapshot = null;
+  }
+  let stage = "reauth";
+  try {
+    if (plan.needsPassword && fields.password) {
+      const credential = fb.authMod.EmailAuthProvider.credential(
+        currentUser.email, fields.password);
+      await fb.authMod.reauthenticateWithCredential(currentUser, credential);
+    } else if (plan.needsGoogle) {
+      await fb.authMod.reauthenticateWithPopup(
+        currentUser, new fb.authMod.GoogleAuthProvider());
+    }
+    if (plan.deleteCloudDocument) {
+      stage = "cloud";
+      await fb.fsMod.deleteDoc(userDocRef());
+    }
+    stage = "auth";
+    await fb.authMod.deleteUser(currentUser);
+
+    /* Gone. Clear this device if asked (default), then welcome. The
+     * gate flag is set after any clear so the welcome screen shows
+     * even though local data may be empty; a fresh sign-up is the
+     * default tab for someone whose account no longer exists. */
+    deletePanelOpen = false;
+    if (fields.clearLocal && app() && app().clearLocalData) {
+      app().clearLocalData();
+    }
+    try {
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        keys.push(localStorage.key(i));
+      }
+      if (fields.clearLocal) {
+        localKeysToClear(keys).forEach((key) => {
+          try { localStorage.removeItem(key); } catch (e) {}
+        });
+      }
+      localStorage.setItem(SIGNED_OUT_GATE_KEY, "1");
+      localStorage.removeItem("ironpulse.profileSetupDismissed");
+    } catch (e) { /* storage unavailable; gate still evaluates below */ }
+    welcomeMode = "signup";
+    authNotice = "Your account and cloud data have been deleted." +
+      (fields.clearLocal
+        ? " This device has been cleared too."
+        : " Data on this device was kept, as you chose.");
+    syncStartedForUid = null;
+    lastSyncedAt = null;
+    status = { kind: "local", text: "Not signed in — data stays in this browser" };
+    if (app() && app().closeProfileSheet) app().closeProfileSheet();
+    /* onAuthStateChanged also fires with null; evaluating now lands
+     * on welcome immediately either way. */
+    evaluateGate();
+    renderWelcome();
+  } catch (err) {
+    authError = friendlyDeletionError(err, stage);
+    /* Still signed in (unless the auth user really is gone): restart
+     * sync so the account keeps working after a failed deletion. */
+    if (currentUser && verificationGate(currentUser).canSync &&
+        stage !== "auth") {
+      syncStartedForUid = null;
+      void startSyncIfVerified();
+    }
+  } finally {
+    deletingAccount = false;
+    setBusy(false);
+    if (gateMode && gateMode !== "inside") renderWelcome();
   }
 }
 
@@ -683,7 +1057,7 @@ function cleanState(state) {
 }
 
 async function uploadNow() {
-  if (!fb || !currentUser || !app()) return false;
+  if (!fb || !currentUser || !app() || deletingAccount) return false;
   if (!verificationGate(currentUser).canSync) {
     pendingUpload = true;
     setStatus("unverified", "Verify your email to switch on sync");
@@ -739,6 +1113,7 @@ async function manualSync() {
 }
 
 function scheduleUpload() {
+  if (deletingAccount) return;
   pendingUpload = true;
   if (!currentUser || !verificationGate(currentUser).canSync) return;
   clearTimeout(uploadTimer);
@@ -1079,6 +1454,22 @@ async function initFirebase() {
     const firebaseApp = (appMod.getApps && appMod.getApps().length)
       ? appMod.getApp()
       : appMod.initializeApp(firebaseConfig);
+    /* App Check, guarded: only with a configured site key, and a
+     * failure here must never break sign-in/sync (enforcement is a
+     * separate console switch the owner turns on after monitoring —
+     * see docs/launch-checklist.md). */
+    const check = appCheckPlan(firebaseConfig, appCheckConfig);
+    if (check.enabled) {
+      try {
+        const appCheckMod = await import(CDN + "firebase-app-check.js");
+        appCheckMod.initializeAppCheck(firebaseApp, {
+          provider: new appCheckMod.ReCaptchaV3Provider(check.siteKey),
+          isTokenAutoRefreshEnabled: true
+        });
+      } catch (err) {
+        console.warn("IronPulse App Check unavailable; continuing", err);
+      }
+    }
     const auth = authMod.getAuth(firebaseApp);
     let db;
     try {

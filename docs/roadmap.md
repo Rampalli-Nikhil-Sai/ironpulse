@@ -51,8 +51,15 @@ and derived Personal records. Still future:
   owner-only rules) — see [firebase-setup.md](firebase-setup.md). Email verification is built
   in: new email/password accounts must tap the verification link
   before sync starts (enforced in the app and in Firestore rules).
-  Free Spark plan first; Blaze with budget alerts, App Check, account
-  deletion, and a privacy policy before any public launch.
+  Free Spark plan first. Public-launch readiness (roadmap step 1)
+  is built: in-app account deletion (re-auth, delete `users/{uid}`,
+  then the Auth user, optional device clear), privacy policy + terms
+  linked from welcome and Account & sync, backup/export reminder,
+  and guarded App Check (off until the owner adds a reCAPTCHA v3
+  site key). Remaining owner console actions — Blaze budget alerts
+  if/when upgrading, App Check registration + enforcement, rules and
+  authorized-domain checks, scheduled backups — are tracked in
+  [launch-checklist.md](launch-checklist.md).
 - Wearable/health-platform import (e.g. Apple Health) to pre-fill runs, sleep, and weight.
 - Only consider social features once the solo experience is excellent.
 

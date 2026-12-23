@@ -2075,3 +2075,61 @@ button:not([disabled]):active, summary:active,
 @media (max-width: 380px) {
   .log-save-bar { bottom: calc(80px + env(safe-area-inset-bottom)); }
 }
+
+/* ---------- Backup, danger zone & legal (launch readiness) ---------- */
+.account-backup {
+  margin-top: 18px; padding: 14px 16px;
+  border: 1px solid var(--line); border-radius: var(--radius-panel);
+  background: var(--card-soft);
+}
+.account-backup p { margin: 0 0 10px; }
+.account-danger { margin-top: 18px; }
+.account-danger-open {
+  padding: 16px; border: 1.5px solid var(--danger);
+  border-radius: var(--radius-panel); background: var(--danger-soft);
+}
+.account-danger-open h4 { margin: 0 0 8px; color: var(--danger); }
+.account-danger-open label { display: block; margin-top: 14px; }
+.account-danger-open .button-row { margin-top: 16px; }
+.delete-clear-row {
+  display: flex !important; align-items: flex-start; gap: 10px;
+  font-weight: 650; cursor: pointer;
+}
+.delete-clear-row input[type="checkbox"] {
+  width: 22px; height: 22px; flex: 0 0 auto; margin-top: 2px;
+  accent-color: var(--danger);
+}
+.account-legal { margin-top: 14px; }
+.legal-link {
+  border: 0; background: none; padding: 10px 4px; min-height: 44px;
+  font: inherit; font-weight: 750; color: inherit;
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.welcome-legal { margin-top: 4px; }
+.welcome-legal .legal-link { color: rgba(255, 255, 255, 0.92); }
+.legal-backdrop {
+  position: fixed; inset: 0; z-index: 70;
+  background: rgba(6, 16, 36, 0.62);
+  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  display: flex; align-items: flex-end; justify-content: center;
+  animation: sheet-fade var(--motion-base) var(--ease-out) both;
+}
+.legal-sheet {
+  background: var(--card); color: var(--ink);
+  width: 100%; max-width: 640px; max-height: 92dvh; overflow-y: auto;
+  border-radius: 24px 24px 0 0;
+  padding: 22px var(--page-pad) calc(24px + env(safe-area-inset-bottom));
+  box-shadow: var(--shadow-lift);
+  animation: sheet-up var(--motion-slow) var(--ease-out) both;
+}
+@media (min-width: 640px) {
+  .legal-backdrop { align-items: center; }
+  .legal-sheet { border-radius: 24px; max-height: 88dvh; }
+}
+.legal-body { font-size: var(--text-body); line-height: 1.55; }
+.legal-body h3 { margin: 20px 0 6px; font-size: 1rem; }
+.legal-body p, .legal-body li { margin-bottom: 8px; }
+.legal-body ul { padding-left: 20px; margin: 0 0 8px; }
+@media (prefers-reduced-motion: reduce) {
+  .legal-backdrop, .legal-sheet { animation: none; }
+}
