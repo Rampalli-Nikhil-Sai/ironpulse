@@ -190,7 +190,7 @@ headings. Tokens live in `:root` (`--space-section`, `--space-card-gap`,
 | Role | Size | Weight | Tracking | Case |
 |---|---|---|---|---|
 | View title | 1.25rem (20px) | 900 | -0.015em | Uppercase |
-| Athlete name (slim header) | 0.9375rem (15px) | 900 | -0.01em | Uppercase, truncates |
+| Athlete name (slim header) | 12px auto-fit (shrinks, min 8px) | 800 | 0.01em | As entered, complete on one line, never truncates |
 | Session title | clamp 1.25–1.5rem | 900 | -0.015em | Uppercase |
 | Card heading | 1.0625rem (17px) | 850 | 0.07em | Uppercase |
 | Section / field label | 0.75rem (12px) | 800–850 | 0.06–0.16em | Uppercase, muted |
@@ -203,13 +203,18 @@ headings. Tokens live in `:root` (`--space-section`, `--space-card-gap`,
 ## Slim header
 
 Every tab shares one compact navy header bar (~62px plus safe area):
-small avatar with pencil badge and nickname only at the left, centred
-"Level N" with "<current> XP / <next threshold> XP to Level N+1"
-beneath it (no level titles anywhere in the UI), streak flame at the
-right, and the XP progress bar as the header's 4px bottom edge. No
-brand eyebrow, date, or streak tile — identity is persistent but
-small, and Today's rings are the visual hero. The sync whisper stays
-under the Today title.
+small avatar with pencil badge and the athlete's complete name at
+the left, centred "Level N" with "<current> XP / <next threshold> XP
+to Level N+1" beneath it (no level titles anywhere in the UI),
+streak flame at the right, and the XP progress bar as the header's
+4px bottom edge. No logo, brand eyebrow, date, or streak tile —
+identity is persistent but small, and Today's rings are the visual
+hero. The name auto-fits automatically for any length: measured
+shrink-to-fit from 12px to a 10px floor in the identity column,
+then the identity expands across the header (Level/XP and streak
+share row two) and shrinking continues to 8px, so even a
+40-character name shows completely on one line, never ellipsised.
+The sync whisper stays under the Today title.
 
 ## Shape, spacing, elevation
 
@@ -396,7 +401,8 @@ Christmas (Dec 20–Jan 1 local, `isChristmasSeason` in
 `js/logic.js`, mirrored inline in `index.html`) is now a seasonal
 layer only: the wreath-pulse logo (`icons/icon-christmas.svg` —
 pine wreath, berries, gold star/baubles, cranberry pulse line,
-Santa hat, snow dots) in header/splash/welcome/favicon/manifest
+Santa hat, snow dots) in splash/welcome/favicon/manifest (never
+the slim header, where the athlete name gets the width)
 (normal icon retained as second manifest entry), a gentle snow
 sparkle (fixed, pointer-transparent, below nav/dialogs, opacity
 breathing only, stilled under reduced motion; pale-blue/white in

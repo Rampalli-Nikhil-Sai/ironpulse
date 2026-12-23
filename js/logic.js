@@ -344,6 +344,42 @@
     return name.trim().replace(/\s+/g, " ").slice(0, MAX_ATHLETE_NAME);
   }
 
+  /* Header name auto-fit plan. The DOM layer measures the real text
+   * and shrinks until the full name fits on one line; this pure
+   * estimate mirrors that policy for tests: start at 12px, shrink in
+   * half-pixel steps to a 10px floor in the normal identity column,
+   * then expand the identity across the header and continue to an
+   * 8px floor (the measured DOM pass may go lower only for extreme
+   * glyph widths, so a 40-character name is never truncated). */
+  function headerNameFit(name, availableWidth, expandedWidth) {
+    var text = cleanAthleteName(name) || "Athlete";
+    function estimatedWidth(fontSize) {
+      var units = 0;
+      for (var i = 0; i < text.length; i++) {
+        var ch = text[i];
+        if (ch === " ") units += 0.32;
+        else if (ch >= "A" && ch <= "Z") units += ch === "W" || ch === "M" ? 0.92 : 0.68;
+        else if (ch >= "0" && ch <= "9") units += 0.6;
+        else if ("iljtf.,'|-".indexOf(ch) >= 0) units += 0.34;
+        else units += 0.56;
+      }
+      return units * fontSize;
+    }
+    var width = Math.max(0, Number(availableWidth) || 0);
+    var wide = Math.max(width, Number(expandedWidth) || 0);
+    for (var size = 12; size >= 10; size -= 0.5) {
+      if (estimatedWidth(size) <= width) {
+        return { fontSize: size, expanded: false };
+      }
+    }
+    for (var wideSize = 12; wideSize >= 8; wideSize -= 0.5) {
+      if (estimatedWidth(wideSize) <= wide) {
+        return { fontSize: wideSize, expanded: true };
+      }
+    }
+    return { fontSize: 8, expanded: true };
+  }
+
   function avatarById(id) {
     for (var i = 0; i < AVATARS.length; i++) {
       if (AVATARS[i].id === id) return AVATARS[i];
@@ -4032,6 +4068,7 @@
     AVATARS: AVATARS,
     DEFAULT_AVATAR_ID: DEFAULT_AVATAR_ID,
     cleanAthleteName: cleanAthleteName,
+    headerNameFit: headerNameFit,
     avatarById: avatarById,
     isValidAvatarId: isValidAvatarId,
     photoDataUrlBytes: photoDataUrlBytes,

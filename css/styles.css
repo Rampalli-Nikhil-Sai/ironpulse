@@ -168,8 +168,10 @@ p:last-child { margin-bottom: 0; }
 
 /* ---------- Slim header (every tab) ----------
  * One compact navy bar (~62px + safe area): small avatar + pencil and
- * nickname at the left, centred Level / XP-to-next (no level titles),
- * streak flame at the right, XP progress as the bottom edge. */
+ * the athlete's full name at the left (auto-shrunk to one line, never
+ * truncated; very long names expand the identity across the bar),
+ * centred Level / XP-to-next (no level titles), streak flame at the
+ * right, XP progress as the bottom edge. No logo in the header. */
 .bib {
   position: relative;
   background:
@@ -180,23 +182,32 @@ p:last-child { margin-bottom: 0; }
   padding: calc(8px + env(safe-area-inset-top)) var(--page-pad) 10px;
 }
 .bib-bar {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  display: grid; grid-template-columns: minmax(0, 1.3fr) auto minmax(2.75rem, 0.7fr);
+  grid-template-areas: "identity center streak";
   align-items: center; gap: 10px;
   max-width: 760px; margin: 0 auto; min-height: 44px;
 }
-.bib-identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.bib-identity { grid-area: identity; display: flex; align-items: center; gap: 10px; min-width: 0; }
 .bib-avatar {
   flex: 0 0 auto; width: 38px; height: 38px; border-radius: 50%;
   overflow: hidden; border: 2px solid rgba(255, 255, 255, 0.9);
   background: var(--navy-2); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 .bib-name {
-  margin: 0; min-width: 0; max-width: 7.5rem;
-  font-size: 0.75rem; font-weight: 800; letter-spacing: 0.02em;
-  text-transform: uppercase; white-space: nowrap;
-  overflow: hidden; text-overflow: ellipsis; line-height: 1.25;
+  flex: 1 1 auto; margin: 0; min-width: 0; max-width: none;
+  font-size: 12px; font-weight: 800; letter-spacing: 0.01em;
+  white-space: nowrap; overflow: visible; text-overflow: clip;
+  line-height: 1.25;
 }
-.bib-center { min-width: 0; text-align: center; }
+.bib-center { grid-area: center; min-width: 0; text-align: center; }
+/* Very long names: identity takes the full first row so the complete
+ * name still fits on one line; Level/XP and streak share row two. */
+.bib-bar--name-expanded {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "identity identity" "center streak";
+  row-gap: 2px;
+}
+.bib-bar--name-expanded .bib-center { text-align: left; }
 .bib-level {
   margin: 0; font-size: 0.9375rem; font-weight: 900; line-height: 1.25;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -207,7 +218,8 @@ p:last-child { margin-bottom: 0; }
   line-height: 1.3; font-variant-numeric: tabular-nums;
 }
 .bib-streak {
-  justify-self: end; margin: 0; font-size: 0.9375rem; font-weight: 900;
+  grid-area: streak; justify-self: end; margin: 0;
+  font-size: 0.9375rem; font-weight: 900;
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .xp-track {
@@ -222,7 +234,6 @@ p:last-child { margin-bottom: 0; }
 @media (max-width: 380px) {
   :root { --page-pad: 16px; --card-pad: 18px; }
   .bib-identity { gap: 8px; }
-  .bib-name { max-width: 4.5rem; }
 }
 
 /* ---------- Layout ---------- */
@@ -1845,17 +1856,14 @@ body.tour-open { overflow: hidden; }
 }
 
 /* ---------- Christmas season (Dec 20-Jan 1, html.christmas) ----------
- * Seasonal layer only: wreath logo, snow sparkle, and (dark scheme)
+ * Seasonal layer only: wreath logo (splash/welcome/icon, never the
+ * slim header), snow sparkle, and (dark scheme)
  * deep pine/cranberry/gold. Light keeps the permanent white/blue/red
  * scheme above plus snow/logo. Same layout, copy, tour and
  * navigation; on Jan 2 snow/logo and Christmas dark retire, light
  * white/blue/red stays. Text pairs checked AA in both schemes. */
 .season-logo { display: none; }
 html.christmas .season-logo { display: block; }
-html.christmas .season-logo-header {
-  width: 34px; height: 34px; flex: 0 0 auto; border-radius: 50%;
-  box-shadow: 0 0 0 2px rgba(242, 193, 78, 0.75), 0 4px 12px rgba(0,0,0,.3);
-}
 html.christmas .season-logo-welcome {
   width: 72px; height: 72px; margin-bottom: 14px; border-radius: 18px;
   box-shadow: 0 10px 28px rgba(0,0,0,.35);
@@ -1987,16 +1995,9 @@ html.christmas .profile-onboarding {
       radial-gradient(circle, rgba(255,255,255,.95) 1px, transparent 1.4px);
     animation: christmas-sparkle-light 5s ease-in-out infinite alternate;
   }
-  html.christmas .season-logo-header {
-    box-shadow: 0 0 0 2px rgba(29, 95, 174, 0.65), 0 4px 12px rgba(10, 31, 68, 0.25);
-  }
 }
 @keyframes christmas-sparkle-light {
   from { opacity: 0.16; } to { opacity: 0.28; }
-}
-@media (max-width: 380px) {
-  html.christmas .season-logo-header { width: 30px; height: 30px; }
-  html.christmas .bib-name { max-width: 3.6rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   html.christmas body::before { animation: none; }

@@ -36,7 +36,7 @@ test("seasonal wiring: pre-paint class, logo spots, manifest, precache", () => {
   assert.match(html, /classList\.add\("christmas"\)/);
   assert.match(html, /season-logo-splash/);
   assert.match(html, /season-logo-welcome/);
-  assert.match(html, /season-logo-header/);
+  assert.doesNotMatch(html, /season-logo-header/); // logo never in slim header
   assert.match(html, /Merry Christmas/);
   const manifest = JSON.parse(read("manifest.webmanifest"));
   assert.equal(manifest.icons[0].src, "icons/icon-christmas.svg");
