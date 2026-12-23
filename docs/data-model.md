@@ -48,6 +48,7 @@ One record per athlete.
 | `goal` | Free text, e.g. "first marathon". |
 | `race_date` | Optional; anchors phase timing when set. |
 | `current_weekly_km` | Baseline used to scale suggested sessions. |
+| `health_days` | Imported daily health summaries (see Health day below), nested in `profile` so the top-level state keys — and therefore the Firestore rules allow-list — are unchanged. No rules republish needed. |
 
 Identity fields live inside `profile`, so they sync and export/import
 with the rest of the state and need no Firestore rules change (the
@@ -56,6 +57,28 @@ alone counts as meaningful data for sync decisions. Saving the profile
 form never wipes avatar/photo, and choosing an avatar/photo never
 wipes name or training fields. Invalid identity values from an import
 are dropped on load.
+
+## Health day (`profile.health_days[]`)
+
+One imported daily summary per (date, source), from Apple Health via
+an iOS Shortcut or any JSON/CSV export (Stats → Health; recipe and
+samples in [health-import.md](health-import.md)). All fields optional
+except `date` (YYYY-MM-DD) and `source` (default `import`;
+`apple-health` from the Shortcut recipe): `steps`, `sleep_min`,
+`sleep_quality` (0–100), `weight_kg`, `body_fat_pct`,
+`resting_hr_bpm`, `hrv_ms`, `avg_hr_bpm`, `max_hr_bpm`, `vo2max`,
+`active_energy_kcal`, `distance_km`, `respiratory_rate`, `spo2_pct`,
+`bp_systolic`, `bp_diastolic`, `glucose_mg_dl`. The parser accepts
+aliases and units (lb, miles, kJ, mmol/L, sleep hours/"7h 32m",
+"118/76", percent fractions) and validates each value against a sane
+range; bad fields are reported in the preview and dropped, unknown
+fields ignored. Re-imports merge field-wise by date + source (later
+values win, absent fields preserved) after a preview of
+new/updated/unchanged counts and errors; Apply offers Undo. Capped
+at 1,200 records (newest kept). Records are re-sanitised on
+load/import/cloud sync like everything else. Optional weight sync
+adds a `body_metrics` weigh-in (id `m-health-<date>`) only for dates
+with none — never overwriting an existing weigh-in.
 
 ## Workout
 
@@ -123,6 +146,7 @@ One weigh-in.
 - **Stats** — distance series bucketed by week (Monday-start) or calendar month for the Weekly/Monthly/6M/1Y graph, derived only from `workout.distance_km` (itself following the edited run entries unless hand-typed, so set kilometres are never double-counted; future-dated workouts excluded), sessions per week, training mix by category, BMI series for the graph. The selected graph range is a device-local preference (`ironpulse.distanceRange`), not synced state.
 - **Schedule / pending session** — completion-based, never calendar-based: the pending session is the smallest uncompleted sequence index (Session 1 until first completed; account age, `plan_start`, and skipped days are irrelevant — `plan_start` is retained as historical data only). A cycle is 7 completed sessions; every 4th cycle is deload; Test Day sits in the Easy Run + Strides slot of cycle 1 (Session 4) and deload cycles, reached only after prior sessions complete. Adaptation derives from the feedback on the session completed immediately before the pending one (gap > 3 days trims as a gentle return). Extra/manual workouts (`session_index: 0`) never advance the plan; deleting a completing log moves the pending session back. Weekly quests and streaks remain calendar-based.
 - **Benchmarks** — Test Day results are read back from logged `test-day` workouts' exercise sets (12-minute benchmark run kilometres, single-leg calf-raise reps per side, wall-sit seconds; manual logs match by "Test Day" title). Latest-vs-previous comparison derives capped recommendation adjustments (long/easy run minutes, tendon rep and isometric hold targets) and the Stats Benchmarks card. No new stored fields or top-level state keys — Firestore rules unchanged.
+- **Health trends / readiness nudge** — Stats Health card derives latest-per-metric plus 7/28-day averages and 7-day vs prior-7-day change from `profile.health_days`. Readiness adds a bounded health adjustment (sleep last night −8…+4; resting HR and HRV vs 28-day baseline median, ≥3 baseline days, −6…+3 each; total clamped −12…+6), explained in the ring detail; it never overrides soreness or changes the session.
 - **Personal records** — derived from logs on every render: longest run, fastest average pace (run sets ≥ 1 km only), best 12-minute test, most distance in a Monday-start week, max calf-raise reps, longest wall sit, most bodyweight reps in a set, longest workout, biggest XP day (derived awards summed per date), and heaviest weight per exercise. Each carries the date achieved; ties keep the earliest date.
 
 ## Cloud sync document

@@ -70,7 +70,7 @@ and derived Personal records. Still future:
   if/when upgrading, App Check registration + enforcement, rules and
   authorized-domain checks, scheduled backups — are tracked in
   [launch-checklist.md](launch-checklist.md).
-- Wearable/health-platform import (e.g. Apple Health) to pre-fill runs, sleep, and weight.
+- Wearable/health-platform import: **built** (2026-12-23, roadmap step 3) as explicit JSON/CSV/paste import in Stats → Health with an iOS Shortcuts recipe for Apple Health (a PWA cannot read HealthKit/Health Connect directly): all major daily parameters (steps, sleep, weight, body fat, resting/avg/max HR, HRV, VO2 max, active energy, distance, respiratory rate, SpO2, BP, glucose), aliases/units, validation, preview-before-apply, date+source merge, Undo, optional weight→weigh-in sync, 7/28-day trends, and a bounded (−12…+6) sleep/resting-HR/HRV readiness nudge. Stored nested in `profile.health_days` — no Firestore rules change/republish. A native wrapper (Capacitor) for direct HealthKit/Health Connect remains a future option. See [health-import.md](health-import.md).
 - Only consider social features once the solo experience is excellent.
 
 ## Principles that do not change

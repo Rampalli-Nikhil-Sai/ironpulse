@@ -33,7 +33,7 @@
  * a reCAPTCHA v3 site key is configured (see js/firebase-config.js);
  * unconfigured, its SDK is never loaded.
  */
-import { firebaseConfig, appCheckConfig } from "./firebase-config.js?v=71";
+import { firebaseConfig, appCheckConfig } from "./firebase-config.js?v=72";
 
 const SDK_VERSION = "12.18.0";
 const CDN = "https://www.gstatic.com/firebasejs/" + SDK_VERSION + "/";

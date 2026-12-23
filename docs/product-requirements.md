@@ -66,6 +66,13 @@ The product should feel like a knowledgeable senior athlete in their corner: dir
 - Google or email/password sign-in; email verification gates cloud sync only, never entry or local use. State syncs to one owner-only Firestore document per user; localStorage keeps the app instant and offline, with JSON export/import as the bridge.
 - Installable PWA with versioned, atomically precached assets so updates never mix old and new files.
 - Morning summary on Today (session, readiness, streak, yesterday, next unlock; dismissible per day) and an optional daily reminder in the profile sheet (time picker, snooze, turn off). At most one notification a day, never after today's session is done, permission asked only on explicit switch-on, settings device-local and never synced. Delivery is honestly best-effort with no push server: open/foreground/timer checks plus periodic background sync where the browser allows it; a fully closed app may not notify until reopened.
+### 7. Health import
+
+- Stats → Health (also profile sheet → Health import) imports daily health summaries from a JSON/CSV file or pasted text — on iPhone via a user-run Apple Health Shortcut (step-by-step recipe + samples in-app and in docs/health-import.md), since a PWA cannot read HealthKit directly. Nothing imports automatically.
+- All major parameters: steps, sleep duration/quality, weight, body fat, resting/average/max HR, HRV, VO2 max, active energy, distance, respiratory rate, SpO2, blood pressure, glucose; aliases and units (lb, miles, kJ, mmol/L) understood.
+- Preview before apply: new/updated/unchanged counts, skipped rows and per-field errors; validation ranges; date+source field-wise merge (re-imports never duplicate); Undo after applying; optional weight→weigh-in sync that never overwrites an existing weigh-in.
+- Health card shows latest values and 7/28-day averages; sleep/resting-HR/HRV temper Readiness within fixed bounds (−12…+6), explained, never overriding soreness. Stored in `profile.health_days` — no Firestore rules change. Privacy policy covers health import explicitly.
+
 ## Design principles
 
 - **Beginner-safe by default.** When the profile is incomplete, suggest less, not more. Run–walk is always an acceptable way to complete a run.

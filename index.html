@@ -105,8 +105,8 @@ html.christmas .welcome,html.christmas .profile-onboarding{background:radial-gra
 .ip-splash-bar i{width:100%}
 }
 </style>
-<link rel="stylesheet" href="css/fonts.css?v=71">
-<link rel="stylesheet" href="css/styles.css?v=71">
+<link rel="stylesheet" href="css/fonts.css?v=72">
+<link rel="stylesheet" href="css/styles.css?v=72">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -414,6 +414,11 @@ html.christmas .welcome,html.christmas .profile-onboarding{background:radial-gra
       </div>
       <p class="muted reminder-limits">Best effort, honestly: IronPulse has no push server, so a reminder fires when the app is open, when you reopen it near your time, or via periodic background sync where your browser allows it (timing is the browser's choice). A fully closed app may not notify until you open it. Permission is asked only when you switch this on.</p>
     </section>
+    <section class="profile-health" id="profile-health" aria-labelledby="profile-health-heading">
+      <h3 id="profile-health-heading">Health import</h3>
+      <p class="muted" id="profile-health-summary">Import steps, sleep, heart rate and more from Apple Health with an iOS Shortcut — you preview everything before it is saved.</p>
+      <button type="button" class="btn btn-ghost" id="profile-health-open">Open Stats → Health</button>
+    </section>
     <section class="profile-account" id="profile-account" aria-labelledby="account-heading">
       <h3 id="account-heading" tabindex="-1">Account &amp; sync</h3>
       <div id="account-body">
@@ -449,6 +454,7 @@ html.christmas .welcome,html.christmas .profile-onboarding{background:radial-gra
         <li><strong>Account:</strong> your email address and, if you sign in with Google, the name and profile picture Google shares. Email/password accounts store a password only with Firebase Authentication — IronPulse never sees or stores it in plain text.</li>
         <li><strong>Profile you enter:</strong> optional athlete name, avatar or photo (photos are cropped and shrunk on your device before saving), height, current weekly kilometres, goal and race date.</li>
         <li><strong>Training and health-adjacent data you log:</strong> workouts, exercises and sets, run distance and duration, how each session felt, soreness, custom exercises, body weight and the BMI calculated from it.</li>
+        <li><strong>Health data you choose to import:</strong> daily summaries you export yourself (for example from Apple Health via an iOS Shortcut) and preview before saving — steps, sleep duration/quality, weight, body fat, resting/average/max heart rate, HRV, VO2 max, active energy, distance, respiratory rate, SpO2, blood pressure and glucose. IronPulse cannot read Apple Health/HealthKit directly and never imports anything automatically; nothing arrives unless you share a file or paste text and tap Apply.</li>
         <li><strong>Device data:</strong> a random device identifier used to tell your own devices apart during sync, timestamps of changes, and small on-device preferences (for example tour seen, log drafts, and a local backup taken before cloud data overwrites a device).</li>
       </ul>
 
@@ -461,6 +467,9 @@ html.christmas .welcome,html.christmas .profile-onboarding{background:radial-gra
 
       <h3>Voice entry</h3>
       <p>Voice logging uses your browser's built-in speech recognition. Depending on your browser, audio may be processed by your browser vendor's servers (for example Google's) to turn speech into text — that processing is governed by your browser's privacy policy. IronPulse does not receive, record or store your audio. Only the recognised text is shown for your review, and it is saved only if you save the workout. Microphone permission is asked only when you tap Voice.</p>
+
+      <h3>Health import</h3>
+      <p>Imported health days are stored inside your profile in the same private state as the rest of your training data — on this device, and in your owner-only cloud document when you are signed in with a verified email. They are used only to show trends in Stats and to temper the Readiness score within fixed bounds (sleep, resting heart rate and HRV versus your own baseline; at most −12 to +6 points). They are not sold, shared, used for advertising, or sent anywhere else. Export includes them; deleting your account deletes them with everything else. Only import data that is yours, and check the preview — anyone who can give you a file can put numbers in it.</p>
 
       <h3>Daily reminders</h3>
       <p>If you switch on the daily reminder in your profile, its time and on/off/snooze state are stored only on that device (browser storage plus a small on-device copy the service worker can read for background checks) — they are never synced or exported. The notification text is generated on your device from your own training data. There is no push server: nothing is sent anywhere to trigger a reminder, and notification permission is asked only when you switch reminders on. Turn them off in the same place, or in your browser/device notification settings.</p>
@@ -492,7 +501,7 @@ html.christmas .welcome,html.christmas .profile-onboarding{background:radial-gra
       <p>IronPulse suggests adaptive marathon-training sessions and lets you log training, strength, mobility and body weight, with optional account sync across your devices. It is provided free, as-is, and may change or be discontinued; export a JSON backup regularly so your history is never trapped.</p>
 
       <h3>Not medical advice</h3>
-      <p>IronPulse is a training aid, not medical advice. It does not diagnose, treat or prevent injury or illness. Train within your ability, stop if something hurts, and get persistent pain, sharp pain, pain that changes how you run, chest pain, dizziness or breathlessness assessed by a qualified clinician or physiotherapist. You are responsible for deciding whether a session is right for you.</p>
+      <p>IronPulse is a training aid, not medical advice. Imported health numbers (sleep, heart rate, HRV, SpO2, blood pressure, glucose and the rest) are shown back to you and used only as a bounded training-readiness signal — they do not diagnose, treat or prevent injury or illness, and unusual readings should be discussed with a clinician, not acted on from this app. Train within your ability, stop if something hurts, and get persistent pain, sharp pain, pain that changes how you run, chest pain, dizziness or breathlessness assessed by a qualified clinician or physiotherapist. You are responsible for deciding whether a session is right for you.</p>
 
       <h3>Your account</h3>
       <ul>
@@ -693,6 +702,80 @@ html.christmas .welcome,html.christmas .profile-onboarding{background:radial-gra
     <h2 id="stats-heading" class="view-title">Stats</h2>
     <div class="stat-grid" id="stat-totals"></div>
 
+    <article class="card" aria-labelledby="health-heading" id="health-card">
+      <div class="card-head">
+        <h3 id="health-heading" tabindex="-1">Health</h3>
+        <span class="muted card-summary" id="health-summary">No health data yet</span>
+      </div>
+      <div id="health-body"></div>
+      <div class="health-import">
+        <h4>Import health data</h4>
+        <p class="muted">From Apple Health via an iOS Shortcut, or any JSON/CSV file. You preview counts and errors first — nothing is saved until you tap Apply, and you can undo right after.</p>
+        <div class="button-row">
+          <label class="btn btn-ghost file-label">Choose JSON/CSV file
+            <input type="file" id="health-import-file" accept="application/json,text/csv,text/plain,.json,.csv,.tsv,.txt" class="visually-hidden">
+          </label>
+        </div>
+        <label class="health-paste-label" for="health-import-text">…or paste JSON / CSV
+        <textarea id="health-import-text" aria-label="Paste health JSON or CSV" rows="5" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder='{"source":"apple-health","days":[{"date":"2026-12-23","steps":8432,"sleep_min":452,"resting_hr_bpm":58,"hrv_ms":62}]}'></textarea></label>
+        <label class="health-weight-toggle">
+          <input type="checkbox" id="health-sync-weight" checked>
+          Also add imported weight as a weigh-in (only for dates with no weigh-in yet — never overwrites one)
+        </label>
+        <div class="button-row">
+          <button type="button" class="btn btn-ghost" id="health-preview-btn">Preview import</button>
+          <button type="button" class="btn btn-primary" id="health-apply-btn" disabled>Apply import</button>
+          <button type="button" class="btn btn-ghost hidden" id="health-clear-btn">Clear</button>
+        </div>
+        <div id="health-preview" class="health-preview" aria-live="polite"></div>
+        <details class="health-recipe">
+          <summary>iPhone: build the Apple Health Shortcut (once, ~5 minutes)</summary>
+          <div class="health-recipe-body">
+            <p>IronPulse is a web app, so iOS will not let it read Apple Health directly. A Shortcut you run yourself bridges the gap — you stay in control of every export.</p>
+            <ol>
+              <li>Open <strong>Shortcuts</strong> → <strong>+</strong> → name it <strong>IronPulse Health</strong>.</li>
+              <li>Add <strong>Find Health Samples</strong> for each metric you want, filtered to <strong>Start Date is Today</strong> (for sleep, use last night: Start Date is Yesterday, type <em>Sleep Analysis</em> — or simply enter sleep by hand in the dictionary below). Useful types: Steps, Sleep Analysis, Weight, Body Fat Percentage, Resting Heart Rate, Heart Rate Variability, Heart Rate, VO2 Max, Active Energy, Walking + Running Distance, Respiratory Rate, Blood Oxygen Saturation, Blood Pressure, Blood Glucose. Only add the ones you actually have — every field is optional.</li>
+              <li>After each Find action, add <strong>Calculate Statistics</strong> (Sum for Steps / Active Energy / Distance; Average for heart rate, HRV, respiratory rate, SpO2, glucose; Minimum/Maximum if you want max heart rate) so each metric becomes one number for the day. For Weight, Body Fat, Resting Heart Rate and VO2 Max, <strong>Get Item from List → Last Item</strong> is usually right.</li>
+              <li>Add a <strong>Dictionary</strong> action and build one day object. Set <code>date</code> to <strong>Current Date</strong> formatted <code>yyyy-MM-dd</code> (add a Format Date action first), <code>source</code> to <code>apple-health</code>, then one key per metric using the names in the sample below, each value set to the matching Calculated Statistics variable. Delete keys for metrics you skipped. Sleep: use <code>sleep_min</code> (minutes asleep) or <code>sleep_hours</code> — either is understood.</li>
+              <li>Wrap it for import: add a second <strong>Dictionary</strong> with <code>source</code> = <code>apple-health</code> and <code>days</code> = a list containing your day dictionary. (A single day dictionary on its own also imports fine.)</li>
+              <li>Add <strong>Copy to Clipboard</strong> — then open IronPulse → Stats → Health, paste, Preview, Apply. Or add <strong>Save File</strong> / <strong>Share</strong> to save <code>ironpulse-health.json</code> and pick it with “Choose JSON/CSV file” above.</li>
+              <li>Optional: Shortcuts → Automation → Time of Day (e.g. 07:30) → Run Shortcut, with “Ask Before Running” off if you want it ready each morning. You still paste/apply in IronPulse yourself — nothing uploads automatically.</li>
+              <li>First run: iOS asks permission for each Health type the Shortcut reads. Allow only what you want to share; you can revoke any of it later in Settings → Health → Data Access &amp; Devices.</li>
+            </ol>
+            <p><strong>Sample JSON</strong> (all fields optional except <code>date</code>):</p>
+            <pre class="health-sample">{
+  "source": "apple-health",
+  "days": [{
+    "date": "2026-12-23",
+    "steps": 8432,
+    "sleep_min": 452,
+    "sleep_quality": 86,
+    "weight_kg": 72.45,
+    "body_fat_pct": 18.2,
+    "resting_hr_bpm": 58,
+    "hrv_ms": 62,
+    "avg_hr_bpm": 72,
+    "max_hr_bpm": 151,
+    "vo2max": 38.2,
+    "active_energy_kcal": 450,
+    "distance_km": 6.4,
+    "respiratory_rate": 14.2,
+    "spo2_pct": 98,
+    "bp_systolic": 118,
+    "bp_diastolic": 76,
+    "glucose_mg_dl": 97
+  }]
+}</pre>
+            <p><strong>Sample CSV</strong> (header row required; aliases like <code>sleep_hours</code>, <code>weight_lb</code>, <code>distance_mi</code>, <code>glucose_mmol_l</code> also work):</p>
+            <pre class="health-sample">date,steps,sleep_min,resting_hr_bpm,hrv_ms,weight_kg
+2026-12-22,9104,465,57,66,72.6
+2026-12-23,8432,452,58,62,72.45</pre>
+            <p class="muted">Privacy: the Shortcut runs on your phone and hands the file/text to you. IronPulse stores imported days inside your profile — on this device, and in your private synced document when signed in. Re-importing the same day merges by date + source instead of duplicating, so running the Shortcut twice is safe. Readiness uses only sleep, resting HR and HRV, bounded to −12…+6 points, and never overrides soreness. This is a training signal, not medical advice.</p>
+          </div>
+        </details>
+      </div>
+    </article>
+
     <article class="card" aria-labelledby="bmi-heading">
       <h3 id="bmi-heading">Body mass index</h3>
       <div id="bmi-chart"></div>
@@ -791,11 +874,11 @@ html.christmas .welcome,html.christmas .profile-onboarding{background:radial-gra
 
 <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-<script defer src="js/library.js?v=71"></script>
-<script defer src="js/logic.js?v=71"></script>
-<script defer src="js/guides.js?v=71"></script>
-<script defer src="js/app.js?v=71"></script>
-<script type="module" src="js/firebase-sync.js?v=71"></script>
+<script defer src="js/library.js?v=72"></script>
+<script defer src="js/logic.js?v=72"></script>
+<script defer src="js/guides.js?v=72"></script>
+<script defer src="js/app.js?v=72"></script>
+<script type="module" src="js/firebase-sync.js?v=72"></script>
 <script>
 if ('serviceWorker' in navigator) {
   /* Cache-skew guard (Android Chrome / installed PWA): when a new

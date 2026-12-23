@@ -37,6 +37,8 @@ IronPulse is built around that gap:
 
 12. **Morning summary & daily reminder** — Today opens with a compact, dismissible-for-the-day morning summary (today's session, readiness, streak, yesterday, next 11:59 pm unlock). An optional daily reminder (profile pencil → Daily reminder: on/off, time picker, snooze 1 hour, turn off) sends at most one notification a day with that summary, never after today's session is already done. Settings are device-local only — never synced — and permission is asked only when you switch it on. Honest limit: there is no push server, so the reminder is best-effort — it fires when the app is open, when you reopen it within 6 hours of your time, or via periodic background sync where the browser allows it (installed Chrome PWAs; timing is the browser's choice). A fully closed app, especially on iOS, may not notify until opened.
 
+13. **Health import (Apple Health via iOS Shortcuts)** — Stats → Health imports daily summaries (steps, sleep duration/quality, weight, body fat, resting/average/max HR, HRV, VO2 max, active energy, distance, respiratory rate, SpO2, blood pressure, glucose) from a JSON/CSV file or pasted text, with aliases/units understood (lb, miles, kJ, mmol/L, "7h 32m"), per-field validation, a preview of new/updated/unchanged counts and errors before anything saves, date+source merge so re-imports never duplicate, optional weight→weigh-in sync that never overwrites an existing weigh-in, and Undo after applying. A step-by-step Shortcut recipe with sample JSON/CSV is in the card and in [Health import](docs/health-import.md). The Health card shows latest values plus 7/28-day averages; sleep, resting HR and HRV (vs your 28-day baseline) temper Readiness within fixed bounds (−12…+6) and never override soreness. Days are stored nested in `profile.health_days`, so sync needs no Firestore rules change or republish. IronPulse cannot read HealthKit directly — nothing imports unless you share it.
+
 ## Project status
 
 The standalone app now lives in this repository: a static web app (`index.html`, `css/styles.css`, `js/library.js`, `js/logic.js`, `js/guides.js`, `js/app.js`) with no build step. It implements the completion-based adaptive schedule, set-by-set logging with a 68-exercise library and custom exercises, easy / just right / hard feedback with soreness, XP, 16 levels, weekly quests, streaks, badges, and BMI graphing. Optional Firebase sign-in and cross-device sync live in `js/firebase-sync.js` (SDK loaded from Google's CDN only when configured).
@@ -68,6 +70,7 @@ Because there is no build step, the repository root is published as-is via GitHu
 - [Data model](docs/data-model.md) — the entities the app stores and how they relate.
 - [Firebase setup](docs/firebase-setup.md) — how the owner enables sign-in and cross-device sync on the free plan, and how the data stays secure.
 - [Design system](docs/design-system.md) — brand research, colour rationale, palette/contrast, type, and motion tokens.
+- [Health import](docs/health-import.md) — Apple Health via iOS Shortcuts: recipe, sample JSON/CSV, fields/aliases, privacy, readiness bounds.
 - [Roadmap](docs/roadmap.md) — the path from prototype to standalone app and beyond.
 - [Launch checklist](docs/launch-checklist.md) — owner security/public-launch actions: Blaze budget alerts, rules, authorized domains, App Check, backups.
 

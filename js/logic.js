@@ -126,6 +126,765 @@
     });
   }
 
+  /* ---------------- health import (roadmap step 3) ----------------
+   * Daily health summaries imported from Apple Health via an iOS
+   * Shortcut (or any JSON/CSV export) — the PWA cannot read HealthKit
+   * directly, so the athlete explicitly exports/shares a file or
+   * pastes text and previews it before anything is applied.
+   *
+   * Storage: profile.health_days, nested inside the existing
+   * top-level `profile` key, so the Firestore rules' top-level
+   * allow-list (profile, plan_start, workouts, custom_exercises,
+   * body_metrics, updated_at) is unchanged and NO rules republish is
+   * needed. Records sync/export/import with the rest of the state.
+   * One record per (date, source); re-importing merges field-wise,
+   * so a Shortcut that only sends today's steps never wipes last
+   * night's sleep. Capped at HEALTH_MAX_DAYS records (newest kept)
+   * so years of daily imports stay well inside the 1 MiB sync doc.
+   *
+   * Canonical fields (all optional except date):
+   *   steps, sleep_min, sleep_quality (0-100), weight_kg,
+   *   body_fat_pct, resting_hr_bpm, hrv_ms, avg_hr_bpm, max_hr_bpm,
+   *   vo2max, active_energy_kcal, distance_km, respiratory_rate,
+   *   spo2_pct, bp_systolic, bp_diastolic, glucose_mg_dl, source.
+   * The parser accepts many aliases and units (lb, miles, kJ,
+   * mmol/L, sleep hours, "7h 32m", "120/80", fractions for % fields)
+   * and validates every value against a sane range; a bad field is
+   * reported and dropped, never silently stored. */
+  var HEALTH_MAX_DAYS = 1200;
+  var HEALTH_MAX_IMPORT_ROWS = 2000;
+  var HEALTH_FIELDS = [
+    { id: "steps", label: "Steps", unit: "", decimals: 0,
+      min: 0, max: 200000 },
+    { id: "sleep_min", label: "Sleep", unit: "h", decimals: 1,
+      min: 1, max: 1440, displayHours: true },
+    { id: "sleep_quality", label: "Sleep quality", unit: "%",
+      decimals: 0, min: 0, max: 100 },
+    { id: "weight_kg", label: "Weight", unit: "kg", decimals: 2,
+      min: BODY_WEIGHT_MIN_KG, max: BODY_WEIGHT_MAX_KG },
+    { id: "body_fat_pct", label: "Body fat", unit: "%", decimals: 1,
+      min: 2, max: 70 },
+    { id: "resting_hr_bpm", label: "Resting HR", unit: "bpm",
+      decimals: 0, min: 25, max: 130 },
+    { id: "hrv_ms", label: "HRV (SDNN)", unit: "ms", decimals: 0,
+      min: 5, max: 300 },
+    { id: "avg_hr_bpm", label: "Average HR", unit: "bpm",
+      decimals: 0, min: 30, max: 220 },
+    { id: "max_hr_bpm", label: "Max HR", unit: "bpm", decimals: 0,
+      min: 50, max: 250 },
+    { id: "vo2max", label: "VO2 max", unit: "ml/kg/min", decimals: 1,
+      min: 10, max: 90 },
+    { id: "active_energy_kcal", label: "Active energy", unit: "kcal",
+      decimals: 0, min: 0, max: 10000 },
+    { id: "distance_km", label: "Distance", unit: "km", decimals: 2,
+      min: 0, max: 300 },
+    { id: "respiratory_rate", label: "Respiratory rate", unit: "/min",
+      decimals: 1, min: 4, max: 60 },
+    { id: "spo2_pct", label: "SpO2", unit: "%", decimals: 0,
+      min: 50, max: 100 },
+    { id: "bp_systolic", label: "BP systolic", unit: "mmHg",
+      decimals: 0, min: 60, max: 260 },
+    { id: "bp_diastolic", label: "BP diastolic", unit: "mmHg",
+      decimals: 0, min: 30, max: 180 },
+    { id: "glucose_mg_dl", label: "Glucose", unit: "mg/dL",
+      decimals: 0, min: 20, max: 600 }
+  ];
+  var HEALTH_FIELD_BY_ID = {};
+  HEALTH_FIELDS.forEach(function (f) { HEALTH_FIELD_BY_ID[f.id] = f; });
+
+  /* Alias -> {field, factor} after normalising the key (lowercase,
+   * non-alphanumerics removed). factor converts to canonical units. */
+  var HEALTH_ALIASES = {
+    steps: ["steps", 1], stepcount: ["steps", 1],
+    dailysteps: ["steps", 1], stepstoday: ["steps", 1],
+    sleepmin: ["sleep_min", 1], sleepminutes: ["sleep_min", 1],
+    sleepdurationmin: ["sleep_min", 1], asleepmin: ["sleep_min", 1],
+    timeasleepmin: ["sleep_min", 1], sleepdurationminutes: ["sleep_min", 1],
+    sleephours: ["sleep_min", 60], sleephrs: ["sleep_min", 60],
+    sleepdurationhours: ["sleep_min", 60], asleephours: ["sleep_min", 60],
+    sleep: ["sleep_min", "sleep"], sleepduration: ["sleep_min", "sleep"],
+    timeasleep: ["sleep_min", "sleep"],
+    sleepquality: ["sleep_quality", 1],
+    sleepqualitypct: ["sleep_quality", 1],
+    sleepscore: ["sleep_quality", 1],
+    weightkg: ["weight_kg", 1], weight: ["weight_kg", "weight"],
+    bodymass: ["weight_kg", "weight"], masskg: ["weight_kg", 1],
+    bodyweightkg: ["weight_kg", 1],
+    weightlb: ["weight_kg", 0.45359237],
+    weightlbs: ["weight_kg", 0.45359237],
+    weightpounds: ["weight_kg", 0.45359237],
+    bodyfatpct: ["body_fat_pct", 1], bodyfat: ["body_fat_pct", 1],
+    bodyfatpercentage: ["body_fat_pct", 1], fatpct: ["body_fat_pct", 1],
+    restinghrbpm: ["resting_hr_bpm", 1], restinghr: ["resting_hr_bpm", 1],
+    restingheartrate: ["resting_hr_bpm", 1], rhr: ["resting_hr_bpm", 1],
+    hrvms: ["hrv_ms", 1], hrv: ["hrv_ms", 1],
+    hrvsdnn: ["hrv_ms", 1], sdnn: ["hrv_ms", 1],
+    avghrbpm: ["avg_hr_bpm", 1], avghr: ["avg_hr_bpm", 1],
+    averageheartrate: ["avg_hr_bpm", 1], hravg: ["avg_hr_bpm", 1],
+    heartrateavg: ["avg_hr_bpm", 1], heartrate: ["avg_hr_bpm", 1],
+    hr: ["avg_hr_bpm", 1],
+    maxhrbpm: ["max_hr_bpm", 1], maxhr: ["max_hr_bpm", 1],
+    maxheartrate: ["max_hr_bpm", 1], hrmax: ["max_hr_bpm", 1],
+    vo2max: ["vo2max", 1], cardiofitness: ["vo2max", 1],
+    activeenergykcal: ["active_energy_kcal", 1],
+    activeenergy: ["active_energy_kcal", 1],
+    activecalories: ["active_energy_kcal", 1],
+    activecalorieskcal: ["active_energy_kcal", 1],
+    calorieskcal: ["active_energy_kcal", 1],
+    energykcal: ["active_energy_kcal", 1],
+    activeenergykj: ["active_energy_kcal", 1 / 4.184],
+    distancekm: ["distance_km", 1], distance: ["distance_km", "distance"],
+    walkingrunningdistancekm: ["distance_km", 1],
+    walkingrunningdistance: ["distance_km", "distance"],
+    distancemi: ["distance_km", 1.609344],
+    distancemiles: ["distance_km", 1.609344],
+    distancem: ["distance_km", 0.001],
+    distancemeters: ["distance_km", 0.001],
+    distancemetres: ["distance_km", 0.001],
+    respiratoryrate: ["respiratory_rate", 1],
+    respirationrate: ["respiratory_rate", 1],
+    breathingrate: ["respiratory_rate", 1],
+    spo2pct: ["spo2_pct", 1], spo2: ["spo2_pct", 1],
+    oxygensaturation: ["spo2_pct", 1], bloodoxygen: ["spo2_pct", 1],
+    bloodoxygenpct: ["spo2_pct", 1],
+    bpsystolic: ["bp_systolic", 1], systolic: ["bp_systolic", 1],
+    bloodpressuresystolic: ["bp_systolic", 1], sbp: ["bp_systolic", 1],
+    bpdiastolic: ["bp_diastolic", 1], diastolic: ["bp_diastolic", 1],
+    bloodpressurediastolic: ["bp_diastolic", 1], dbp: ["bp_diastolic", 1],
+    glucosemgdl: ["glucose_mg_dl", 1], glucose: ["glucose_mg_dl", 1],
+    bloodglucose: ["glucose_mg_dl", 1], bloodsugar: ["glucose_mg_dl", 1],
+    glucosemmol: ["glucose_mg_dl", 18.01559],
+    glucosemmoll: ["glucose_mg_dl", 18.01559],
+    bloodglucosemmoll: ["glucose_mg_dl", 18.01559]
+  };
+
+  function healthKeyNorm(key) {
+    return String(key == null ? "" : key).toLowerCase()
+      .replace(/[^a-z0-9]/g, "");
+  }
+
+  function cleanHealthSource(value) {
+    var text = String(value == null ? "" : value).trim()
+      .replace(/\s+/g, " ").slice(0, 40);
+    if (!text) return "import";
+    var norm = healthKeyNorm(text);
+    if (norm === "applehealth" || norm === "healthkit" ||
+        norm === "iosshortcut" || norm === "shortcut") {
+      return "apple-health";
+    }
+    return text;
+  }
+
+  /* Accept 2026-12-23, 2026/12/23, an ISO timestamp (date part), and
+   * 23/12/2026 (day-first, as written in India). Reject impossible
+   * calendar dates instead of letting Date roll them over. */
+  function parseHealthDate(value) {
+    if (value == null) return null;
+    var text = String(value).trim();
+    var m = text.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+    var y, mo, d;
+    if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+    else {
+      m = text.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+      if (!m) return null;
+      d = +m[1]; mo = +m[2]; y = +m[3];
+    }
+    if (y < 2000 || y > 2100 || mo < 1 || mo > 12 || d < 1 || d > 31) {
+      return null;
+    }
+    var date = new Date(y, mo - 1, d);
+    if (date.getFullYear() !== y || date.getMonth() !== mo - 1 ||
+        date.getDate() !== d) return null;
+    return y + "-" + pad2(mo) + "-" + pad2(d);
+  }
+
+  /* Parse a raw value into a number, honouring unit suffixes in
+   * strings ("72.5 kg", "160 lb", "3.1 mi", "450 kcal", "98%") and
+   * the special sleep forms ("7h 32m", "7:32", bare hours <= 16). */
+  function healthRawNumber(raw, mode) {
+    if (typeof raw === "number") {
+      if (!isFinite(raw)) return null;
+      if (mode === "sleep") return raw <= 16 ? raw * 60 : raw;
+      return raw;
+    }
+    if (typeof raw !== "string") return null;
+    var text = raw.trim().replace(/,/g, "");
+    if (!text) return null;
+    if (mode === "sleep") {
+      var hm = text.match(/^(\d+(?:\.\d+)?)\s*h(?:ours?|rs?)?\s*(?:(\d+(?:\.\d+)?)\s*m(?:in(?:utes?)?)?)?$/i);
+      if (hm) return Number(hm[1]) * 60 + Number(hm[2] || 0);
+      var colon = text.match(/^(\d{1,2}):(\d{2})$/);
+      if (colon) return Number(colon[1]) * 60 + Number(colon[2]);
+      var mins = text.match(/^(\d+(?:\.\d+)?)\s*m(?:in(?:utes?)?)?$/i);
+      if (mins) return Number(mins[1]);
+    }
+    var m = text.match(/^(-?\d+(?:\.\d+)?)\s*([a-zA-Z%/]*)$/);
+    if (!m) return null;
+    var n = Number(m[1]);
+    var unit = m[2].toLowerCase();
+    if (mode === "sleep" && !unit) return n <= 16 ? n * 60 : n;
+    if (mode === "weight") {
+      if (unit === "lb" || unit === "lbs" || unit === "pounds") {
+        return n * 0.45359237;
+      }
+      if (unit && unit !== "kg") return null;
+      return n;
+    }
+    if (mode === "distance") {
+      if (unit === "mi" || unit === "mile" || unit === "miles") {
+        return n * 1.609344;
+      }
+      if (unit === "m" || unit === "meters" || unit === "metres") {
+        return n * 0.001;
+      }
+      if (unit && unit !== "km") return null;
+      return n;
+    }
+    return n;
+  }
+
+  function roundHealthValue(field, value) {
+    if (field.id === "weight_kg") return round2(value);
+    var factor = Math.pow(10, field.decimals);
+    return Math.round(value * factor) / factor;
+  }
+
+  /* Validate one canonical value; returns the cleaned number or
+   * null. Percent fields accept fractions (0.98 -> 98, 0.18 -> 18). */
+  function cleanHealthValue(fieldId, value) {
+    var field = HEALTH_FIELD_BY_ID[fieldId];
+    if (!field || typeof value !== "number" || !isFinite(value)) {
+      return null;
+    }
+    var n = value;
+    if ((fieldId === "sleep_quality" || fieldId === "body_fat_pct" ||
+         fieldId === "spo2_pct") && n > 0 && n <= 1) {
+      n = n * 100;
+    }
+    if (n < field.min || n > field.max) return null;
+    return roundHealthValue(field, n);
+  }
+
+  /* Normalise one raw record object. Returns {record} or pushes
+   * human-readable problems into errors and returns null when the
+   * row has no usable date or no usable metric at all. A single bad
+   * field is dropped with an error; the rest of the row survives. */
+  function normaliseHealthRecord(raw, rowLabel, errors, ignored,
+      defaultSource, todayIso) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      errors.push(rowLabel + ": not an object — row skipped.");
+      return null;
+    }
+    var record = {};
+    var dateRaw = null, sourceRaw = null, bpRaw = null;
+    Object.keys(raw).forEach(function (key) {
+      var norm = healthKeyNorm(key);
+      var value = raw[key];
+      if (value == null || value === "") return;
+      if (norm === "date" || norm === "day" || norm === "startdate" ||
+          norm === "datetime" || norm === "timestamp") {
+        if (dateRaw == null) dateRaw = value;
+        return;
+      }
+      if (norm === "source" || norm === "sourcename" ||
+          norm === "device") {
+        if (sourceRaw == null) sourceRaw = value;
+        return;
+      }
+      if (norm === "bloodpressure" || norm === "bp") {
+        bpRaw = value;
+        return;
+      }
+      var alias = HEALTH_ALIASES[norm];
+      if (!alias) {
+        if (ignored && ignored.indexOf(key) < 0 && ignored.length < 12) {
+          ignored.push(key);
+        }
+        return;
+      }
+      var fieldId = alias[0], factor = alias[1];
+      var parsed = healthRawNumber(value,
+        typeof factor === "string" ? factor : null);
+      if (parsed == null) {
+        errors.push(rowLabel + ": " + key + " value " +
+          JSON.stringify(String(value).slice(0, 30)) +
+          " could not be read — field skipped.");
+        return;
+      }
+      if (typeof factor === "number") parsed = parsed * factor;
+      var cleaned = cleanHealthValue(fieldId, parsed);
+      if (cleaned == null) {
+        var field = HEALTH_FIELD_BY_ID[fieldId];
+        var shown = fieldId === "sleep_min"
+          ? (Math.round(parsed / 6) / 10) + " h (range up to 24 h)"
+          : (Math.round(parsed * 100) / 100) +
+            " is outside the sane range " + field.min + "–" +
+            field.max + (field.unit ? " " + field.unit : "");
+        errors.push(rowLabel + ": " + field.label + " " + shown +
+          " — field skipped." +
+          (fieldId === "glucose_mg_dl" && parsed < 20
+            ? " Use glucose_mmol_l for mmol/L readings." : ""));
+        return;
+      }
+      record[fieldId] = cleaned;
+    });
+    if (bpRaw != null) {
+      var bp = String(bpRaw).match(/(\d{2,3})\s*\/\s*(\d{2,3})/);
+      if (bp) {
+        var sys = cleanHealthValue("bp_systolic", Number(bp[1]));
+        var dia = cleanHealthValue("bp_diastolic", Number(bp[2]));
+        if (sys != null && record.bp_systolic == null) {
+          record.bp_systolic = sys;
+        }
+        if (dia != null && record.bp_diastolic == null) {
+          record.bp_diastolic = dia;
+        }
+      } else {
+        errors.push(rowLabel + ": blood pressure " +
+          JSON.stringify(String(bpRaw).slice(0, 30)) +
+          " is not in 120/80 form — field skipped.");
+      }
+    }
+    if (record.bp_systolic != null && record.bp_diastolic != null &&
+        record.bp_systolic <= record.bp_diastolic) {
+      errors.push(rowLabel + ": BP systolic " + record.bp_systolic +
+        " is not above diastolic " + record.bp_diastolic +
+        " — both skipped.");
+      delete record.bp_systolic;
+      delete record.bp_diastolic;
+    }
+    if (record.avg_hr_bpm != null && record.max_hr_bpm != null &&
+        record.max_hr_bpm < record.avg_hr_bpm) {
+      errors.push(rowLabel + ": max HR " + record.max_hr_bpm +
+        " is below average HR " + record.avg_hr_bpm +
+        " — max HR skipped.");
+      delete record.max_hr_bpm;
+    }
+    var date = parseHealthDate(dateRaw);
+    if (!date) {
+      errors.push(rowLabel + ": missing or invalid date" +
+        (dateRaw != null
+          ? " " + JSON.stringify(String(dateRaw).slice(0, 30)) : "") +
+        " — row skipped. Use YYYY-MM-DD.");
+      return null;
+    }
+    if (todayIso && date > todayIso) {
+      errors.push(rowLabel + ": date " + date +
+        " is in the future — row skipped.");
+      return null;
+    }
+    var metricCount = HEALTH_FIELDS.filter(function (f) {
+      return record[f.id] != null;
+    }).length;
+    if (!metricCount) {
+      errors.push(rowLabel + " (" + date +
+        "): no recognised health values — row skipped.");
+      return null;
+    }
+    record.date = date;
+    record.source = cleanHealthSource(
+      sourceRaw != null ? sourceRaw : defaultSource);
+    return record;
+  }
+
+  function healthRecordKey(record) {
+    return record.date + "|" +
+      String(record.source || "import").toLowerCase();
+  }
+
+  /* Merge incoming records into existing days, field-wise by
+   * (date, source). Later values win per field; fields absent from
+   * the import keep their stored value. Returns the merged, sorted,
+   * capped list plus added/updated/unchanged counts (counted per
+   * unique incoming key) — this is also the import preview. */
+  function mergeHealthDays(existing, incoming) {
+    var byKey = {};
+    (existing || []).forEach(function (day) {
+      if (day && day.date) byKey[healthRecordKey(day)] =
+        Object.assign({}, day);
+    });
+    /* Collapse duplicates inside the incoming set first (later
+     * fields win), so counts are per unique (date, source). */
+    var incomingByKey = {}, duplicates = 0;
+    (incoming || []).forEach(function (record) {
+      if (!record || !record.date) return;
+      var key = healthRecordKey(record);
+      if (incomingByKey[key]) {
+        duplicates += 1;
+        HEALTH_FIELDS.forEach(function (f) {
+          if (record[f.id] != null) incomingByKey[key][f.id] = record[f.id];
+        });
+      } else {
+        incomingByKey[key] = Object.assign({}, record);
+      }
+    });
+    var added = 0, updated = 0, unchanged = 0;
+    Object.keys(incomingByKey).forEach(function (key) {
+      var record = incomingByKey[key];
+      var current = byKey[key];
+      if (!current) {
+        byKey[key] = Object.assign({}, record);
+        added += 1;
+        return;
+      }
+      var changed = false;
+      HEALTH_FIELDS.forEach(function (f) {
+        if (record[f.id] != null && current[f.id] !== record[f.id]) {
+          current[f.id] = record[f.id];
+          changed = true;
+        }
+      });
+      if (changed) updated += 1; else unchanged += 1;
+    });
+    var days = Object.keys(byKey).map(function (k) { return byKey[k]; })
+      .sort(function (a, b) {
+        return a.date < b.date ? -1 : a.date > b.date ? 1 :
+          (a.source < b.source ? -1 : 1);
+      });
+    var droppedOld = 0;
+    if (days.length > HEALTH_MAX_DAYS) {
+      droppedOld = days.length - HEALTH_MAX_DAYS;
+      days = days.slice(droppedOld);
+    }
+    return { days: days, added: added, updated: updated,
+      unchanged: unchanged, duplicates: duplicates,
+      droppedOld: droppedOld };
+  }
+
+  /* Sanitise stored health days (local/import/cloud): every record
+   * re-validated, duplicates merged, sorted, capped. */
+  function sanitiseHealthDays(raw) {
+    if (!Array.isArray(raw)) return [];
+    var errors = [], ignored = [];
+    var records = raw.slice(0, HEALTH_MAX_DAYS * 2).map(function (r, i) {
+      return normaliseHealthRecord(r, "Stored day " + (i + 1),
+        errors, ignored, null, null);
+    }).filter(Boolean);
+    return mergeHealthDays([], records).days;
+  }
+
+  function healthDaysOf(state) {
+    var days = state && state.profile && state.profile.health_days;
+    return Array.isArray(days) ? days : [];
+  }
+
+  /* Minimal CSV/TSV parser: quoted fields, embedded commas/newlines,
+   * comma/semicolon/tab delimiter sniffed from the header line. */
+  function parseHealthCsvRows(text) {
+    var firstLine = text.split(/\r?\n/)[0] || "";
+    var delimiter = ",";
+    ["\t", ";", ","].forEach(function (candidate) {
+      if (firstLine.split(candidate).length >
+          firstLine.split(delimiter).length) delimiter = candidate;
+    });
+    var rows = [], row = [], cell = "", inQuotes = false;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (inQuotes) {
+        if (ch === '"') {
+          if (text[i + 1] === '"') { cell += '"'; i += 1; }
+          else inQuotes = false;
+        } else cell += ch;
+      } else if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === delimiter) {
+        row.push(cell); cell = "";
+      } else if (ch === "\n" || ch === "\r") {
+        if (ch === "\r" && text[i + 1] === "\n") i += 1;
+        row.push(cell); cell = "";
+        rows.push(row); row = [];
+      } else cell += ch;
+    }
+    row.push(cell);
+    rows.push(row);
+    return rows.filter(function (r) {
+      return r.some(function (c) { return String(c).trim() !== ""; });
+    });
+  }
+
+  /* Parse pasted/file health data (JSON or CSV/TSV) into canonical
+   * records plus a preview report. Accepted JSON shapes: an array of
+   * day objects; {days|health_days|records|data: [...]} with an
+   * optional top-level source; a single day object; or an IronPulse
+   * export ({data:{profile:{health_days:[...]}}}). CSV needs a
+   * header row naming the columns (aliases apply). */
+  function parseHealthImport(text, options) {
+    options = options || {};
+    var errors = [], ignored = [];
+    var result = { format: null, records: [], errors: errors,
+      ignoredFields: ignored, totalRows: 0, skippedRows: 0 };
+    var trimmed = String(text == null ? "" : text)
+      .replace(/^\uFEFF/, "").trim();
+    if (!trimmed) {
+      errors.push("Nothing to import — paste JSON/CSV or choose a file.");
+      return result;
+    }
+    var rawRows = null, defaultSource = options.defaultSource || null;
+    if (trimmed[0] === "{" || trimmed[0] === "[") {
+      result.format = "JSON";
+      var parsed;
+      try { parsed = JSON.parse(trimmed); } catch (err) {
+        errors.push("That is not valid JSON (" + err.message +
+          "). Fix it, or paste CSV with a header row instead.");
+        return result;
+      }
+      if (Array.isArray(parsed)) {
+        rawRows = parsed;
+      } else if (parsed && typeof parsed === "object") {
+        if (parsed.source) defaultSource = parsed.source;
+        var list = parsed.days || parsed.health_days ||
+          parsed.records || parsed.data;
+        if (Array.isArray(list)) {
+          rawRows = list;
+        } else if (parsed.data && parsed.data.profile &&
+            Array.isArray(parsed.data.profile.health_days)) {
+          rawRows = parsed.data.profile.health_days;
+        } else if (parsed.profile &&
+            Array.isArray(parsed.profile.health_days)) {
+          rawRows = parsed.profile.health_days;
+        } else {
+          rawRows = [parsed];
+        }
+      }
+    } else {
+      result.format = "CSV";
+      var rows = parseHealthCsvRows(trimmed);
+      if (rows.length < 2) {
+        errors.push("CSV needs a header row plus at least one data " +
+          "row, e.g. date,steps,sleep_min,resting_hr_bpm.");
+        return result;
+      }
+      var headers = rows[0].map(function (h) { return String(h).trim(); });
+      if (!headers.some(function (h) {
+        return ["date", "day", "startdate"].indexOf(healthKeyNorm(h)) >= 0;
+      })) {
+        errors.push("CSV header has no date column — first row must " +
+          "name the columns, e.g. date,steps,sleep_min.");
+        return result;
+      }
+      rawRows = rows.slice(1).map(function (cells) {
+        var obj = {};
+        headers.forEach(function (header, idx) {
+          if (header) obj[header] = cells[idx];
+        });
+        return obj;
+      });
+    }
+    if (!rawRows || !rawRows.length) {
+      errors.push("No health rows found in that " + result.format + ".");
+      return result;
+    }
+    result.totalRows = rawRows.length;
+    if (rawRows.length > HEALTH_MAX_IMPORT_ROWS) {
+      errors.push("Only the first " + HEALTH_MAX_IMPORT_ROWS +
+        " rows were read (" + rawRows.length +
+        " supplied) — import the rest separately.");
+      rawRows = rawRows.slice(0, HEALTH_MAX_IMPORT_ROWS);
+    }
+    var records = [];
+    rawRows.forEach(function (raw, idx) {
+      var record = normaliseHealthRecord(raw, "Row " + (idx + 1),
+        errors, ignored, defaultSource, options.todayIso || null);
+      if (record) records.push(record);
+      else result.skippedRows += 1;
+    });
+    /* Collapse duplicates inside the import itself (later fields
+     * win) so preview counts match what apply will do. */
+    var merged = mergeHealthDays([], records);
+    result.records = merged.days;
+    result.duplicateRows = merged.duplicates;
+    if (result.records.length) {
+      result.dateFrom = result.records[0].date;
+      result.dateTo = result.records[result.records.length - 1].date;
+    }
+    return result;
+  }
+
+  /* Preview/apply shared core. With syncWeight, imported weights
+   * also become weigh-ins (body_metrics) for dates that have none —
+   * an existing weigh-in is never overwritten, and the deterministic
+   * id makes re-imports dedupe. Returns fresh profile/body_metrics
+   * copies plus counts; the caller decides whether to save (preview)
+   * or save + offer Undo (apply). */
+  function applyHealthImport(state, records, options) {
+    options = options || {};
+    var profile = Object.assign({}, (state && state.profile) || {});
+    var merged = mergeHealthDays(healthDaysOf(state), records || []);
+    if (merged.days.length) profile.health_days = merged.days;
+    else delete profile.health_days;
+    var bodyMetrics = ((state && state.body_metrics) || [])
+      .map(function (m) { return Object.assign({}, m); });
+    var weightAdded = 0, weightSkipped = 0;
+    if (options.syncWeight) {
+      var weighDates = {};
+      bodyMetrics.forEach(function (m) { weighDates[m.date] = true; });
+      /* One candidate weigh-in per date (last imported value wins),
+       * so two sources for the same day cannot double-count. */
+      var weightByDate = {};
+      (records || []).forEach(function (r) {
+        if (r && r.date && r.weight_kg != null) {
+          weightByDate[r.date] = r.weight_kg;
+        }
+      });
+      Object.keys(weightByDate).sort().forEach(function (date) {
+        if (weighDates[date]) { weightSkipped += 1; return; }
+        weighDates[date] = true;
+        bodyMetrics.push({
+          id: "m-health-" + date,
+          date: date,
+          weight_kg: round2(weightByDate[date]),
+          bmi: computeBmi(weightByDate[date], profile.height_cm)
+        });
+        weightAdded += 1;
+      });
+      bodyMetrics.sort(function (a, b) {
+        return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
+      });
+    }
+    return { profile: profile, body_metrics: bodyMetrics,
+      added: merged.added, updated: merged.updated,
+      unchanged: merged.unchanged, duplicates: merged.duplicates,
+      droppedOld: merged.droppedOld,
+      weightAdded: weightAdded, weightSkipped: weightSkipped,
+      totalDays: merged.days.length };
+  }
+
+  function healthAverage(days, fieldId, fromIso, toIso) {
+    var values = days.filter(function (d) {
+      return d.date >= fromIso && d.date <= toIso && d[fieldId] != null;
+    }).map(function (d) { return d[fieldId]; });
+    if (!values.length) return null;
+    var sum = values.reduce(function (a, b) { return a + b; }, 0);
+    return { avg: sum / values.length, count: values.length };
+  }
+
+  function formatHealthValue(fieldId, value) {
+    var field = HEALTH_FIELD_BY_ID[fieldId];
+    if (!field || value == null) return "—";
+    if (field.displayHours) {
+      return (Math.round(value / 6) / 10) + " h";
+    }
+    var text = Number(value).toFixed(field.decimals);
+    if (text.indexOf(".") >= 0) text = text.replace(/\.?0+$/, "");
+    if (fieldId === "steps") {
+      text = String(Math.round(value))
+        .replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    }
+    return text + (field.unit ? " " + field.unit : "");
+  }
+
+  /* Latest value per metric + 7/28-day averages and the 7-day vs
+   * prior-7-day change, for the Stats Health card. Windows end at
+   * todayIso inclusive; future-dated records never count. */
+  function healthSummary(state, todayIso) {
+    var days = healthDaysOf(state).filter(function (d) {
+      return d.date <= todayIso;
+    });
+    var metrics = HEALTH_FIELDS.map(function (field) {
+      var withValue = days.filter(function (d) {
+        return d[field.id] != null;
+      });
+      if (!withValue.length) return null;
+      var latest = withValue[withValue.length - 1];
+      var avg7 = healthAverage(days, field.id,
+        addDays(todayIso, -6), todayIso);
+      var avg28 = healthAverage(days, field.id,
+        addDays(todayIso, -27), todayIso);
+      var prior7 = healthAverage(days, field.id,
+        addDays(todayIso, -13), addDays(todayIso, -7));
+      var changePct = (avg7 && prior7 && prior7.avg !== 0)
+        ? Math.round((avg7.avg - prior7.avg) / Math.abs(prior7.avg) *
+            1000) / 10
+        : null;
+      return { id: field.id, label: field.label, unit: field.unit,
+        latest: latest[field.id], latestDate: latest.date,
+        latestText: formatHealthValue(field.id, latest[field.id]),
+        avg7: avg7 ? avg7.avg : null, avg7Count: avg7 ? avg7.count : 0,
+        avg7Text: avg7 ? formatHealthValue(field.id, avg7.avg) : "—",
+        avg28: avg28 ? avg28.avg : null,
+        avg28Count: avg28 ? avg28.count : 0,
+        avg28Text: avg28 ? formatHealthValue(field.id, avg28.avg) : "—",
+        changePct: changePct };
+    }).filter(Boolean);
+    return { dayCount: days.length,
+      latestDate: days.length ? days[days.length - 1].date : null,
+      metrics: metrics };
+  }
+
+  function healthMedian(values) {
+    if (!values.length) return null;
+    var sorted = values.slice().sort(function (a, b) { return a - b; });
+    var mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2
+      ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  }
+
+  /* Cautious, bounded readiness nudge from imported health data.
+   * Sleep (last night: today/yesterday) -8..+4; resting HR and HRV
+   * vs their own 28-day baseline median (needs >= 3 baseline days,
+   * latest within 3 days) -6..+3 each; total clamped to -12..+6 so
+   * health data can temper readiness but never dominate felt effort
+   * and soreness, and never overrides the session adaptation. */
+  function healthReadinessAdjustment(state, todayIso) {
+    var days = healthDaysOf(state).filter(function (d) {
+      return d.date <= todayIso;
+    });
+    var parts = [], total = 0;
+    function latestWith(fieldId, maxAgeDays) {
+      for (var i = days.length - 1; i >= 0; i--) {
+        if (days[i][fieldId] != null &&
+            diffDays(days[i].date, todayIso) <= maxAgeDays) {
+          return days[i];
+        }
+      }
+      return null;
+    }
+    var sleepDay = latestWith("sleep_min", 1);
+    if (sleepDay) {
+      var hours = sleepDay.sleep_min / 60;
+      var sleepDelta = hours >= 8 ? 3 : hours >= 7 ? 2 :
+        hours >= 6.5 ? 0 : hours >= 6 ? -3 : hours >= 5 ? -5 : -8;
+      if (sleepDay.sleep_quality != null) {
+        if (sleepDay.sleep_quality < 50) sleepDelta -= 2;
+        else if (sleepDay.sleep_quality >= 85) sleepDelta += 1;
+      }
+      sleepDelta = clamp(sleepDelta, -8, 4);
+      total += sleepDelta;
+      parts.push("sleep " + (Math.round(hours * 10) / 10) + "h" +
+        (sleepDay.sleep_quality != null
+          ? " (quality " + sleepDay.sleep_quality + "%)" : "") +
+        " (" + signed(sleepDelta) + ")");
+    }
+    [["resting_hr_bpm", "resting HR", true],
+     ["hrv_ms", "HRV", false]].forEach(function (spec) {
+      var fieldId = spec[0], label = spec[1], higherIsWorse = spec[2];
+      var latest = latestWith(fieldId, 3);
+      if (!latest) return;
+      var baseline = days.filter(function (d) {
+        return d[fieldId] != null && d.date < latest.date &&
+          diffDays(d.date, latest.date) <= 28;
+      }).map(function (d) { return d[fieldId]; });
+      if (baseline.length < 3) return;
+      var median = healthMedian(baseline);
+      if (!median) return;
+      var pct = (latest[fieldId] - median) / median * 100;
+      var delta;
+      if (higherIsWorse) {
+        delta = pct <= -3 ? 2 : pct <= 3 ? 0 : pct <= 7 ? -3 : -6;
+      } else {
+        delta = pct >= 10 ? 3 : pct >= -10 ? 0 : pct >= -20 ? -3 : -6;
+      }
+      total += delta;
+      parts.push(label + " " + latest[fieldId] + " vs 28-day " +
+        "baseline " + Math.round(median * 10) / 10 + " (" +
+        signed(Math.round(pct * 10) / 10, "%") + ", " +
+        signed(delta) + ")");
+    });
+    var bounded = clamp(total, -12, 6);
+    return { delta: bounded, rawDelta: total, parts: parts,
+      used: parts.length > 0 };
+  }
+
   /* Christmas season: Dec 20-Jan 1 local time. The screens layer
    * toggles html.christmas from this (logo, snow, pine dark scheme);
    * the light white/blue/red scheme is permanent year-round. */
@@ -443,6 +1202,14 @@
     if (name) out.name = name; else delete out.name;
     if (!isValidAvatarId(out.avatar)) delete out.avatar;
     if (!isValidAvatarPhoto(out.avatar_photo)) delete out.avatar_photo;
+    /* Imported health days live nested in profile (no new top-level
+     * state key, so Firestore rules need no republish); re-validate
+     * every record whatever the source: local, import or cloud. */
+    if (out.health_days != null) {
+      var healthDays = sanitiseHealthDays(out.health_days);
+      if (healthDays.length) out.health_days = healthDays;
+      else delete out.health_days;
+    }
     return out;
   }
 
@@ -1998,6 +2765,7 @@
       profile.goal || profile.race_date || profileHasIdentity(profile) ||
       (state.workouts && state.workouts.length) ||
       (state.body_metrics && state.body_metrics.length) ||
+      healthDaysOf(state).length ||
       (state.custom_exercises && state.custom_exercises.length));
   }
 
@@ -3607,11 +4375,23 @@
 
   function readinessRing(state, todayIso) {
     var last = latestWorkout(state);
+    var health = healthReadinessAdjustment(state, todayIso);
     if (!last) {
-      return { id: "readiness", label: "Readiness", score: 75,
-        verdict: "Fresh start",
+      var freshScore = clamp(75 + health.delta, 5, 98);
+      return { id: "readiness", label: "Readiness", score: freshScore,
+        verdict: health.used
+          ? (freshScore >= 85 ? "Primed" : freshScore >= 70 ? "Ready" :
+             freshScore >= 55 ? "Steady" : freshScore >= 40 ? "Ease in" :
+             "Recover")
+          : "Fresh start",
         detail: "No sessions logged yet, so readiness starts at a " +
-          "neutral 75. Log how sessions feel (easy / just right / " +
+          "neutral 75" +
+          (health.used
+            ? ", adjusted by imported health data (bounded " +
+              "-12 to +6): " + health.parts.join(" · ") +
+              " (" + signed(health.delta) + " total)"
+            : "") +
+          ". Log how sessions feel (easy / just right / " +
           "hard) plus soreness and this score learns from you." };
     }
     var score = 82;
@@ -3648,13 +4428,23 @@
       score -= 3;
       parts.push("strength benchmark dipped (-3)");
     }
+    if (health.used) {
+      score += health.delta;
+      parts.push("imported health, bounded -12 to +6: " +
+        health.parts.join(" · ") + " (" + signed(health.delta) +
+        " total)");
+    }
     score = clamp(Math.round(score), 5, 98);
     return { id: "readiness", label: "Readiness", score: score,
       verdict: score >= 85 ? "Primed" : score >= 70 ? "Ready" :
         score >= 55 ? "Steady" : score >= 40 ? "Ease in" : "Recover",
       detail: parts.join(" · ") + ". Capped 5–98. Hard sessions and " +
         "high soreness pull it down; rest days and improving " +
-        "benchmarks lift it." };
+        "benchmarks lift it." +
+        (health.used
+          ? " Health data only tempers this score — it never " +
+            "overrides soreness or changes the session by itself."
+          : "") };
   }
 
   function effortRing(state, todayIso) {
@@ -4284,6 +5074,21 @@
     cleanBodyWeight: cleanBodyWeight,
     formatBodyWeight: formatBodyWeight,
     sanitiseBodyMetric: sanitiseBodyMetric,
+    HEALTH_FIELDS: HEALTH_FIELDS,
+    HEALTH_MAX_DAYS: HEALTH_MAX_DAYS,
+    HEALTH_MAX_IMPORT_ROWS: HEALTH_MAX_IMPORT_ROWS,
+    parseHealthDate: parseHealthDate,
+    cleanHealthSource: cleanHealthSource,
+    cleanHealthValue: cleanHealthValue,
+    normaliseHealthRecord: normaliseHealthRecord,
+    mergeHealthDays: mergeHealthDays,
+    sanitiseHealthDays: sanitiseHealthDays,
+    healthDaysOf: healthDaysOf,
+    parseHealthImport: parseHealthImport,
+    applyHealthImport: applyHealthImport,
+    formatHealthValue: formatHealthValue,
+    healthSummary: healthSummary,
+    healthReadinessAdjustment: healthReadinessAdjustment,
     pad2: pad2,
     toISODate: toISODate,
     parseISODate: parseISODate,

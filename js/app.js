@@ -131,6 +131,12 @@
   var distanceSeries = Logic.distanceSeries;
   var trainingMix = Logic.trainingMix;
   var readinessRing = Logic.readinessRing;
+  var HEALTH_MAX_DAYS = Logic.HEALTH_MAX_DAYS;
+  var healthDaysOf = Logic.healthDaysOf;
+  var parseHealthImport = Logic.parseHealthImport;
+  var applyHealthImport = Logic.applyHealthImport;
+  var healthSummary = Logic.healthSummary;
+  var healthReadinessAdjustment = Logic.healthReadinessAdjustment;
   var effortRing = Logic.effortRing;
   var progressRing = Logic.progressRing;
   var todayRings = Logic.todayRings;
@@ -3414,6 +3420,216 @@
       "</div>" + strengthHtml;
   }
 
+  /* ---------- health card (Stats) + import ----------
+   * Imported daily health summaries (Apple Health via iOS Shortcut,
+   * or any JSON/CSV) live in profile.health_days — nested in the
+   * existing profile key, so sync needs no Firestore rules change.
+   * Flow is always preview -> apply -> undo toast: parsing and
+   * merging are pure logic (js/logic.js), nothing is saved from the
+   * preview step. */
+  var pendingHealthImport = null;
+
+  function renderHealth() {
+    var body = $("health-body");
+    if (!body) return;
+    var summary = healthSummary(state, todayIso);
+    var summaryEl = $("health-summary");
+    if (summaryEl) {
+      summaryEl.textContent = summary.dayCount
+        ? summary.dayCount + (summary.dayCount === 1 ? " day" : " days") +
+          " · latest " + formatDate(summary.latestDate)
+        : "No health data yet";
+    }
+    var profileSummaryEl = $("profile-health-summary");
+    if (profileSummaryEl) {
+      profileSummaryEl.textContent = summary.dayCount
+        ? summary.dayCount + " health " +
+          (summary.dayCount === 1 ? "day" : "days") +
+          " imported, latest " + formatDate(summary.latestDate) +
+          ". Import more, or check trends, in Stats → Health."
+        : "Import steps, sleep, heart rate and more from Apple " +
+          "Health with an iOS Shortcut — you preview everything " +
+          "before it is saved.";
+    }
+    if (!summary.dayCount) {
+      body.innerHTML = '<div class="empty">No health data yet — ' +
+        "import below, or build the iPhone Shortcut in the recipe. " +
+        "Sleep, resting HR and HRV will then temper Readiness " +
+        "(bounded, never overriding soreness).</div>";
+      return;
+    }
+    var tiles = summary.metrics.slice(0, 8).map(function (m) {
+      return '<div class="dist-metric"><strong>' +
+        escapeHtml(m.latestText) + "</strong><span>" +
+        escapeHtml(m.label) +
+        (m.latestDate !== todayIso
+          ? "<br>" + escapeHtml(formatDate(m.latestDate)) : "") +
+        "</span></div>";
+    }).join("");
+    var rows = summary.metrics.map(function (m) {
+      var change = m.changePct == null ? "—"
+        : (m.changePct > 0 ? "+" : "") + m.changePct + "%";
+      return "<tr><th scope=\"row\">" + escapeHtml(m.label) +
+        "</th><td>" + escapeHtml(m.latestText) + "</td><td>" +
+        escapeHtml(m.avg7Text) + "</td><td>" +
+        escapeHtml(m.avg28Text) + "</td><td>" + change + "</td></tr>";
+    }).join("");
+    var adjustment = healthReadinessAdjustment(state, todayIso);
+    var readinessNote = adjustment.used
+      ? '<p class="muted">Readiness health adjustment today: <strong>' +
+        (adjustment.delta > 0 ? "+" : "") + adjustment.delta +
+        "</strong> (bounded −12…+6) — " +
+        escapeHtml(adjustment.parts.join(" · ")) +
+        ". Tap the Readiness ring on Today for the full formula.</p>"
+      : '<p class="muted">Readiness uses sleep (last night) and ' +
+        "resting HR / HRV versus your 28-day baseline once enough " +
+        "days are imported — bounded to −12…+6 points.</p>";
+    body.innerHTML =
+      '<div class="dist-metrics health-metrics">' + tiles + "</div>" +
+      '<div class="health-table-wrap"><table class="health-table">' +
+      "<caption class=\"visually-hidden\">Health trends: latest " +
+      "value, 7-day and 28-day averages, and 7-day change versus " +
+      "the prior 7 days</caption><thead><tr><th scope=\"col\">Metric" +
+      "</th><th scope=\"col\">Latest</th><th scope=\"col\">7-day avg" +
+      "</th><th scope=\"col\">28-day avg</th>" +
+      "<th scope=\"col\">7d change</th></tr></thead><tbody>" + rows +
+      "</tbody></table></div>" + readinessNote;
+  }
+
+  function setHealthPreviewHtml(html) {
+    var el = $("health-preview");
+    if (el) el.innerHTML = html;
+  }
+
+  function clearHealthImport(message) {
+    pendingHealthImport = null;
+    var applyBtn = $("health-apply-btn");
+    if (applyBtn) applyBtn.disabled = true;
+    var clearBtn = $("health-clear-btn");
+    if (clearBtn) clearBtn.classList.add("hidden");
+    setHealthPreviewHtml(message
+      ? '<p class="muted">' + escapeHtml(message) + "</p>" : "");
+  }
+
+  function previewHealthImport(text, sourceLabel) {
+    var parsed = parseHealthImport(text, { todayIso: todayIso });
+    var syncWeight = !!($("health-sync-weight") &&
+      $("health-sync-weight").checked);
+    var preview = parsed.records.length
+      ? applyHealthImport(state, parsed.records,
+          { syncWeight: syncWeight })
+      : null;
+    pendingHealthImport = parsed.records.length
+      ? { text: text, parsed: parsed, syncWeight: syncWeight }
+      : null;
+    var applyBtn = $("health-apply-btn");
+    var clearBtn = $("health-clear-btn");
+    if (clearBtn) clearBtn.classList.remove("hidden");
+    var nothingNew = preview && !preview.added && !preview.updated &&
+      !preview.weightAdded;
+    if (applyBtn) applyBtn.disabled = !preview || nothingNew;
+
+    var html = "";
+    if (preview) {
+      html += '<p class="health-preview-head"><strong>Preview' +
+        (sourceLabel ? " — " + escapeHtml(sourceLabel) : "") +
+        ":</strong> " + parsed.records.length + " valid " +
+        (parsed.records.length === 1 ? "day" : "days") +
+        (parsed.dateFrom
+          ? " (" + escapeHtml(formatDate(parsed.dateFrom)) +
+            (parsed.dateTo !== parsed.dateFrom
+              ? " – " + escapeHtml(formatDate(parsed.dateTo)) : "") + ")"
+          : "") + " from " + parsed.totalRows + " " +
+        (parsed.totalRows === 1 ? "row" : "rows") + " of " +
+        escapeHtml(parsed.format || "data") + ".</p>";
+      html += '<ul class="health-preview-counts">' +
+        "<li>" + preview.added + " new " +
+        (preview.added === 1 ? "day" : "days") + "</li>" +
+        "<li>" + preview.updated + " existing " +
+        (preview.updated === 1 ? "day" : "days") +
+        " updated (merged by date + source)</li>" +
+        "<li>" + preview.unchanged + " already up to date</li>" +
+        (parsed.duplicateRows
+          ? "<li>" + parsed.duplicateRows + " duplicate " +
+            (parsed.duplicateRows === 1 ? "row" : "rows") +
+            " inside the import, merged</li>" : "") +
+        (parsed.skippedRows
+          ? "<li>" + parsed.skippedRows + " " +
+            (parsed.skippedRows === 1 ? "row" : "rows") +
+            " skipped (see below)</li>" : "") +
+        (syncWeight
+          ? "<li>" + preview.weightAdded + " weigh-in" +
+            (preview.weightAdded === 1 ? "" : "s") +
+            " would be added from imported weight" +
+            (preview.weightSkipped
+              ? "; " + preview.weightSkipped +
+                " date(s) already have a weigh-in and stay untouched"
+              : "") + "</li>"
+          : "") +
+        (preview.droppedOld
+          ? "<li>Oldest " + preview.droppedOld +
+            " day(s) beyond the " + HEALTH_MAX_DAYS +
+            "-day cap would be dropped</li>" : "") +
+        "</ul>";
+      html += nothingNew
+        ? '<p class="muted">Everything is already up to date — ' +
+          "nothing to apply.</p>"
+        : '<p class="muted">Nothing is saved yet. Tap Apply ' +
+          "import to save; you can undo right after.</p>";
+    }
+    if (parsed.ignoredFields.length) {
+      html += '<p class="muted">Ignored unrecognised fields: ' +
+        escapeHtml(parsed.ignoredFields.join(", ")) + ".</p>";
+    }
+    if (parsed.errors.length) {
+      var shown = parsed.errors.slice(0, 12);
+      html += '<div class="health-errors" role="alert">' +
+        "<strong>" + parsed.errors.length +
+        (parsed.errors.length === 1 ? " problem" : " problems") +
+        ":</strong><ul>" + shown.map(function (err) {
+          return "<li>" + escapeHtml(err) + "</li>";
+        }).join("") + "</ul>" +
+        (parsed.errors.length > shown.length
+          ? '<p class="muted">…and ' +
+            (parsed.errors.length - shown.length) + " more.</p>" : "") +
+        "</div>";
+    }
+    setHealthPreviewHtml(html);
+    return parsed;
+  }
+
+  function applyPendingHealthImport() {
+    if (!pendingHealthImport) return;
+    var previousProfile = state.profile
+      ? JSON.parse(JSON.stringify(state.profile)) : null;
+    var previousMetrics = JSON.parse(
+      JSON.stringify(state.body_metrics || []));
+    var result = applyHealthImport(state,
+      pendingHealthImport.parsed.records,
+      { syncWeight: pendingHealthImport.syncWeight });
+    state.profile = result.profile;
+    state.body_metrics = result.body_metrics;
+    saveState();
+    var textEl = $("health-import-text");
+    if (textEl) textEl.value = "";
+    var fileEl = $("health-import-file");
+    if (fileEl) fileEl.value = "";
+    clearHealthImport("");
+    renderAll();
+    toast("Health import applied: " + result.added + " new, " +
+      result.updated + " updated" +
+      (result.weightAdded
+        ? ", " + result.weightAdded + " weigh-in" +
+          (result.weightAdded === 1 ? "" : "s") + " added" : "") +
+      ".", 8000, "Undo import", function () {
+        state.profile = previousProfile;
+        state.body_metrics = previousMetrics;
+        saveState();
+        renderAll();
+        toast("Health import undone — previous data restored.");
+      });
+  }
+
   function renderStats() {
     var level = levelForXp(totalXp(state));
     var tiles = [
@@ -3463,6 +3679,7 @@
       });
     });
 
+    renderHealth();
     renderDistanceChart();
     renderBenchmarks();
     renderPersonalRecords();
@@ -3785,6 +4002,19 @@
     wireReminderSettings();
     $("profile-skip-btn").addEventListener("click", skipProfileOnboarding);
     $("profile-edit-btn").addEventListener("click", openProfileSheet);
+    var profileHealthOpen = $("profile-health-open");
+    if (profileHealthOpen) {
+      profileHealthOpen.addEventListener("click", function () {
+        closeProfileSheet();
+        switchView("stats");
+        var card = $("health-card");
+        if (card && card.scrollIntoView) {
+          card.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+        var heading = $("health-heading");
+        if (heading) heading.focus({ preventScroll: true });
+      });
+    }
     $("profile-sheet-close").addEventListener("click", closeProfileSheet);
     document.querySelectorAll("[data-legal]").forEach(function (btn) {
       btn.addEventListener("click", function () {
@@ -4227,6 +4457,44 @@
       });
     });
 
+    $("health-preview-btn").addEventListener("click", function () {
+      previewHealthImport($("health-import-text").value, "pasted data");
+    });
+    $("health-apply-btn").addEventListener("click",
+      applyPendingHealthImport);
+    $("health-clear-btn").addEventListener("click", function () {
+      $("health-import-text").value = "";
+      $("health-import-file").value = "";
+      clearHealthImport("");
+    });
+    $("health-import-text").addEventListener("input", function () {
+      if (pendingHealthImport) {
+        clearHealthImport("Text changed — preview again before applying.");
+      }
+    });
+    $("health-sync-weight").addEventListener("change", function () {
+      if (pendingHealthImport) {
+        previewHealthImport(pendingHealthImport.text, "preview");
+      }
+    });
+    $("health-import-file").addEventListener("change", function (event) {
+      var file = event.target.files[0];
+      if (!file) return;
+      if (file.size > 2 * 1024 * 1024) {
+        toast("That file is over 2 MB — export a shorter date range " +
+          "and try again.", 6000);
+        event.target.value = "";
+        return;
+      }
+      file.text().then(function (text) {
+        $("health-import-text").value = text;
+        previewHealthImport(text, file.name);
+      }).catch(function () {
+        toast("That file could not be read. Choose a JSON or CSV " +
+          "health export, then try again.", 6000);
+      });
+    });
+
     $("export-btn").addEventListener("click", exportJsonData);
 
     $("import-file").addEventListener("change", function (event) {
@@ -4240,6 +4508,7 @@
         }
         var incoming = normaliseState(parsed.data || parsed);
         if (!incoming.workouts.length && !incoming.body_metrics.length &&
+            !healthDaysOf(incoming).length &&
             profileIsEmpty(incoming.profile)) {
           toast("That export looks empty, so nothing was imported. " +
             "Your current data is unchanged.", 6000);
@@ -4248,7 +4517,8 @@
         if (!global.confirm(
           "Replace current IronPulse data with this import? (" +
           incoming.workouts.length + " workouts, " +
-          incoming.body_metrics.length + " weigh-ins) " +
+          incoming.body_metrics.length + " weigh-ins, " +
+          healthDaysOf(incoming).length + " health days) " +
           "You can undo right after importing."
         )) return;
         var previous = state;

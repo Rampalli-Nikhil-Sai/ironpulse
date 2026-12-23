@@ -46,6 +46,19 @@ Results feed the next block's recommendations, derived from the latest compariso
 
 Day-to-day felt/soreness adaptation and deload scaling still override these targets. Stats also derives **personal records** from the logs (longest run, fastest average pace on run sets ≥ 1 km, best 12-minute test, most distance in a Monday-start week, calf/wall/bodyweight bests, longest workout, biggest XP day, heaviest weight per exercise), each with the date achieved; ties keep the earliest date. Nothing extra is stored.
 
+## Readiness and imported health data
+
+Readiness (base 82; 75 for a new athlete) is adjusted by last felt
+effort, soreness, gap since the last session and benchmark trend.
+Imported health days (Stats → Health, see
+[health-import.md](health-import.md)) add one further, deliberately
+small term: last night's sleep (−8…+4), resting HR and HRV versus
+the athlete's own 28-day baseline median (≥3 baseline days, latest
+within 3 days; −6…+3 each), total clamped to **−12…+6**. The ring
+explanation itemises it. Health data tempers the score only — it
+never overrides soreness, never changes the prescribed session by
+itself, and unusual readings are not interpreted medically.
+
 ## Session ingredients
 
 - **Running:** easy conversational runs, run–walk intervals, long slow runs, tempo (later phases), strides, hill repeats and short hill sprints.
