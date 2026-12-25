@@ -38,7 +38,7 @@ and derived Personal records. Still future:
   tab (`rel="noopener noreferrer"`) — never a guessed video, never a
   second main action on Today, and the guide itself stays offline.
 - Morning session summaries and gentle reminders: **built**
-  (2026-12-23, roadmap step 2) — dismissible morning summary card
+  (2026-12-23, roadmap step 2) — morning summary, merged 2026-12-25 with Insight into one clearable Today briefing and athlete strip removed
   on Today (session, readiness, streak, yesterday, next unlock)
   plus an optional once-a-day reminder set in the profile sheet
   (time picker, snooze, turn off; permission only on explicit

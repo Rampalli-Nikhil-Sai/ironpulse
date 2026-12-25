@@ -140,7 +140,6 @@
   var effortRing = Logic.effortRing;
   var progressRing = Logic.progressRing;
   var todayRings = Logic.todayRings;
-  var athleteStrip = Logic.athleteStrip;
   var exerciseFormSearchUrl = Logic.exerciseFormSearchUrl;
   var readinessContributors = Logic.readinessContributors;
   var weeklyGoalTiles = Logic.weeklyGoalTiles;
@@ -157,6 +156,8 @@
   var snoozeReminder = Logic.snoozeReminder;
   var shouldShowMorningSummary = Logic.shouldShowMorningSummary;
   var morningSummary = Logic.morningSummary;
+  var todayBriefing = Logic.todayBriefing;
+  var shouldShowTodayBriefing = Logic.shouldShowTodayBriefing;
   var REMINDER_MAX_SNOOZES_PER_DAY =
     Logic.REMINDER_MAX_SNOOZES_PER_DAY;
   var MAX_SETS = Logic.MAX_SETS;
@@ -1618,7 +1619,7 @@
     startTour();
   }
 
-  /* Today dashboard: three rings, athlete strip, one insight.
+  /* Today dashboard: one briefing, then three rings.
    * Ring = SVG circle, stroke-dasharray from score; tapping a ring
    * toggles its explanation panel below. */
   var openRingId = null;
@@ -1644,79 +1645,46 @@
       "</span></button>";
   }
 
-  function insightCardHtml(insight) {
-    var identity = insightIdentity(todayIso, insight);
-    if (!shouldShowInsight(dismissedInsightIdentity(), identity)) {
+  /* One clearable Today briefing (merged morning summary +
+   * insight): sentence + yesterday + Why. No readiness/streak
+   * chips and no workout detail — rings/header and the session
+   * card own those. Morning-only; clearing writes both legacy
+   * dismissal keys so it stays gone today. */
+  function todayBriefingCardHtml(session, rings, reveal) {
+    var briefing = todayBriefing(state, todayIso, session, rings,
+      reveal, new Date());
+    if (!shouldShowTodayBriefing(dismissedMorningSummaryDate(),
+        dismissedInsightIdentity(), briefing, new Date())) {
       return "";
     }
-    return '<article class="insight-card" id="today-insight">' +
-      '<div class="insight-head"><p class="insight-kicker">' +
-      "✦ Insight</p>" +
-      '<button type="button" class="insight-clear" ' +
-      'id="insight-clear-btn" data-insight-identity="' +
-      escapeHtml(identity) + '" aria-label="Clear insight" ' +
-      'title="Clear insight">×</button></div>' +
-      '<p class="insight-sentence">' +
-      escapeHtml(insight.sentence) + "</p>" +
-      disclosureHtml("today-insight-why", "Why?",
-        "<p>" + escapeHtml(insight.why) + "</p>",
-        disclosureOpen("today-insight-why")) +
+    return '<article class="today-briefing" id="today-briefing">' +
+      '<div class="briefing-head"><p class="briefing-kicker">' +
+      "☀ Today briefing</p>" +
+      '<button type="button" class="briefing-clear" ' +
+      'id="briefing-clear-btn" data-briefing-date="' +
+      escapeHtml(briefing.date) + '" data-briefing-identity="' +
+      escapeHtml(briefing.identity) +
+      '" aria-label="Clear today briefing" ' +
+      'title="Clear for today">×</button></div>' +
+      '<p class="briefing-sentence">' +
+      escapeHtml(briefing.sentence) + "</p>" +
+      '<p class="briefing-yesterday"><strong>Yesterday:</strong> ' +
+      escapeHtml(briefing.yesterday) + "</p>" +
+      disclosureHtml("today-briefing-why", "Why?",
+        "<p>" + escapeHtml(briefing.why) + "</p>",
+        disclosureOpen("today-briefing-why")) +
       "</article>";
   }
 
-  function wireInsightClear() {
-    var btn = $("insight-clear-btn");
-    if (!btn) return;
-    btn.addEventListener("click", function () {
-      dismissInsight(btn.getAttribute("data-insight-identity") || "");
-      var card = $("today-insight");
-      if (card) card.remove();
-      var next = $("log-today-btn") || $("log-another-btn");
-      if (next) next.focus({ preventScroll: true });
-    });
-  }
-
-
-  /* Morning summary card: session, readiness, streak, yesterday
-   * and the next unlock in one compact, dismissible card. Dismissal
-   * is device-local and per day — tomorrow's summary returns. */
-  function morningSummaryCardHtml() {
-    if (!shouldShowMorningSummary(
-        dismissedMorningSummaryDate(), todayIso)) {
-      return "";
-    }
-    var summary = morningSummary(state, todayIso, new Date());
-    return '<article class="morning-summary" id="morning-summary">' +
-      '<div class="morning-head"><p class="morning-kicker">' +
-      "☀ Morning summary</p>" +
-      '<button type="button" class="morning-clear" ' +
-      'id="morning-clear-btn" data-summary-date="' +
-      escapeHtml(summary.date) +
-      '" aria-label="Dismiss morning summary" ' +
-      'title="Dismiss for today">×</button></div>' +
-      '<p class="morning-headline">' +
-      escapeHtml(summary.sessionLabel) + " — " +
-      escapeHtml(summary.sessionTitle) + "</p>" +
-      '<div class="morning-chips">' +
-      '<span class="morning-chip">Readiness ' +
-      summary.readinessScore + " · " +
-      escapeHtml(summary.readinessVerdict) + "</span>" +
-      '<span class="morning-chip">🔥 ' +
-      escapeHtml(summary.streakLabel) + "</span></div>" +
-      '<p class="morning-line"><strong>Yesterday:</strong> ' +
-      escapeHtml(summary.yesterday) + "</p>" +
-      '<p class="morning-line"><strong>Next unlock:</strong> ' +
-      escapeHtml(summary.nextUnlock) + "</p>" +
-      "</article>";
-  }
-
-  function wireMorningSummaryClear() {
-    var btn = $("morning-clear-btn");
+  function wireTodayBriefingClear() {
+    var btn = $("briefing-clear-btn");
     if (!btn) return;
     btn.addEventListener("click", function () {
       dismissMorningSummary(
-        btn.getAttribute("data-summary-date") || todayIso);
-      var card = $("morning-summary");
+        btn.getAttribute("data-briefing-date") || todayIso);
+      dismissInsight(
+        btn.getAttribute("data-briefing-identity") || "");
+      var card = $("today-briefing");
       if (card) card.remove();
       var next = $("log-today-btn") || $("log-another-btn");
       if (next) next.focus({ preventScroll: true });
@@ -1725,44 +1693,19 @@
 
   function todayDashboardHtml(session, reveal) {
     var rings = todayRings(state, todayIso);
-    var insight = todayInsight(state, todayIso, session, rings);
-    if (reveal && reveal.locked) {
-      /* Rings stay; the insight celebrates the finished session
-       * instead of pointing at the next one before 11:59 pm. */
-      insight = {
-        sentence: "Session " + reveal.completedIndex +
-          " logged — recovery is the training now. Your next " +
-          "session unlocks at 11:59 pm tonight.",
-        why: "One suggested session a day keeps tendons and " +
-          "recovery ahead of ambition. Extra workouts are still " +
-          "welcome from Log; they just do not advance the plan."
-      };
-    }
     var open = rings.filter(function (r) {
       return r.id === openRingId;
     })[0];
-    var html = '<section class="today-dashboard" ' +
+    return '<section class="today-dashboard" ' +
       'aria-label="Today at a glance">' +
-      morningSummaryCardHtml() +
+      todayBriefingCardHtml(session, rings, reveal) +
       '<div class="rings" role="group" aria-label="Headline scores">' +
       rings.map(ringHtml).join("") + "</div>" +
       '<div class="ring-detail" id="ring-detail"' +
       (open ? "" : " hidden") + ">" +
       (open ? "<strong>" + escapeHtml(open.label) + " " + open.score +
         " · " + escapeHtml(open.verdict) + "</strong><p>" +
-        escapeHtml(open.detail) + "</p>" : "") + "</div>" +
-      '<div class="athlete-strip" aria-label="Athlete summary">' +
-      athleteStrip(state, todayIso).map(function (chip) {
-        return '<span class="athlete-chip">' +
-          '<span class="athlete-chip-icon" aria-hidden="true">' +
-          chip.icon + "</span>" +
-          '<span class="athlete-chip-value">' +
-          escapeHtml(chip.value) + "</span>" +
-          '<span class="athlete-chip-label">' +
-          escapeHtml(chip.label) + "</span></span>";
-      }).join("") + "</div>" +
-      insightCardHtml(insight) + "</section>";
-    return html;
+        escapeHtml(open.detail) + "</p>" : "") + "</div></section>";
   }
 
   /* Auto-reveal timer: if the app is open at 11:59 pm, the next
@@ -1789,7 +1732,7 @@
     if (reveal.locked) {
       /* Completed session, blurred, until 11:59 pm tonight. No
        * "Log this session" for the next session yet; rings and
-       * insight stay above. Extra workouts remain loggable. */
+       * briefing stay above. Extra workouts remain loggable. */
       var done = sessionForIndex(state, reveal.completedIndex,
         todayIso, { adapt: false });
       var award = xpBreakdown(state).awards[reveal.workoutIndex];
@@ -1819,8 +1762,7 @@
         toast("Blank log — extra workout, plan unchanged.");
       });
       wireRingButtons();
-      wireInsightClear();
-      wireMorningSummaryClear();
+      wireTodayBriefingClear();
       return;
     }
     var html = todayDashboardHtml(session, reveal) +
@@ -1863,8 +1805,7 @@
     });
 
     wireRingButtons();
-    wireInsightClear();
-    wireMorningSummaryClear();
+    wireTodayBriefingClear();
     wireExerciseGuides();
   }
 
@@ -4733,7 +4674,6 @@
     readinessRing: readinessRing,
     effortRing: effortRing,
     progressRing: progressRing,
-    athleteStrip: athleteStrip,
     todayInsight: todayInsight,
     totalDistanceKm: totalDistanceKm,
     isDistanceRun: isDistanceRun,

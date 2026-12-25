@@ -195,11 +195,11 @@ test("wiring: explicit permission, honest limits, SW checks", () => {
   assert.match(sw, /showNotification/);
   assert.match(sw, /completedDate/);
 
-  /* Morning card: dismissible, accessible, 44px clear target. */
-  assert.match(app, /aria-label="Dismiss morning summary"/);
-  assert.match(app, /id="morning-summary"/);
-  assert.equal((app.match(/wireMorningSummaryClear\(\);/g) || [])
+  /* Merged briefing card: dismissible, accessible, 44px target. */
+  assert.match(app, /aria-label="Clear today briefing"/);
+  assert.match(app, /id="today-briefing"/);
+  assert.equal((app.match(/wireTodayBriefingClear\(\);/g) || [])
     .length, 2);
-  assert.match(css, /\.morning-clear \{[^}]*width: 44px; height: 44px/);
+  assert.match(css, /\.briefing-clear \{[^}]*width: 44px; height: 44px/);
   assert.match(css, /\.reminder-toggle input\[type="checkbox"\]/);
 });

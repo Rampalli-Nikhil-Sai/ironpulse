@@ -20,13 +20,13 @@ test("clearing insight hides same day/copy, new day or insight returns", () => {
       { sentence: insight.sentence, why: "Changed why." })), true);
 });
 
-test("Today insight has accessible clear button and Why stays", () => {
+test("merged Today briefing has accessible clear button and Why stays", () => {
   const app = fs.readFileSync(__dirname + "/../js/app.js", "utf8");
   const css = fs.readFileSync(__dirname + "/../css/styles.css", "utf8");
-  assert.match(app, /aria-label="Clear insight"/);
-  assert.match(app, /id="insight-clear-btn"/);
-  assert.match(app, /disclosureHtml\("today-insight-why", "Why\?"/);
+  assert.match(app, /aria-label="Clear today briefing"/);
+  assert.match(app, /id="briefing-clear-btn"/);
+  assert.match(app, /disclosureHtml\("today-briefing-why", "Why\?"/);
   assert.match(app, /localStorage\.setItem\(INSIGHT_DISMISSED_KEY/);
-  assert.equal((app.match(/wireInsightClear\(\);/g) || []).length, 2);
-  assert.match(css, /\.insight-clear \{[^}]*width: 44px; height: 44px/);
+  assert.equal((app.match(/wireTodayBriefingClear\(\);/g) || []).length, 2);
+  assert.match(css, /\.briefing-clear \{[^}]*width: 44px; height: 44px/);
 });

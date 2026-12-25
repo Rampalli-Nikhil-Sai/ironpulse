@@ -378,16 +378,17 @@ Colour psychology and motion:
 NoiseFit lesson adapted in the classic theme: three SVG rings
 (Readiness green, Effort pulse orange, Progress navy) with large
 tabular numerals, small labels, and a verdict word; tapping a ring
-explains its formula. Below: a circular athlete strip (streak, week
-km, level, BMI, next test) and a one-sentence insight card with an
-expandable why and a × clear button. Clearing is device-local and
-keyed to that date + insight, so it stays cleared on reload while a
-new day or changed insight returns. Sync status is a whisper under the Today title —
-"Synced · just now" fades after a few seconds; offline, error, and
-verify-email states persist and tap through to the compact account
-card. Above the rings sits a compact morning-summary card
-(session, readiness/streak chips, yesterday, next unlock) with a
-44px × that dismisses it for that day only (device-local). Daily
+explains its formula. Above the rings sits ONE clearable
+morning-only **Today briefing** (merged morning summary + insight:
+one sentence, yesterday line, expandable Why, 44px ×) — no
+readiness/streak chips and no exercises/duration, because rings/
+header and the session card own those. There is no athlete strip
+(streak/level in header, week km/BMI in Stats). Clearing writes
+both legacy dismissal keys; either earlier clear is honoured.
+Order is Briefing → Rings → Today's session. Sync status is a
+whisper under the Today title — "Synced · just now" fades after a
+few seconds; offline, error, and verify-email states persist and
+tap through to the compact account card. Daily
 reminder settings live in the profile sheet (toggle, time picker,
 snooze/turn-off, status line) with the no-push-server limit stated
 in plain words beside the control — clarity over a promise the
@@ -402,7 +403,7 @@ new athletes 75, "Fresh start", plus the same bounded health term); Effort =
 ## Phase 2 tiles + consistency calendar (Stats, 2026-12-23)
 
 NoiseFit Phase 2 landed on Stats, not Today, so Today keeps one
-filled main action ("Log this session") and its rings/strip/insight
+filled main action ("Log this session") and its briefing/rings
 stay uncluttered. Two compact cards under the stat totals: "This
 week" (readiness contributors — sleep/soreness/last effort/recovery
 with a tone dot, then weekly goals sessions/distance/tendon with
@@ -490,7 +491,7 @@ the v63 audit of all tabs/flows (fixes landed in the same release;
    import rejected with data unchanged (fixed).
 9. **Affordance** — buttons look pressable, chips expand, chevrons
    rotate, underline on quiet links, pencil badge on avatar. Pass.
-10. **User control** — skip tour/onboarding, clear insight, cancel
+10. **User control** — skip tour/onboarding, clear briefing, cancel
     voice, sign-out now confirms (fixed). Fixed: Undo toast (8s)
     after deleting a workout/weigh-in and after import.
 11. **Efficiency** — shorthand/voice logging, autocomplete, repeat

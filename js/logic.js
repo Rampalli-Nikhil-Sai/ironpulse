@@ -4490,29 +4490,6 @@
       effortRing(state, todayIso), progressRing(state)];
   }
 
-  function athleteStrip(state, todayIso) {
-    var week = weeklyDistance(state, todayIso, 1)[0] || { km: 0 };
-    var level = levelForXp(totalXp(state));
-    var metrics = ((state && state.body_metrics) || []).slice()
-      .sort(function (a, b) { return a.date < b.date ? -1 : 1; });
-    var latest = metrics[metrics.length - 1];
-    var computedBmi = latest
-      ? computeBmi(latest.weight_kg,
-          state.profile && state.profile.height_cm)
-      : null;
-    var bmi = computedBmi != null ? computedBmi
-      : (latest && latest.bmi != null ? round1(latest.bmi) : null);
-    var next = nextTestSession(state);
-    return [
-      { icon: "🔥", value: String(currentStreak(state, todayIso)),
-        label: "Streak" },
-      { icon: "◎", value: week.km + " km", label: "Week" },
-      { icon: "★", value: "L" + level.level, label: "Level" },
-      { icon: "◐", value: bmi != null ? String(bmi) : "—", label: "BMI" },
-      { icon: "✓", value: next ? "S" + next.sessionIndex : "—",
-        label: "Next test" }
-    ];
-  }
 
   /* ---------------- small polish (roadmap step 4) ----------------
    * Optional Watch-form search, NoiseFit Phase 2 contributor/goal
@@ -4978,6 +4955,46 @@
     };
   }
 
+  /* One Today briefing merges the old morning summary + insight:
+   * a single sentence, yesterday line and optional Why. It never
+   * repeats readiness/streak chips (rings/header own those) or
+   * workout detail (session card owns exercises/duration). */
+  function todayBriefing(state, todayIso, session, rings, reveal, now) {
+    var summary = morningSummary(state, todayIso, now);
+    var insight = todayInsight(state, todayIso, session, rings);
+    if (reveal && reveal.locked) {
+      insight = {
+        sentence: "Session " + reveal.completedIndex +
+          " logged — recovery is the training now. Your next " +
+          "session unlocks at 11:59 pm tonight.",
+        why: "One suggested session a day keeps tendons and " +
+          "recovery ahead of ambition. Extra workouts are still " +
+          "welcome from Log; they just do not advance the plan."
+      };
+    }
+    return {
+      date: todayIso,
+      sentence: insight.sentence,
+      why: insight.why,
+      yesterday: summary.yesterday,
+      identity: insightIdentity(todayIso, insight)
+    };
+  }
+
+  /* Morning-only: before local noon, unless cleared today via
+   * either legacy dismissal (morning summary date or insight
+   * identity), so an earlier clear is honoured after merging. */
+  function shouldShowTodayBriefing(dismissedDate, dismissedIdentity,
+      briefing, now) {
+    if (!briefing) return false;
+    var when = now instanceof Date ? now : new Date(now || Date.now());
+    if (when.getHours() >= 12) return false;
+    if (!shouldShowMorningSummary(dismissedDate, briefing.date)) {
+      return false;
+    }
+    return shouldShowInsight(dismissedIdentity, briefing.identity);
+  }
+
   var MAX_SETS = 10;
 
   /* Pure decision, exported for tests: onboarding shows only for an
@@ -5429,7 +5446,6 @@
     effortRing: effortRing,
     progressRing: progressRing,
     todayRings: todayRings,
-    athleteStrip: athleteStrip,
     exerciseFormSearchUrl: exerciseFormSearchUrl,
     readinessContributors: readinessContributors,
     weeklyGoalTiles: weeklyGoalTiles,
@@ -5449,6 +5465,8 @@
     snoozeReminder: snoozeReminder,
     shouldShowMorningSummary: shouldShowMorningSummary,
     morningSummary: morningSummary,
+    todayBriefing: todayBriefing,
+    shouldShowTodayBriefing: shouldShowTodayBriefing,
     MAX_SETS: MAX_SETS,
     shouldShowProfileOnboarding: shouldShowProfileOnboarding,
     clampSetCount: clampSetCount,

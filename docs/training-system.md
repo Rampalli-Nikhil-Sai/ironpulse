@@ -89,7 +89,7 @@ Progression is capped: running volume and long-run duration grow in small steps 
 Completing the pending session advances the plan, but Today
 reveals Session N+1 only at 11:59 pm local that day: until then
 the completed session sits blurred under a "Logged successfully"
-overlay (XP gained, unlock time), rings and insight (clearable with × for that day) still above,
+overlay (XP gained, unlock time), briefing (morning-only, clearable) and rings still above,
 with a quiet "Log another workout" link for extras (which never
 advance the plan or trigger the lock). A log saved at/after
 11:59 pm unlocks the following night; a backdated completion

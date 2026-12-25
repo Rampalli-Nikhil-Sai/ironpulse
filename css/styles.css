@@ -150,7 +150,7 @@ body {
 }
 
 /* Tabular numbers wherever an athlete reads a stat. */
-.bib-streak, .xp-label, .ring-score, .athlete-chip-value, .stat-tile strong, .prescription,
+.bib-streak, .xp-label, .ring-score, .stat-tile strong, .prescription,
 .set-pace, .bar-value, .badge-progress, .history-item, .weigh-item,
 .quest-head, .level-row, .xp-row, input[type="number"] {
   font-variant-numeric: tabular-nums;
@@ -263,7 +263,7 @@ main { max-width: 760px; margin: 0 auto; padding: 28px var(--page-pad) 12px; }
 .view:not(.hidden) > *:nth-child(n+5) { animation-delay: 160ms; }
 
 
-/* ---------- Today dashboard: rings, strip, insight, whisper ---------- */
+/* ---------- Today dashboard: briefing, rings, whisper ---------- */
 .today-title-wrap { min-width: 0; }
 .today-title-wrap .view-title { margin-bottom: 0; }
 .sync-whisper {
@@ -322,88 +322,37 @@ main { max-width: 760px; margin: 0 auto; padding: 28px var(--page-pad) 12px; }
   margin: 10px 0 0; font-size: var(--text-body);
 }
 .ring-detail p { margin: 6px 0 0; color: var(--ink-soft); }
-.athlete-strip {
-  display: flex; gap: 10px; overflow-x: auto; padding: 18px 2px 6px;
-  scrollbar-width: none; -webkit-overflow-scrolling: touch;
-}
-.athlete-strip::-webkit-scrollbar { display: none; }
-.athlete-chip {
-  flex: 0 0 auto; width: 72px; height: 72px; border-radius: 50%;
-  background: var(--card); border: 1px solid var(--line);
-  box-shadow: var(--shadow);
-  display: flex; flex-direction: column; align-items: center;
-  justify-content: center; gap: 0; text-align: center;
-}
-.athlete-chip-icon { font-size: 0.8rem; line-height: 1.1; }
-.athlete-chip-value { font-size: 1rem; font-weight: 900; line-height: 1.15; }
-.athlete-chip-label {
-  font-size: 0.62rem; font-weight: 800; text-transform: uppercase;
-  letter-spacing: 0.08em; color: var(--ink-soft);
-}
-.insight-card {
-  background: var(--card); border: 1px solid var(--line);
-  border-left: 4px solid var(--pulse);
-  border-radius: var(--radius-card); box-shadow: var(--shadow);
-  padding: 16px var(--card-pad) 8px; margin-top: 14px;
-}
-.insight-head {
-  display: flex; align-items: flex-start; justify-content: space-between;
-  gap: 12px;
-}
-.insight-clear {
-  flex: 0 0 auto; width: 44px; height: 44px; margin: -12px -14px -8px 0;
-  border: 0; border-radius: 999px; background: transparent;
-  color: var(--ink-soft); font: inherit; font-size: 1.35rem;
-  line-height: 1; cursor: pointer;
-}
-.insight-clear:hover, .insight-clear:focus-visible {
-  background: var(--card-soft); color: var(--ink);
-}
-.insight-kicker {
-  margin: 0 0 6px; font-size: var(--text-label); font-weight: 850;
-  text-transform: uppercase; letter-spacing: 0.16em;
-  color: var(--info);
-}
-.insight-sentence { margin: 0; font-size: 0.95rem; font-weight: 650; }
-.insight-card .disclosure { margin: 2px 0 4px; }
 .profile-account { margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--border); }
 .profile-account h3 { font-size: var(--text-label); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 10px; color: var(--ink-soft); }
 .profile-account p { margin-bottom: 8px; }
-/* Morning summary: one compact card, dismissible for the day. */
-.morning-summary {
+/* Today briefing: merged morning summary + insight, one card. */
+.today-briefing {
   background: var(--card); border: 1px solid var(--line);
   border-left: 4px solid var(--info);
   border-radius: var(--radius-card); box-shadow: var(--shadow);
-  padding: 14px var(--card-pad) 12px; margin: 0 0 14px;
+  padding: 14px var(--card-pad) 8px; margin: 0 0 14px;
 }
-.morning-head {
+.briefing-head {
   display: flex; align-items: flex-start; justify-content: space-between;
   gap: 12px;
 }
-.morning-kicker {
+.briefing-kicker {
   margin: 0 0 4px; font-size: var(--text-label); font-weight: 850;
   text-transform: uppercase; letter-spacing: 0.16em; color: var(--info);
 }
-.morning-clear {
+.briefing-clear {
   flex: 0 0 auto; width: 44px; height: 44px; margin: -10px -14px -8px 0;
   border: 0; border-radius: 999px; background: transparent;
   color: var(--ink-soft); font: inherit; font-size: 1.35rem;
   line-height: 1; cursor: pointer;
 }
-.morning-clear:hover, .morning-clear:focus-visible {
+.briefing-clear:hover, .briefing-clear:focus-visible {
   background: var(--card-soft); color: var(--ink);
 }
-.morning-headline { margin: 0; font-size: 0.98rem; font-weight: 800; }
-.morning-chips {
-  display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 8px;
-}
-.morning-chip {
-  background: var(--chip-bg); color: var(--chip-fg);
-  border-radius: var(--radius-pill); padding: 5px 11px;
-  font-size: var(--text-caption); font-weight: 750;
-}
-.morning-line { margin: 3px 0; font-size: var(--text-body); color: var(--ink-soft); }
-.morning-line strong { color: var(--ink); }
+.briefing-sentence { margin: 0; font-size: 0.98rem; font-weight: 700; }
+.briefing-yesterday { margin: 6px 0 0; font-size: var(--text-body); color: var(--ink-soft); }
+.briefing-yesterday strong { color: var(--ink); }
+.today-briefing .disclosure { margin: 2px 0 4px; }
 /* Daily reminder settings in the profile sheet. */
 .profile-reminders { margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--border); }
 .profile-reminders h3 { font-size: var(--text-label); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 10px; color: var(--ink-soft); }
@@ -421,7 +370,6 @@ main { max-width: 760px; margin: 0 auto; padding: 28px var(--page-pad) 12px; }
 @media (max-width: 380px) {
   .rings { gap: 4px; }
   .ring-label { letter-spacing: 0.04em; }
-  .athlete-chip { width: 66px; height: 66px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ring-arc, .sync-whisper { transition: none; }
