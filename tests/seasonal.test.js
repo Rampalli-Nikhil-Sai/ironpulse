@@ -31,7 +31,7 @@ test("Christmas logo asset: wreath, pulse, Santa hat, snow, star", () => {
   assert.match(svg, /wreath/);
 });
 
-test("seasonal wiring: pre-paint class, logo spots, manifest, precache", () => {
+test("seasonal wiring: pre-paint class, logo spots, classic manifest, precache", () => {
   const html = read("index.html");
   assert.match(html, /classList\.add\("christmas"\)/);
   assert.match(html, /season-logo-splash/);
@@ -39,8 +39,12 @@ test("seasonal wiring: pre-paint class, logo spots, manifest, precache", () => {
   assert.doesNotMatch(html, /season-logo-header/); // logo never in slim header
   assert.match(html, /Merry Christmas/);
   const manifest = JSON.parse(read("manifest.webmanifest"));
-  assert.equal(manifest.icons[0].src, "icons/icon-christmas.svg");
-  assert.ok(manifest.icons.some((i) => i.src === "icons/icon.svg"));
+  // Manifest is static (no date logic), so it stays classic year-round:
+  // new installs never pick up the wreath or pine splash colour.
+  assert.equal(manifest.icons[0].src, "icons/icon.svg");
+  assert.ok(!manifest.icons.some((i) => i.src === "icons/icon-christmas.svg"));
+  assert.equal(manifest.theme_color, "#060d1d");
+  assert.equal(manifest.background_color, "#060d1d");
   assert.match(read("sw.js"), /icons\/icon-christmas\.svg/);
   assert.match(read("js/app.js"), /applySeasonalTheme/);
 });

@@ -54,7 +54,7 @@ test("header: Level segment is exactly centred by equal side columns", () => {
   assert.doesNotMatch(xp, /ellipsis/);
 });
 
-test("header: no logo beside profile; splash/welcome/icon keep it", () => {
+test("header: no logo beside profile; splash/welcome keep it, manifest classic", () => {
   const html = read("index.html");
   const header = html.slice(html.indexOf('<header class="bib"'),
     html.indexOf("</header>"));
@@ -63,7 +63,8 @@ test("header: no logo beside profile; splash/welcome/icon keep it", () => {
   assert.match(html, /season-logo-splash/);
   assert.match(html, /season-logo-welcome/);
   const manifest = JSON.parse(read("manifest.webmanifest"));
-  assert.equal(manifest.icons[0].src, "icons/icon-christmas.svg");
+  assert.equal(manifest.icons[0].src, "icons/icon.svg");
+  assert.ok(!manifest.icons.some((i) => i.src === "icons/icon-christmas.svg"));
   assert.doesNotMatch(read("css/styles.css"), /season-logo-header/);
 });
 

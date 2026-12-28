@@ -436,9 +436,11 @@ Christmas (Dec 20–Jan 1 local, `isChristmasSeason` in
 `js/logic.js`, mirrored inline in `index.html`) is now a seasonal
 layer only: the wreath-pulse logo (`icons/icon-christmas.svg` —
 pine wreath, berries, gold star/baubles, cranberry pulse line,
-Santa hat, snow dots) in splash/welcome/favicon/manifest (never
-the slim header, where the athlete name gets the width)
-(normal icon retained as second manifest entry), a gentle snow
+Santa hat, snow dots) in splash/welcome/favicon (never
+the slim header, where the athlete name gets the width; and
+never the manifest, which is static with no date logic, so it
+stays classic icon + navy `#060d1d` year-round and new installs
+never pick up the wreath after the season), a gentle snow
 sparkle (fixed, pointer-transparent, below nav/dialogs, opacity
 breathing only, stilled under reduced motion; pale-blue/white in
 light), "Merry Christmas" splash greeting, and — dark scheme only
