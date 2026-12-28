@@ -46,7 +46,7 @@ The product should feel like a knowledgeable senior athlete in their corner: dir
 
 - Award XP for logging sessions, with larger rewards for key sessions (long run, strength). Only completing the suggested sequence session earns full XP; every other workout is an extra at 25%, capped at +30 XP/day, and re-logging a completed session never earns full XP twice. Hero/Rewards read "<total> XP gained · <remaining> XP to next level" with a Session XP + Badge XP breakdown.
 - 16 levels revealed in blocks of five (next block blurred, "Level not enough — Finish Level N to unlock"; current row CURRENT, finished rows ✓ ACHIEVED), shown by number only (Level 1…16, no level titles), so early progress feels fast and later levels feel earned; hidden prestige tiers continue as Level 17+.
-- Weekly quests (e.g. complete four sessions, one tendon/isometric session, one long or easy run, log body weight once).
+- Weekly quests: one long or easy run of 40+ minutes and one weigh-in. Sessions-per-week and tendon goals live once as Stats weekly-goal tiles, not duplicated as quests; quests award no XP.
 - Streaks for consecutive logging days.
 - Badges for milestones across categories: first session, ten sessions, tendon work, strength work, plyometrics/sprints, variety, total distance, streaks, body-weight logging, and mobility/recovery.
 - Recovery and mobility days must earn rewards too — rest is part of training, and the game should never punish it.

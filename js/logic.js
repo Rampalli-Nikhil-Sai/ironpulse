@@ -4189,19 +4189,17 @@
     var thisWeek = state.workouts.filter(function (w) {
       return w.date >= monday && w.date <= sunday;
     });
-    var tendon = thisWeek.filter(function (w) {
-      var cats = sessionCategories(w);
-      return cats.indexOf("tendon") !== -1 || cats.indexOf("isometrics") !== -1;
-    }).length;
     var longRun = thisWeek.filter(function (w) {
       return w.category === "run" && Number(w.duration_min || 0) >= 40;
     }).length;
     var weighIns = state.body_metrics.filter(function (m) {
       return m.date >= monday && m.date <= sunday;
     }).length;
+    /* Sessions/week and tendon goals live once, as Stats weekly-goal
+     * tiles; quests keep only their unique two so nothing is tracked
+     * twice. Quests award no XP (session + badge XP only), so removing
+     * the duplicates changes no totals. */
     var quests = [
-      { id: "sessions", name: "Complete 4 sessions this week", progress: thisWeek.length, target: 4 },
-      { id: "tendon", name: "1 tendon / isometric session", progress: tendon, target: 1 },
       { id: "long", name: "1 long or easy run of 40+ minutes", progress: longRun, target: 1 },
       { id: "weigh", name: "Log body weight once", progress: weighIns, target: 1 }
     ];

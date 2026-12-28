@@ -3877,13 +3877,9 @@
       breakdown.totalXp + " XP gained</span></div>" +
       '<p class="muted">Suggested session: full XP. Extras: 25%, ' +
       "max +" + EXTRA_XP_DAILY_CAP + " XP/day. Rest days earn XP too.</p>";
+    /* No summary card: Level/XP/streak live in the header and the
+     * ladder head below; repeating them here was pure duplication. */
     $("rewards-summary").innerHTML =
-      '<article class="card"><h3>Level ' + level.displayLevel + "</h3>" +
-      '<div class="session-meta"><span class="chip chip-xp">' +
-      escapeHtml(xpGainedLabel(level)) + '</span><span class="chip">' +
-      currentStreak(state, todayIso) + "-day streak</span></div>" +
-      '<div class="progress-track"><div class="progress-fill" style="width:' +
-      level.percent + '%"></div></div></article>' +
       '<article class="card xp-breakdown">' +
       disclosureHtml("xp-how", "How XP works · " + breakdown.totalXp +
         " XP gained", xpBody, disclosureOpen("xp-how")) +
